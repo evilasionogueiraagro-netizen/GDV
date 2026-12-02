@@ -202,7 +202,8 @@ const TABELAS = {
                    'servidor', 'cargo', 'matricula', 'lotacao', 'cancelado', 'motivoCancel', 'excluido', 'criadoEm', 'atualizadoEm', 'srv_ts', 'usuario'],
   // Medição do servidor (desempenho.gs): resumo por hora (Manaus) e ação; tempos em ms
   Desempenho: ['id', 'hora', 'acao', 'n', 'mediaMs', 'p50Ms', 'p90Ms', 'maxMs', 'lockEsperaMedioMs', 'lockEsperaMaxMs', 'lockUsoMedioMs',
-               'leituraMedioMs', 'leiturasMedia', 'linhasLidasMedia', 'erros', 'gravadoEm', 'versao']
+               'leituraMedioMs', 'leiturasMedia', 'linhasLidasMedia', 'erros', 'gravadoEm', 'versao',
+               'leiturasNoLockMedia']   // leituras de aba feitas com o lock (o resto da leitura não segura a fila)
 };
 const CAMPOS_NUMERICOS = ['pessoas', 'encerrado', 'cuidado', 'semPlaca', 'excluido', 'criadoEm', 'atualizadoEm', 'srv_ts',
                           'expiraEm', 'ativo', 'ativadoEm', 'oculto', 'ocultoEm',
@@ -326,6 +327,16 @@ function atender_(e) {
   }
 }
 
+/** Abas lidas pela resposta do sync (fora do lock): criadas e com as colunas de TABELAS acertadas dentro do lock, uma vez por versão
+ *  do código e por planilha (cache de 6 h; trocar SHEET_ID para restaurar um backup prepara de novo). Assim a leitura fora do lock não
+ *  cria aba nem mexe em coluna. */
+function prepararAbasSync_() {
+  const chave = 'abas_sync_' + VERSAO_CODIGO + '_' + (prop_('SHEET_ID') || '');
+  if (cacheLer_(chave)) return;
+  ['Turnos', 'Veiculos', 'TFs', 'Levantamentos', 'Colheitas', DOCS_PCE.cadastro.aba, DOCS_PCE.termo.aba, 'TermosEducacao'].forEach(aba_);
+  cacheGravar_(chave, 1, 6 * 3600);
+}
+
 /** Registros do lote menos os recusados (ids). */
 function gravados_(regs, recusados) {
   if (!recusados || !recusados.length) return regs;
@@ -377,10 +388,13 @@ function sincronizar_(req, usuario) {
   // UF de origem/destino (TF e veículo): sigla conhecida (UFS_) ou vazio; campo não enviado (app antigo) continua não enviado
   T.tfs.concat(T.veiculos).forEach(ufsNorm_);
 
+  // Gravação dentro do lock; as leituras da resposta ficam fora dele (não seguram a fila dos outros aparelhos). Quem gravar depois
+  // usa um srv_ts maior que `agora`: no pior caso, o mesmo registro volta de novo na próxima sincronização (o app regrava pelo id).
+  let agora = 0, foraEscala = {}, barreiras = [];
   const lock = lockMedido_();
   lock.waitLock(30000);
   try {
-    const agora = Date.now();
+    agora = Date.now();
     // registro de outro login (mesmo id) não é gravado: volta em recusados (planilha.gs gravar_)
     const alheios = function (campo, ids) { if (ids && ids.length) recusados[campo] = (recusados[campo] || []).concat(ids.map(function (x) { return String(x).slice(0, 64); })); };
     // turno cancelado no app só se não tem TF válido (o de um colega, por exemplo): com TF, fica só encerrado
@@ -389,7 +403,7 @@ function sincronizar_(req, usuario) {
       T.turnos.forEach(function (t) { if (t && Number(t.cancelado) === 1 && comTF[t.id]) { t.cancelado = 0; t.canceladoEm = 0; } });
     }
     // turno novo em BVA fixa fora da escala do dia: não grava (nem os veículos dele); fica pendente no aparelho (escalas.gs)
-    const foraEscala = turnosForaDaEscala_(T.turnos);
+    foraEscala = turnosForaDaEscala_(T.turnos);
     if (Object.keys(foraEscala).length) {
       alheios('turnos', Object.keys(foraEscala));
       alheios('veiculos', T.veiculos.filter(function (v) { return v && foraEscala[v.turnoId]; }).map(function (v) { return v.id; }));
@@ -450,40 +464,43 @@ function sincronizar_(req, usuario) {
       registrarAparelho_(req.aparelho, usuario, agora, req.key, 'ok', { turnos: T.turnos.length, veiculos: T.veiculos.length, tfs: T.tfs.length,
         levantamentos: T.levantamentos.length, colheitas: T.colheitas.length, encerrados: encerrados });
     } catch (e) { /* aba Aparelhos com problema: o envio dos registros continua valendo */ }
-    const comp = turnosCompartilhados_(usuario, agora);
-    // propriedades deste envio como ficaram na planilha (frutos mesclados com os de outros aparelhos): o app adota estes frutos
-    const idsProp = {}; T.propriedades.forEach(function (p) { if (p && p.id) idsProp[String(p.id).slice(0, 64)] = true; });
-    const propriedadesGravadas = T.propriedades.length ? lerLeitura_('Propriedades').filter(function (p) { return idsProp[p.id]; })
-      .map(function (p) { const o = {}; TABELAS.Propriedades.forEach(function (c) { if (c !== 'srv_ts' && c !== 'usuario') o[c] = c === 'frutos' ? frutosParaApp_(p[c]) : p[c]; }); return o; }) : [];
-    return {
-      ok: true,
-      agora: agora,
-      turnosForaEscala: Object.keys(foraEscala),                                   // turno novo recusado por estar fora da escala da BVA (o app avisa)
-      // cada aparelho recebe os turnos/veículos do próprio fiscal e, do turno compartilhado (pareamento), o turno e os veículos de todos
-      turnos: lerMudancasTurnos_('Turnos', since, usuario, comp.turnos, 'id'),
-      veiculos: lerMudancasTurnos_('Veiculos', since, usuario, comp.veiculos, 'turnoId'),
-      // TFs: os do próprio fiscal e, com o módulo TF, os dos turnos compartilhados (dono e colegas pelo código), para todos verem o TF completo
-      tfs: tfsDoSync_(since, usuario, perm.tf ? comp.veiculos : {}),
-      barreiras: listarBarreiras_(),
-      ultimos: ultimosPorBarreira_(),                   // último nº usado em cada barreira (ano atual): base para propor número sem internet
-      levantamentos: lerMudancas_('Levantamentos', since, usuario),   // PCE: cada servidor recebe só os próprios registros
-      colheitas: lerMudancas_('Colheitas', since, usuario),
-      ultimosPce: ultimosPce_(),                        // último nº de Termo de Colheita por "UNIDADE|ano"
-      cadastrosPce: lerMudancas_('CadastrosPCE', since, usuario),   // Cadastro de imóvel e Termo de Fiscalização do PCE (só os do próprio servidor)
-      termosPce: lerMudancas_('TermosPCE', since, usuario),
-      ultimosDocPce: ultimosDocPce_(),                  // último nº de Termo de Fiscalização ("T|UNIDADE|ano") e de Cadastro ("C|PROGRAMA|UNIDADE|ano")
-      termosEducacao: perm.educacao ? lerMudancas_('TermosEducacao', since, usuario) : [],   // Termo de Educação Sanitária (só os do próprio servidor)
-      ultimosEducacao: perm.educacao ? ultimosEdu_() : {},                              // último nº por "UNIDADE|ano"
-      permissoes: perm,                                 // módulos liberados para este servidor (o app guarda e esconde o que não pode)
-      bvas: bvasCadastro_(),                            // BVAs cadastradas no painel (o app junta com CONFIG.bvas)
-      catalogoPce: perm.pce ? catalogoPce_() : null,    // culturas, famílias e pragas do PCE (pce-catalogo.gs); sem o módulo, nada
-      eu: usuario,                                      // nome atual da conta (o app atualiza o nome guardado se mudou no painel)
-      minhasEscalas: minhasEscalas_(),                  // escalas de plantão publicadas do fiscal que ainda não acabaram (escalas.gs)
-      escalasDaBva: escalasDaBva_(),                    // turno em BVA fixa só para quem está na escala do dia (sem nomes; escalas.gs)
-      propriedadesGravadas: propriedadesGravadas,       // PCE: as propriedades do envio já mescladas (frutos; sem srv_ts e usuario)
-      recusados: recusados                              // ids NÃO gravados por falta de autorização no módulo ou para registro antigo (ficam pendentes no aparelho)
-    };
+    barreiras = listarBarreiras_();                    // numa planilha nova cria a barreira padrão: dentro do lock
+    prepararAbasSync_();                               // abas e colunas novas criadas aqui, não na leitura fora do lock
   } finally {
     lock.releaseLock();
   }
+  // leituras da resposta (fora do lock)
+  const comp = turnosCompartilhados_(usuario, agora);
+  // propriedades deste envio como ficaram na planilha (frutos mesclados com os de outros aparelhos): o app adota estes frutos
+  const idsProp = {}; T.propriedades.forEach(function (p) { if (p && p.id) idsProp[String(p.id).slice(0, 64)] = true; });
+  const propriedadesGravadas = T.propriedades.length ? lerLeitura_('Propriedades').filter(function (p) { return idsProp[p.id]; })
+    .map(function (p) { const o = {}; TABELAS.Propriedades.forEach(function (c) { if (c !== 'srv_ts' && c !== 'usuario') o[c] = c === 'frutos' ? frutosParaApp_(p[c]) : p[c]; }); return o; }) : [];
+  return {
+    ok: true,
+    agora: agora,
+    turnosForaEscala: Object.keys(foraEscala),                                   // turno novo recusado por estar fora da escala da BVA (o app avisa)
+    // cada aparelho recebe os turnos/veículos do próprio fiscal e, do turno compartilhado (pareamento), o turno e os veículos de todos
+    turnos: lerMudancasTurnos_('Turnos', since, usuario, comp.turnos, 'id'),
+    veiculos: lerMudancasTurnos_('Veiculos', since, usuario, comp.veiculos, 'turnoId'),
+    // TFs: os do próprio fiscal e, com o módulo TF, os dos turnos compartilhados (dono e colegas pelo código), para todos verem o TF completo
+    tfs: tfsDoSync_(since, usuario, perm.tf ? comp.veiculos : {}),
+    barreiras: barreiras,
+    ultimos: ultimosPorBarreira_(),                   // último nº usado em cada barreira (ano atual): base para propor número sem internet
+    levantamentos: lerMudancas_('Levantamentos', since, usuario),   // PCE: cada servidor recebe só os próprios registros
+    colheitas: lerMudancas_('Colheitas', since, usuario),
+    ultimosPce: ultimosPce_(),                        // último nº de Termo de Colheita por "UNIDADE|ano"
+    cadastrosPce: lerMudancas_('CadastrosPCE', since, usuario),   // Cadastro de imóvel e Termo de Fiscalização do PCE (só os do próprio servidor)
+    termosPce: lerMudancas_('TermosPCE', since, usuario),
+    ultimosDocPce: ultimosDocPce_(),                  // último nº de Termo de Fiscalização ("T|UNIDADE|ano") e de Cadastro ("C|PROGRAMA|UNIDADE|ano")
+    termosEducacao: perm.educacao ? lerMudancas_('TermosEducacao', since, usuario) : [],   // Termo de Educação Sanitária (só os do próprio servidor)
+    ultimosEducacao: perm.educacao ? ultimosEdu_() : {},                              // último nº por "UNIDADE|ano"
+    permissoes: perm,                                 // módulos liberados para este servidor (o app guarda e esconde o que não pode)
+    bvas: bvasCadastro_(),                            // BVAs cadastradas no painel (o app junta com CONFIG.bvas)
+    catalogoPce: perm.pce ? catalogoPce_() : null,    // culturas, famílias e pragas do PCE (pce-catalogo.gs); sem o módulo, nada
+    eu: usuario,                                      // nome atual da conta (o app atualiza o nome guardado se mudou no painel)
+    minhasEscalas: minhasEscalas_(),                  // escalas de plantão publicadas do fiscal que ainda não acabaram (escalas.gs)
+    escalasDaBva: escalasDaBva_(),                    // turno em BVA fixa só para quem está na escala do dia (sem nomes; escalas.gs)
+    propriedadesGravadas: propriedadesGravadas,       // PCE: as propriedades do envio já mescladas (frutos; sem srv_ts e usuario)
+    recusados: recusados                              // ids NÃO gravados por falta de autorização no módulo ou para registro antigo (ficam pendentes no aparelho)
+  };
 }

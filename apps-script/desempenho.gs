@@ -12,12 +12,12 @@ const DES_CHAVE = 'des_amostras';
 let MED_ = null;                           // medição da requisição atual (zerada no início do doPost)
 
 function medirInicio_() {
-  MED_ = { t0: Date.now(), acao: '', erro: 0, lockEspera: 0, lockUso: 0, lockDesde: 0, leitura: 0, leituras: 0, linhas: 0 };
+  MED_ = { t0: Date.now(), acao: '', erro: 0, lockEspera: 0, lockUso: 0, lockDesde: 0, leitura: 0, leituras: 0, linhas: 0, leiturasNoLock: 0 };
 }
 function medirAcao_(acao) { if (MED_) MED_.acao = String(acao || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 40) || 'invalida'; }
 function medirErro_() { if (MED_) MED_.erro = 1; }
 /** Leitura de aba (lerTudo_/lerLeitura_): ms gastos e linhas lidas. */
-function medirLeitura_(ms, linhas) { if (MED_) { MED_.leitura += ms; MED_.leituras++; MED_.linhas += linhas || 0; } }
+function medirLeitura_(ms, linhas) { if (MED_) { MED_.leitura += ms; MED_.leituras++; MED_.linhas += linhas || 0; if (MED_.lockDesde) MED_.leiturasNoLock++; } }
 
 /** Lock do script com a espera e o uso medidos (mesmos métodos do LockService). Todo código pega o lock por aqui. */
 function lockMedido_() {
@@ -49,7 +49,7 @@ function medirFim_() {
     const agora = Date.now();
     let lista = lerJSONSeguro_(cacheLer_(DES_CHAVE), []);
     if (!Array.isArray(lista)) lista = [];
-    lista.push([agora, m.acao, agora - m.t0, m.lockEspera, m.lockUso, m.leitura, m.leituras, m.linhas, m.erro]);
+    lista.push([agora, m.acao, agora - m.t0, m.lockEspera, m.lockUso, m.leitura, m.leituras, m.linhas, m.erro, m.leiturasNoLock]);
     if (lista.length > DES_MAX) lista = lista.slice(-DES_MAX);
     if (lista.length >= DES_LOTE || agora - lista[0][0] >= DES_JANELA_MS) {
       cacheApagar_(DES_CHAVE);                             // as próximas chamadas começam outro lote
@@ -71,7 +71,8 @@ function gravarDesempenho_(lista, agora) {
     return { id: uuid_(), hora: k.split('|')[0], acao: k.split('|')[1], n: g.length, mediaMs: media(tot), p50Ms: pct(tot, 0.5), p90Ms: pct(tot, 0.9),
       maxMs: Math.max.apply(null, tot), lockEsperaMedioMs: media(esp), lockEsperaMaxMs: Math.max.apply(null, esp), lockUsoMedioMs: media(col(4)),
       leituraMedioMs: media(col(5)), leiturasMedia: Math.round(media(col(6).map(function (x) { return x * 10; }))) / 10, linhasLidasMedia: media(col(7)),
-      erros: col(8).reduce(function (s, x) { return s + x; }, 0), gravadoEm: agora, versao: VERSAO_CODIGO };
+      erros: col(8).reduce(function (s, x) { return s + x; }, 0), gravadoEm: agora, versao: VERSAO_CODIGO,
+      leiturasNoLockMedia: Math.round(media(col(9).map(function (x) { return x * 10; }))) / 10 };
   });
   // gravação dentro do lock, mas sem segurar a resposta: lock ocupado → as amostras voltam ao cache e vão no próximo lote
   const lock = lockMedido_();

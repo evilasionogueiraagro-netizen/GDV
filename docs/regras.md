@@ -11,6 +11,7 @@ Valem para todo código, teste, doc e commit. Resumo de uma linha de cada no [AG
   reabre; laudo de laboratório mais novo é preservado). `srv_ts` e `usuario` são do servidor, nunca do app.
 - **Concorrência**: gravação usa o lock do script (`comLock_`). Leitura sem efeito colateral usa `lerLeitura_` (não cria
   aba nem coluna). Numeração (TF, PCE) sempre dentro do lock. Valide tudo antes da primeira gravação dentro do lock.
+  Leitura só para montar a resposta fica depois do lock (o `sync` grava com o lock e lê fora dele: não segura a fila).
 
 ## Back (`Code.gs`)
 

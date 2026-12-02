@@ -17,6 +17,7 @@ Gatilhos de tempo do Apps Script (12 h, backup, relatório, arquivamento). Veja 
 ## Medição de desempenho (aba `Desempenho`, `desempenho.gs`)
 - Cada chamada ao `doPost` mede tempo total, espera e uso do lock (`lockMedido_`) e leituras de aba (`lerTudo_`, `lerLeitura_`).
 - Amostras no cache; a cada 150 ou 15 min, uma linha por hora (Manaus) e action: média, p50, p90, máximo, erros. Simultâneas podem se perder.
+- `leiturasNoLockMedia`: leituras feitas com o lock (no `sync`, só as da gravação).
 - Desligar sem publicar: propriedade `DESEMPENHO_DESLIGADO` = 1.
 
 ## Dados

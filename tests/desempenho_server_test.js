@@ -21,6 +21,9 @@ const aba = async n => { const rows = (await get('/__aba?nome=' + n)) || []; con
   const cache = JSON.parse((await fn('cacheLer_', 'des_amostras')).r || '[]');
   ok(cache.length === 6 && cache.filter(a => a[1] === 'sync').length === 5, '6 amostras no cache (5 sync, 1 com erro)', cache.map(a => a[1]));
   ok(cache.every(a => a[2] >= 0 && a[3] >= 0) && cache.filter(a => a[1] === 'sync').every(a => a[6] > 0), 'cada amostra tem tempo total, espera do lock e leituras de aba', cache[0]);
+  const sy = cache.filter(a => a[1] === 'sync');
+  console.log('  (sync: leituras ' + sy.map(a => a[6]).join(',') + ' · com o lock ' + sy.map(a => a[9]).join(',') + ')');
+  ok(sy.every(a => a[9] >= 0 && a[9] * 2 < a[6]), 'sync: a maior parte das leituras de aba acontece fora do lock (a resposta não segura a fila)', sy.map(a => [a[6], a[9]]));
   ok((await aba('Desempenho')).length === antes, 'nada gravado na aba ainda (lote aberto)');
 
   console.log('2) lote fechado: resumo por hora e action na aba Desempenho');
@@ -34,6 +37,7 @@ const aba = async n => { const rows = (await get('/__aba?nome=' + n)) || []; con
   ok(s && /^\d{4}-\d\d-\d\d \d\dh$/.test(s.hora) && Number(s.p90Ms) >= Number(s.p50Ms) && Number(s.maxMs) >= Number(s.p90Ms) && Number(s.leiturasMedia) > 0 && s.versao,
     'linha com hora de Manaus, p50 ≤ p90 ≤ máximo, leituras e versão do código', s);
   ok(e && Number(e.erros) === 1, 'action inválida conta como erro', e);
+  ok(s && s.leiturasNoLockMedia !== undefined && s.leiturasNoLockMedia !== '' && Number(s.leiturasNoLockMedia) < Number(s.leiturasMedia), 'coluna leiturasNoLockMedia (menor que leiturasMedia no sync)', s);
   ok(!(await fn('cacheLer_', 'des_amostras')).r, 'cache esvaziado: começa outro lote');
 
   console.log('2b) fila de gravação ocupada: o resumo não segura a resposta, as amostras voltam ao cache');

@@ -328,9 +328,10 @@ function atender_(e) {
 }
 
 /** Abas lidas pela resposta do sync (fora do lock): criadas e com as colunas de TABELAS acertadas dentro do lock, uma vez por versão
- *  do código (cache de 6 h). Assim a leitura fora do lock não cria aba nem mexe em coluna. */
+ *  do código e por planilha (cache de 6 h; trocar SHEET_ID para restaurar um backup prepara de novo). Assim a leitura fora do lock não
+ *  cria aba nem mexe em coluna. */
 function prepararAbasSync_() {
-  const chave = 'abas_sync_' + VERSAO_CODIGO;
+  const chave = 'abas_sync_' + VERSAO_CODIGO + '_' + (prop_('SHEET_ID') || '');
   if (cacheLer_(chave)) return;
   ['Turnos', 'Veiculos', 'TFs', 'Levantamentos', 'Colheitas', DOCS_PCE.cadastro.aba, DOCS_PCE.termo.aba, 'TermosEducacao'].forEach(aba_);
   cacheGravar_(chave, 1, 6 * 3600);

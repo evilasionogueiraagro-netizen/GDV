@@ -40,8 +40,8 @@ function reincidenciaTFs_(todos) {
 }
 
 function listarBarreiras_() {
-  const sh = aba_('Barreiras');
-  if (sh.getLastRow() < 2) sh.getRange(2, 1, 1, 5).setValues([['BVA-CEASA', 'Barreira Porto da CEASA', 'BVA - CEASA', 'BR-319 PORTO DA CEASA', 1]]);
+  const ja = planilha_().getSheetByName('Barreiras');  // aba_ só para criar: com o lock na mão, aba_ marca a aba como mudada (mudancas-abas.gs)
+  if (!ja || ja.getLastRow() < 2) { const sh = aba_('Barreiras'); if (sh.getLastRow() < 2) sh.getRange(2, 1, 1, 5).setValues([['BVA-CEASA', 'Barreira Porto da CEASA', 'BVA - CEASA', 'BR-319 PORTO DA CEASA', 1]]); }
   return lerLeitura_('Barreiras').filter(function (b) { return b.id && b.ativo === 1; })
     .map(function (b) { return { id: b.id, nome: b.nome, sufixo: b.sufixo, local: b.local }; });
 }

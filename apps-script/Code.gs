@@ -466,6 +466,7 @@ function sincronizar_(req, usuario) {
     } catch (e) { /* aba Aparelhos com problema: o envio dos registros continua valendo */ }
     barreiras = listarBarreiras_();                    // numa planilha nova cria a barreira padrão: dentro do lock
     prepararAbasSync_();                               // abas e colunas novas criadas aqui, não na leitura fora do lock
+    iniciarMarcadoresSync_();                          // abas sem mudança não são relidas na resposta (mudancas-abas.gs)
   } finally {
     lock.releaseLock();
   }
@@ -485,18 +486,18 @@ function sincronizar_(req, usuario) {
     // TFs: os do próprio fiscal e, com o módulo TF, os dos turnos compartilhados (dono e colegas pelo código), para todos verem o TF completo
     tfs: tfsDoSync_(since, usuario, perm.tf ? comp.veiculos : {}),
     barreiras: barreiras,
-    ultimos: ultimosPorBarreira_(),                   // último nº usado em cada barreira (ano atual): base para propor número sem internet
+    ultimos: derivadoEmCache_('ultimos_' + new Date().getFullYear(), ['TFs', 'Barreiras'], ultimosPorBarreira_),                   // último nº usado em cada barreira (ano atual): base para propor número sem internet
     levantamentos: lerMudancas_('Levantamentos', since, usuario),   // PCE: cada servidor recebe só os próprios registros
     colheitas: lerMudancas_('Colheitas', since, usuario),
-    ultimosPce: ultimosPce_(),                        // último nº de Termo de Colheita por "UNIDADE|ano"
+    ultimosPce: derivadoEmCache_('ultimosPce', ['Colheitas', 'Numeracao'], ultimosPce_),                  // último nº de Termo de Colheita por "UNIDADE|ano"
     cadastrosPce: lerMudancas_('CadastrosPCE', since, usuario),   // Cadastro de imóvel e Termo de Fiscalização do PCE (só os do próprio servidor)
     termosPce: lerMudancas_('TermosPCE', since, usuario),
-    ultimosDocPce: ultimosDocPce_(),                  // último nº de Termo de Fiscalização ("T|UNIDADE|ano") e de Cadastro ("C|PROGRAMA|UNIDADE|ano")
+    ultimosDocPce: derivadoEmCache_('ultimosDocPce', ['CadastrosPCE', 'TermosPCE', 'Numeracao'], ultimosDocPce_),                  // último nº de Termo de Fiscalização ("T|UNIDADE|ano") e de Cadastro ("C|PROGRAMA|UNIDADE|ano")
     termosEducacao: perm.educacao ? lerMudancas_('TermosEducacao', since, usuario) : [],   // Termo de Educação Sanitária (só os do próprio servidor)
-    ultimosEducacao: perm.educacao ? ultimosEdu_() : {},                              // último nº por "UNIDADE|ano"
+    ultimosEducacao: perm.educacao ? derivadoEmCache_('ultimosEdu', ['TermosEducacao', 'Numeracao'], ultimosEdu_) : {},                              // último nº por "UNIDADE|ano"
     permissoes: perm,                                 // módulos liberados para este servidor (o app guarda e esconde o que não pode)
-    bvas: bvasCadastro_(),                            // BVAs cadastradas no painel (o app junta com CONFIG.bvas)
-    catalogoPce: perm.pce ? catalogoPce_() : null,    // culturas, famílias e pragas do PCE (pce-catalogo.gs); sem o módulo, nada
+    bvas: derivadoEmCache_('bvas', ['BVAs'], bvasCadastro_),                          // BVAs cadastradas no painel (o app junta com CONFIG.bvas)
+    catalogoPce: perm.pce ? derivadoEmCache_('catalogoPce', ['FamiliasDeCulturas', 'Culturas', 'Pragas', 'PragasDasFamilias', 'PragasDasCulturas'], catalogoPce_) : null,    // culturas, famílias e pragas do PCE (pce-catalogo.gs); sem o módulo, nada
     eu: usuario,                                      // nome atual da conta (o app atualiza o nome guardado se mudou no painel)
     minhasEscalas: minhasEscalas_(),                  // escalas de plantão publicadas do fiscal que ainda não acabaram (escalas.gs)
     escalasDaBva: escalasDaBva_(),                    // turno em BVA fixa só para quem está na escala do dia (sem nomes; escalas.gs)

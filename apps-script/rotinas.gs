@@ -40,6 +40,8 @@ function encerrarTurnosAutomatico() {
   const lock = lockMedido_();
   lock.waitLock(30000);
   try {
+    // srv_ts com a hora de dentro do lock: um sync que pegou o lock antes desta rotina já devolveu `since` maior que `agora`
+    const noLock = Date.now();
     const t = lerTudo_('Turnos'), cols = t.cols, alvo = {};
     t.valores.forEach(function (l, i) { const o = paraObjeto_(cols, l); if (vencido(o)) alvo[o.id] = { i: i, o: o, ini: tsManaus_(o.data, o.inicio), ult: 0 }; });
     if (!Object.keys(alvo).length) return { ok: true, encerrados: [] };
@@ -65,7 +67,7 @@ function encerrarTurnosAutomatico() {
         aps.forEach(function (ap) { if (ap.turnoAtual === id && ap.ultimoSinal > ms) ms = ap.ultimoSinal; });
         fim = hmManaus_(Math.min(ms, a.ini + TURNO_MAX_MS));
       }
-      const novo = { encerrado: 1, fim: fim, atualizadoEm: agora, srv_ts: agora, encerradoPor: ENCERRADO_AUTO, encerradoEm: agora };
+      const novo = { encerrado: 1, fim: fim, atualizadoEm: noLock, srv_ts: noLock, encerradoPor: ENCERRADO_AUTO, encerradoEm: noLock };
       t.sh.getRange(a.i + 2, 1, 1, cols.length).setValues([cols.map(function (c, i) { return c in novo ? novo[c] : t.valores[a.i][i]; })]);
       feitos.push({ id: id, fim: fim, doCelular: !!cel });
     });

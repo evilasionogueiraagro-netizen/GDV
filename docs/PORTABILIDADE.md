@@ -21,6 +21,7 @@ Já existem: `lerLeitura_`, `lerLinhas_`, `inserir_`, `atualizar_`, `atualizarCo
 | `lockMedido_()` | `LockService.getScriptLock()` com espera medida | — |
 | `prop_`, `setProp_`, `delProp_` | `PropertiesService` do script | `prop`, `setProp`, `delProp` |
 | `cacheLer_`, `cacheGravar_(chave, valor, seg)`, `cacheApagar_` | `CacheService` | `cache.get`, `cache.put`, `cache.remove` |
+| `cacheLerVarios_`, `cacheGravarVarios_(obj, seg)`, `cacheApagarVarios_` | `CacheService` (`getAll`, `putAll`, `removeAll`) | `cache.mget`, `cache.mset`, `cache.del` |
 | `gravarArquivo_(partes, nome, bytes, mime)` → id | `DriveApp`, pasta `partes` | `gravarArquivo` (`servicos.ts`) |
 | `apagarArquivo_(id)` | `setTrashed(true)` | `apagarArquivo` |
 | `linkArquivo_(id)` | `DriveApp`, link de qualquer pessoa | `linkArquivo` (assinado) |

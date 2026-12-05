@@ -19,21 +19,25 @@ function medirErro_() { if (MED_) MED_.erro = 1; }
 /** Leitura de aba (lerTudo_/lerLeitura_): ms gastos e linhas lidas. */
 function medirLeitura_(ms, linhas) { if (MED_) { MED_.leitura += ms; MED_.leituras++; MED_.linhas += linhas || 0; if (MED_.lockDesde) MED_.leiturasNoLock++; } }
 
-/** Lock do script com a espera e o uso medidos (mesmos métodos do LockService). Todo código pega o lock por aqui. */
+/** Lock do script com a espera e o uso medidos (mesmos métodos do LockService). Todo código pega o lock por aqui.
+ *  Ao soltar, marca como mudadas as abas abertas com ele (mudancas-abas.gs). */
 function lockMedido_() {
   const lock = LockService.getScriptLock();
   return {
     waitLock: function (ms) {
       const t = Date.now();
       try { lock.waitLock(ms); } finally { if (MED_) MED_.lockEspera += Date.now() - t; }   // o tempo do timeout também conta
+      lockObtido_();                                                                         // mudancas-abas.gs
       if (MED_) MED_.lockDesde = Date.now();
     },
     tryLock: function (ms) {
       const t = Date.now(), ok = lock.tryLock(ms);
       if (MED_) { MED_.lockEspera += Date.now() - t; if (ok) MED_.lockDesde = Date.now(); }
+      if (ok) lockObtido_();
       return ok;
     },
     releaseLock: function () {
+      try { lockSolto_(); } catch (e) { /* marcador é otimização: nunca segura o lock */ }   // marca as abas mudadas antes de soltar
       lock.releaseLock();
       if (MED_ && MED_.lockDesde) { MED_.lockUso += Date.now() - MED_.lockDesde; MED_.lockDesde = 0; }
     }

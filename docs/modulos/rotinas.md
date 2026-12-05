@@ -20,6 +20,10 @@ Gatilhos de tempo do Apps Script (12 h, backup, relatório, arquivamento). Veja 
 - `leiturasNoLockMedia`: leituras feitas com o lock (no `sync`, só as da gravação).
 - Desligar sem publicar: propriedade `DESEMPENHO_DESLIGADO` = 1.
 
+## Abas sem mudança (`mudancas-abas.gs`)
+- Aba aberta por `aba_()` com lock conta como mudada: ao soltar, a hora vai a um marcador no cache.
+- `sync`: marcador ≤ `since`, não relê; último nº, BVAs e catálogo em cache (até 10 min). Sem marcador, lê. Desligar: `CACHE_ABAS_DESLIGADO` = 1.
+
 ## Dados
 - Propriedades: `ROTINAS_DESATIVADAS`, `RELATORIO_EMAILS`, `ULTIMO_BACKUP` e `_ERRO`, `ARQUIVO_ANUAL_AAAA`, `ULTIMO_ARQUIVAMENTO` e `_ERRO`.
 

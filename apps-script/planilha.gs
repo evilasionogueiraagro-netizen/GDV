@@ -11,6 +11,7 @@ function planilha_() {
 }
 
 function aba_(nome) {
+  abaTocada_(nome);                                  // com o lock na mão, conta como mudada (mudancas-abas.gs)
   return abaDe_(planilha_(), nome);
 }
 
@@ -214,6 +215,7 @@ function gravar_(nome, recebidos, ts, usuario) {
 }
 
 function lerMudancas_(nome, since, usuario) {
+  if (abaSemMudancaDesde_(nome, since)) return [];   // nada gravado na aba desde a última sincronização (mudancas-abas.gs)
   const t = lerTudo_(nome), i = t.cols.indexOf('srv_ts');
   return t.valores.filter(function (l) { return Number(l[i]) > since; })
                   .map(function (l) { return paraObjeto_(t.cols, l); })

@@ -118,7 +118,9 @@ const ctx = {
     computeDigest: (alg, txt) => Array.from(require('crypto').createHash(alg).update(String(txt), 'utf8').digest()).map(b => (b > 127 ? b - 256 : b)) },
   DriveApp,
   Session: { getActiveUser: () => ({ getEmail: () => emailAtual }), getEffectiveUser: () => ({ getEmail: () => emailDono }) },
-  CacheService: { getScriptCache: () => ({ get: k => cache.get(k) ?? null, put: (k, v) => cache.set(k, v), remove: k => cache.delete(k) }) },
+  CacheService: { getScriptCache: () => ({ get: k => cache.get(k) ?? null, put: (k, v) => cache.set(k, v), remove: k => cache.delete(k),
+    getAll: ks => Object.fromEntries(ks.filter(k => cache.has(k)).map(k => [k, cache.get(k)])), putAll: o => Object.entries(o).forEach(([k, v]) => cache.set(k, String(v))),
+    removeAll: ks => ks.forEach(k => cache.delete(k)) }) },
   ContentService: { MimeType: { JSON: 'json' }, createTextOutput: t => ({ getContent: () => t, setMimeType() { return this; } }) }
 };
 vm.createContext(ctx);
@@ -164,6 +166,7 @@ http.createServer((req, res) => {
     try { return res.end(JSON.stringify(usuarioDeTeste(new URL(req.url, 'http://x').searchParams))); } catch (e) { return res.end(JSON.stringify({ ok: false, erro: e.message })); } }
   if (req.url.startsWith('/__gerente')) { const q = new URL(req.url, 'http://x').searchParams; res.setHeader('content-type', 'application/json');   // primeiro gerente (como o menu e-GDV → Criar o primeiro gerente): {usuario, senhaProvisoria}
     try { return res.end(JSON.stringify(ctx.criarGerente_(q.get('matricula') || '', q.get('nome')))); } catch (e) { return res.end(JSON.stringify({ erro: e.message })); } }
+  if (req.url.startsWith('/__append') || req.url.startsWith('/__editar')) [...cache.keys()].forEach(k => { if (/^(mud|der)_/.test(k)) cache.delete(k); });   // edição à mão no teste: marcadores de mudança das abas expiram (mudancas-abas.gs)
   if (req.url.startsWith('/__append')) { const q = new URL(req.url, 'http://x').searchParams; (sheets[q.get('aba')] = sheets[q.get('aba')] || mkSheet(q.get('aba')))._rows.push(JSON.parse(q.get('row'))); return res.end('ok'); }
   if (req.url.startsWith('/__editar')) { const q = new URL(req.url, 'http://x').searchParams, sh = sheets[q.get('aba')]; if (!sh) return res.end('sem aba');   // /__editar?aba=&col=&valor=&onde=coluna:valor (todas as linhas que casam)
     const cab = sh._rows[0], c = cab.indexOf(q.get('col')), [oc, ov] = (q.get('onde') || '').split(/:(.*)/); const io = oc ? cab.indexOf(oc) : -1; let n = 0;

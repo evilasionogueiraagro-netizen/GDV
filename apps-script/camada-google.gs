@@ -56,3 +56,7 @@ function delProp_(nome) { PropertiesService.getScriptProperties().deleteProperty
 function cacheLer_(chave) { return CacheService.getScriptCache().get(chave); }
 function cacheGravar_(chave, valor, seg) { CacheService.getScriptCache().put(chave, String(valor), seg); }
 function cacheApagar_(chave) { CacheService.getScriptCache().remove(chave); }
+/** Vários de uma vez: cacheLerVarios_ devolve {chave: texto} (só as que existem); cacheGravarVarios_({chave: valor}, seg). */
+function cacheLerVarios_(chaves) { return chaves.length ? CacheService.getScriptCache().getAll(chaves) : {}; }
+function cacheGravarVarios_(obj, seg) { CacheService.getScriptCache().putAll(obj, seg); }
+function cacheApagarVarios_(chaves) { CacheService.getScriptCache().removeAll(chaves); }

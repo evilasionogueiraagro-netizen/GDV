@@ -48,7 +48,7 @@ function tfsDoSync_(since, usuario, ids) {
 
 /** Mudanças desde `since` do próprio login e das linhas cujo `campo` está em `ids` (turno compartilhado). */
 function lerMudancasTurnos_(nome, since, usuario, ids, campo) {
-  if (!Object.keys(ids).length) return lerMudancas_(nome, since, usuario);
+  if (!Object.keys(ids).length || abaSemMudancaDesde_(nome, since)) return lerMudancas_(nome, since, usuario);
   return lerLinhas_(nome).filter(function (o) { return o.srv_ts > since && (o.usuario === usuario || ids[o[campo]]); })
     .map(function (o) { delete o._linha; return o; });
 }

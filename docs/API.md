@@ -20,7 +20,7 @@ Contrato das actions (atualize ao mudar). Regra de negócio: `docs/modulos/`.
 | action | credencial (módulo) | parâmetros | resposta |
 |---|---|---|---|
 | `ping` | fiscal | `aparelho` | `nome`, `agora` |
-| `sync` | por registro | `since`, `aparelho`; listas `turnos`, `veiculos`, `tfs`, `pessoas`, `placas`, `levantamentos` (pendência antiga), `colheitas`, `propriedades`, `cadastrosPce`, `termosPce`, `termosEducacao` (máx. 2.000) | `agora`; mudanças desde `since` (do fiscal e dos turnos compartilhados); `barreiras`, `ultimos`, `ultimosPce`, `ultimosDocPce`, `ultimosEducacao`, `permissoes`, `recusados` (inclui `termosPce`, `termosEducacao`, `propriedades`), `propriedadesGravadas`, `catalogoPce` (só com `pce`) |
+| `sync` | por registro | `since`, `aparelho`; listas `turnos`, `veiculos`, `tfs`, `pessoas`, `placas`, `levantamentos`, `colheitas`, `propriedades`, `cadastrosPce`, `termosPce`, `termosEducacao` (máx. 2.000) | `agora`; mudanças desde `since` (do fiscal e dos turnos compartilhados); `barreiras`, `ultimos`, `ultimosPce`, `ultimosDocPce`, `ultimosEducacao`, `permissoes`, `recusados` (inclui `termosPce`, `termosEducacao`, `propriedades`), `propriedadesGravadas`, `catalogoPce` (só com `pce`) |
 | `tfConsultar` | tf | `doc` (CPF/CNPJ) e/ou `placa` | `pessoa`, `placa`, `historicoDoc`, `historicoPlaca` |
 | `tfProximoNumero` | tf | `barreira`, `ano` | `ultimo`, `proximo` |
 | `tfEmitir` | tf | `tf`, `pessoa`, `placa` (opc.); do papel: `tf.registroAntigo = 1`, `tf.pdfs`, `tf.numeroOrigem = 'papel'` | `emitido: true, numero, emitidoEm, srv_ts`; ou `emitido: false, ocupadoPor` |
@@ -29,7 +29,7 @@ Contrato das actions (atualize ao mudar). Regra de negócio: `docs/modulos/`.
 | `turnoConvidar` | veiculos (dono) | `turnoId` | `codigo`, `expiraEm` |
 | `turnoParear` | veiculos | `codigo` | `turno`, `veiculos`, `dono` |
 | `turnoSair` | veiculos | `turnoId` | `saiu` |
-| `turnosAbertos` | veiculos | — | `turnos` (BVA fixa, até 12 h, de outros) |
+| `turnosAbertos` | veiculos | — | `turnos` (BVA fixa, 12 h, outros); `meus` (do login) |
 | `turnoEntrar` / `turnoRemoverColega` (dono) | veiculos | `turnoId` / + `colega` | como `turnoParear` / `removido` |
 | `turnoRecuperar` | veiculos | `de`, `ate` (≤ 62 dias) | `turnos`, `veiculos`, `tfs` |
 | `turnoTFs` | veiculos (dono ou colega) | `turnoId` | `tfs` [{`numeroTxt`, `procedimento`, `auto`, `advertencia`, `fiel`}] |

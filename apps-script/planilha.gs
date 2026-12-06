@@ -204,6 +204,10 @@ function gravar_(nome, recebidos, ts, usuario) {
           const l3 = t.valores[idx[id]].slice(); l3[il] = novo; l3[cols.indexOf('srv_ts')] = ts;
           t.sh.getRange(idx[id] + 2, 1, 1, cols.length).setValues([l3]);
         }
+      } else {
+        // edição mais velha que a da planilha (outro aparelho gravou depois, ou relógio do aparelho atrasado): não grava, mas a versão
+        // da planilha ganha srv_ts novo e volta a este aparelho (que já marcou a dele como enviada) e aos outros do mesmo login
+        t.sh.getRange(idx[id] + 2, cols.indexOf('srv_ts') + 1).setValue(ts);
       }
     }
   });

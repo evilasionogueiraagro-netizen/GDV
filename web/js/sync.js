@@ -324,7 +324,12 @@ const Sync = (() => {
   const convidarColega = turnoId => chamar({ action: 'turnoConvidar', turnoId }, 20000);
   const parearTurno = codigo => entrada({ action: 'turnoParear', codigo });
   /** Turnos em andamento nas BVAs fixas abertos por outros logins; turnoEntrar entra num deles sem código (um toque). */
-  const turnosAbertos = () => chamar({ action: 'turnosAbertos' }, 6000);
+  // turnos em andamento na BVA (outros logins) e os do próprio login abertos em outro aparelho (meus): estes entram já no aparelho
+  const turnosAbertos = async () => {
+    const r = await chamar({ action: 'turnosAbertos' }, 6000);
+    if (Array.isArray(r.meus) && r.meus.length) await aplicar('turnos', r.meus);
+    return r;
+  };
   const entrarNoTurno = turnoId => entrada({ action: 'turnoEntrar', turnoId });
   async function entrada(req) {
     const r = await chamar(req, 45000);                              // a planilha pode estar ocupada (vários aparelhos ao mesmo tempo)
@@ -448,6 +453,7 @@ const Sync = (() => {
    * Devolve uma promessa que termina com tudo (inclusive a repetição); o resultado fica em Sync.estado().
    */
   let corrida = null, repetir = false;
+  const REVISAO_MS = 6 * 3600e3, REVISAO_JANELA_MS = 3 * 864e5;   // revisão das mudanças recentes (rodada)
   function sincronizar() {
     if (corrida) { repetir = true; return corrida; }
     corrida = (async () => {
@@ -496,8 +502,10 @@ const Sync = (() => {
     emitir({ tipo: 'sync', msg: 'Sincronizando…' });
     try {
       let foraEscala = [];                                                   // turnos recusados pela escala nesta sincronização (o cartão do turno avisa)
+      // revisão a cada 6 h: a primeira volta pede de novo as mudanças dos últimos 3 dias (o que o aparelho tenha perdido volta; o app regrava pelo id)
+      const revisar = Date.now() - ((await Store.meta('revisadoEm')) || 0) >= REVISAO_MS;
       for (let volta = 0; volta < 20; volta++) {
-        const l = await Envio.enviarLote(chamar, PERM, 'app'), r = l.r;   // pendentes permitidos + sinal do aparelho → planilha; marca os enviados
+        const l = await Envio.enviarLote(chamar, PERM, 'app', revisar && volta === 0 ? Date.now() - REVISAO_JANELA_MS : undefined), r = l.r;   // pendentes permitidos + sinal do aparelho → planilha; marca os enviados
         if (Array.isArray(r.turnosForaEscala)) foraEscala = foraEscala.concat(r.turnosForaEscala.map(String));
         const mudou = await guardarPermissoes(r.permissoes);
         await aplicar('turnos', r.turnos);
@@ -527,6 +535,7 @@ const Sync = (() => {
         if (!l.resta) break;
       }
       await Store.setMeta('turnosForaEscala', foraEscala);
+      if (revisar) await Store.setMeta('revisadoEm', Date.now());
       let erroArq = '';
       if (pode('pce') || pode('tf')) {
         try { await enviarPendentesArquivos(await arquivosPendentes(null, PERM)); }   // falha numa foto não derruba o sync principal

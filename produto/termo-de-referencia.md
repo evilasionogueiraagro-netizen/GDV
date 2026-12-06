@@ -70,7 +70,7 @@ Sistema de gestão da defesa vegetal da ADAF/AM: barreiras fitossanitárias, Ter
 - RF-09. Aviso de placa com TF anterior na mesma BVA, também sem internet.
 - RF-10. Encerramento do turno, encerramento automático após 12 horas e encerramento pela gerência.
 - RF-11. Termo de Fiscalização do turno e Ficha de Campo em PDF. O Termo traz os números dos TFs de Barreira lavrados no turno (inclusive pelos colegas) e as medidas tomadas.
-- RF-12. Recuperação dos turnos do próprio login a partir da planilha, para uso em outro aparelho.
+- RF-12. Recuperação dos turnos do próprio login a partir da planilha, para uso em outro aparelho. O mesmo login em vários aparelhos (computador e celular da BVA) trabalha no mesmo turno: o aparelho que vai iniciar turno consulta o servidor e entra no turno já aberto no outro; a edição que perde para outra mais nova volta a mostrar a versão gravada, e o app revisa periodicamente as mudanças recentes.
 - RF-13. Volante só de educação sanitária, com contador de pessoas orientadas, registro das embarcações e veículos fiscalizados e lavratura do TF de barreira dentro do turno.
 - RF-14. Digitação de turnos antigos do papel, com o PDF escaneado anexado.
 

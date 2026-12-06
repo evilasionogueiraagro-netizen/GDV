@@ -196,14 +196,14 @@ function gravar_(nome, recebidos, ts, usuario) {
         if (novoF !== String(atualF || '')) {
           const l4 = t.valores[idx[id]].slice(); l4[iF] = novoF; l4[cols.indexOf('srv_ts')] = ts;
           t.sh.getRange(idx[id] + 2, 1, 1, cols.length).setValues([l4]);
-        }
+        } else t.sh.getRange(idx[id] + 2, cols.indexOf('srv_ts') + 1).setValue(ts);   // nada novo: a versão da planilha volta ao aparelho
       } else if (nome === 'Colheitas' && ('laboratorio' in r)) {
         // termo mais velho que o da planilha, mas com resultado laboratorial mais novo: grava só o resultado
         const il = cols.indexOf('laboratorio'), atualLab = t.valores[idx[id]][il], novo = labMaisNovo_(atualLab, o.laboratorio);
         if (novo !== String(atualLab || '')) {
           const l3 = t.valores[idx[id]].slice(); l3[il] = novo; l3[cols.indexOf('srv_ts')] = ts;
           t.sh.getRange(idx[id] + 2, 1, 1, cols.length).setValues([l3]);
-        }
+        } else t.sh.getRange(idx[id] + 2, cols.indexOf('srv_ts') + 1).setValue(ts);   // nada novo: a versão da planilha volta ao aparelho
       } else {
         // edição mais velha que a da planilha (outro aparelho gravou depois, ou relógio do aparelho atrasado): não grava, mas a versão
         // da planilha ganha srv_ts novo e volta a este aparelho (que já marcou a dele como enviada) e aos outros do mesmo login

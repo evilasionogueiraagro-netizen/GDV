@@ -206,7 +206,7 @@ const Envio = (() => {
    * Uma rodada de envio: lê os pendentes, monta o lote (só módulos permitidos, até LIMITES por store), chama action "sync" e marca
    * os enviados. Devolve {r: resposta do servidor, rec: recusados, recusouAlgo, resta: ainda há pendentes permitidos além do lote}.
    */
-  async function enviarLote(chamar, perm, origem) {
+  async function enviarLote(chamar, perm, origem, desde) {
     const p = await pendentes(), ret = await retidosDeOutros();
     // módulo sem autorização (última permissão conhecida): os registros nem sobem; ficam pendentes até a gerência liberar.
     // Retidos (de outra pessoa que usou o aparelho antes) também ficam.
@@ -214,7 +214,8 @@ const Envio = (() => {
     // registro antigo (do papel) sem a permissão "antigo": também fica guardado (pendente) até a gerência liberar
     if (!podeAntigo(perm)) ANTIGO_NOS.forEach(n => { vai[n] = vai[n].filter(r => !ehAntigo(r)); });
     const env = {}; NOMES.forEach(n => { env[n] = vai[n].slice(0, LIMITES[n]); });
-    const since = (await Store.meta('lastSync')) || 0;
+    const ultima = (await Store.meta('lastSync')) || 0;
+    const since = desde !== undefined ? Math.min(ultima, desde) : ultima;     // revisão: pede de novo o que mudou desde `desde`
     const corpo = { action: 'sync', since, aparelho: await sinal(p, origem) }; NOMES.forEach(n => { corpo[CAMPOS[n]] = env[n].map(limpo); });
     const r = await chamar(corpo);
     const rec = r.recusados || {};

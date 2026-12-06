@@ -136,7 +136,16 @@ function turnosAbertos_(req, usuario) {
   // o turno em que o login já entrou também vem (jaDentro): se a resposta do "Entrar" se perdeu, o fiscal volta para ele com um toque
   const turnos = lerLeitura_('Turnos').filter(function (t) { return t.usuario !== usuario && turnoAbertoNaBva_(t, agora) && (dentro[t.id] || podeNaBva_(t.local)); })
     .map(function (t) { return { id: t.id, numeroTF: t.numeroTF, local: t.local, fiscal: t.fiscal, dono: t.usuario, data: t.data, inicio: t.inicio, jaDentro: dentro[t.id] ? 1 : 0 }; });
-  return { ok: true, turnos: turnos };
+  return { ok: true, turnos: turnos, meus: meusTurnosAbertos_(usuario, agora) };
+}
+
+/** Turnos abertos (últimas 24 h) do próprio login, como o sync os entrega: o turno iniciado no outro aparelho (o PC da BVA) chega ao
+ *  celular na hora de "Iniciar turno", sem esperar a próxima sincronização, e o celular entra nele em vez de abrir outro. */
+function meusTurnosAbertos_(usuario, agora) {
+  const eu = nomeChave_(usuario);
+  return lerLinhas_('Turnos').filter(function (t) {
+    return t.id && nomeChave_(t.usuario) === eu && Number(t.encerrado) !== 1 && Number(t.cancelado) !== 1 && agora - (Number(t.criadoEm) || 0) <= 24 * 3600e3;
+  }).map(function (t) { delete t._linha; return t; });
 }
 
 const podeNaBva_ = function (local) { try { exigirEscalaNaBva_(local); return true; } catch (e) { return false; } };

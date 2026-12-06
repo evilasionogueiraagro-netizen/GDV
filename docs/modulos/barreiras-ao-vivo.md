@@ -12,7 +12,8 @@ O que faz uma barreira aparecer (ou continuar) em andamento no painel. Veja tamb
 - Alertas: sem sinal há mais de 30 min; turno aberto há mais de 12 h.
 - Ponto da BVA (`BVAs.lat/lng`): turno de BVA fixa no ponto, mesmo sem GPS; alerta a mais de 2 km. Planilha: GPS do celular.
 - Encerramento do fiscal só sai com internet e app aberto; sem sinal, fica no aparelho.
-- Mesmo login em vários aparelhos: o aparelho sem turno entra no turno aberto do login (24 h). Painel junta turnos do mesmo login, mesma barreira e horários sobrepostos.
+- Mesmo login: sem turno, entra no aberto do login (24 h; Iniciar turno lê `turnosAbertos.meus`). Painel junta os sobrepostos na barreira.
+- Edição mais velha: a da planilha ganha `srv_ts` novo. A cada 6 h o app repede 3 dias.
 - Turno compartilhado (outro login): o dono gera um código (`turnoConvidar`, 15 min, uma pessoa); o colega digita e entra (`turnoParear`), lança no turno e só sai (`turnoSair`). BVA fixa: entra com um toque no turno em andamento (`turnosAbertos`, `turnoEntrar`; fica em Pareamentos). Resposta perdida: o app adota o turno do sync. Sem lançamento, sair ou ser tirado (`turnoRemoverColega`) tira o nome (`removidoPor`). Só o dono grava e encerra o turno; o colega conta como fiscal do turno (`colegas`).
 - Letra do turno: o fiscal digita o nº do TF; o 1º turno com o nº (mesma BVA, mesmo ano) é A, o 2º B, o 3º C. O app propõe; o servidor corrige na 1ª gravação (`letrasDosTurnos_`) e depois não muda.
 - Corrigir o nº do turno (`turnoNumero`): dono ou colega, só onde `NUMERO_TURNO_EDITAVEL_` libera (Jundiá desde 24/10/2026); letra refeita; fica em `HistoricoDeAlteracoes`.

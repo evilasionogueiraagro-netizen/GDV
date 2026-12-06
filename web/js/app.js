@@ -549,7 +549,11 @@ function novoTurno() {
       <button class="botao" data-entrar="${esc(a.id)}">${icone('pessoa')} ${a.jaDentro ? 'Voltar para este turno' : 'Entrar neste turno'}</button></div>`).join('');
     box.querySelectorAll('[data-entrar]').forEach(b => { b.onclick = () => entrarNoTurno(() => Sync.entrarNoTurno(b.dataset.entrar), `[data-entrar="${b.dataset.entrar}"]`, `${icone('pessoa')} Entrar neste turno`); });
   }
-  turnosAbertosNaBva().then(l => { abertos = l; mostrarAbertos(); });
+  turnosAbertosNaBva().then(async l => {
+    abertos = l; mostrarAbertos();
+    // o turno aberto no outro aparelho com este login chegou na consulta: passa direto para ele
+    if ($('#fTurno') && (await turnosAbertosOutros()).length) { toast('Turno em andamento no outro aparelho com o seu login: continue lançando por aqui.'); go('home'); }
+  });
   // escala de plantão publicada (o aviso "Sua escala" aparece na tela inicial): a BVA já vem escolhida; o fiscal ainda pode trocar
   EscalaUI.minha().then(es => {
     if (!es || !$('#fTurno') || es.inicio > hojeISO() || !CONFIG.bvas.some(b => b.nome === es.bva)) return;
@@ -572,8 +576,9 @@ function novoTurno() {
     const btn = $('#fTurno button[type=submit]'); btn.disabled = true; btn.textContent = 'Obtendo localização…';
     // o outro aparelho abriu o turno enquanto este formulário estava na tela: entra nele em vez de abrir outro
     // (depois da validação e com o botão já travado: dois toques seguidos não abrem dois turnos)
+    abertos = await turnosAbertosNaBva(); mostrarAbertos();              // outro login pode ter aberto turno aqui depois que a tela abriu;
+    // a consulta também traz o turno aberto no outro aparelho com este login (ainda não sincronizado aqui)
     if ((await turnosAbertosOutros()).length) { toast('Turno em andamento no outro aparelho com o seu login: continue lançando por aqui.'); return go('home'); }
-    abertos = await turnosAbertosNaBva(); mostrarAbertos();              // outro login pode ter aberto turno aqui depois que a tela abriu
     const aqui = abertosAqui()[0];
     if (aqui && !confirm(`Já tem turno em andamento em ${aqui.local} (${aqui.fiscal || aqui.dono}).\n\nO melhor é entrar nele ("Entrar neste turno"). Abrir um turno separado mesmo assim?`)) {
       btn.disabled = false; btn.textContent = 'Iniciar turno'; return;

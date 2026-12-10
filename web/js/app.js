@@ -883,8 +883,10 @@ async function termoaero() {
     <label class="chk"><input type="checkbox" id="taNaoConstatei" ${td.constatacao === 'nao_constatei' ? 'checked' : ''}> NÃO CONSTATEI</label>
     <label class="chk"><input type="checkbox" id="taMosca" ${td.mosca ? 'checked' : ''}> Mosca da Carambola</label>
     <label class="chk"><input type="checkbox" id="taMoniliase" ${td.moniliase ? 'checked' : ''}> Monilíase do Cacau e Cupuaçu</label>
-    <label>Aproximadamente (kg)<input id="taKg" inputmode="decimal" maxlength="20" autocomplete="off" placeholder="ex.: 5,5" value="${esc(td.kg || '')}"></label>
-    <label>Contendo<input id="taContendo" maxlength="300" autocomplete="off" placeholder="descrição dos frutos/produtos apreendidos" value="${esc(td.contendo || '')}"></label>
+    <div id="taApreensao" ${td.constatacao === 'nao_constatei' ? 'hidden' : ''}>
+      <label>Aproximadamente (kg)<input id="taKg" inputmode="decimal" maxlength="20" autocomplete="off" placeholder="ex.: 5,5" value="${esc(td.kg || '')}"></label>
+      <label>Contendo<input id="taContendo" maxlength="300" autocomplete="off" placeholder="descrição dos frutos/produtos apreendidos" value="${esc(td.contendo || '')}"></label>
+    </div>
     <label class="chk"><input type="checkbox" id="taEducacao" ${td.educacao ? 'checked' : ''}> Educação Sanitária</label>
     <label>Detalhes da educação sanitária (opcional)<input id="taEduTexto" maxlength="400" autocomplete="off" placeholder="ex.: orientação a passageiros sobre pragas quarentenárias" value="${esc(td.educacaoTexto || '')}"></label>
     <label>Quantidade de pessoas abordadas<input id="taPessoas" type="number" inputmode="numeric" min="0" max="100000" value="${esc(pesPadrao)}"></label>
@@ -894,9 +896,10 @@ async function termoaero() {
     <button class="botao" type="submit">${icone('documento')} Salvar e gerar Termo (PDF)</button>
     <button class="botao sec" type="button" id="taVoltar">Voltar</button>
   </form>`);
-  // CONSTATEI e NÃO CONSTATEI são mutuamente exclusivos (mas podem ficar ambos desmarcados)
-  $('#taConstatei').onchange = () => { if ($('#taConstatei').checked) $('#taNaoConstatei').checked = false; };
-  $('#taNaoConstatei').onchange = () => { if ($('#taNaoConstatei').checked) $('#taConstatei').checked = false; };
+  // CONSTATEI e NÃO CONSTATEI são mutuamente exclusivos (mas podem ficar ambos desmarcados); NÃO CONSTATEI esconde peso/conteúdo sem apagar o digitado
+  const atualizarApreensao = () => { $('#taApreensao').hidden = $('#taNaoConstatei').checked; };
+  $('#taConstatei').onchange = () => { if ($('#taConstatei').checked) $('#taNaoConstatei').checked = false; atualizarApreensao(); };
+  $('#taNaoConstatei').onchange = () => { if ($('#taNaoConstatei').checked) $('#taConstatei').checked = false; atualizarApreensao(); };
   // Marcar a praga sugere a respectiva portaria no enquadramento
   $('#taMosca').onchange = () => { if ($('#taMosca').checked) $('#taEnqMosca').checked = true; };
   $('#taMoniliase').onchange = () => { if ($('#taMoniliase').checked) $('#taEnqMoniliase').checked = true; };
@@ -905,12 +908,13 @@ async function termoaero() {
     e.preventDefault();
     const pesStr = $('#taPessoas').value.trim();
     if (pesStr !== '' && (!(Number(pesStr) >= 0) || !/^\d+$/.test(pesStr))) return toast('Informe um número inteiro em pessoas abordadas.', true);
+    const naoConstatei = $('#taNaoConstatei').checked;
     const dados = {
-      constatacao: $('#taConstatei').checked ? 'constatei' : $('#taNaoConstatei').checked ? 'nao_constatei' : '',
+      constatacao: $('#taConstatei').checked ? 'constatei' : naoConstatei ? 'nao_constatei' : '',
       mosca: $('#taMosca').checked,
       moniliase: $('#taMoniliase').checked,
-      kg: $('#taKg').value.trim(),
-      contendo: $('#taContendo').value.trim(),
+      kg: naoConstatei ? '' : $('#taKg').value.trim(),
+      contendo: naoConstatei ? '' : $('#taContendo').value.trim(),
       educacao: $('#taEducacao').checked,
       educacaoTexto: $('#taEduTexto').value.trim(),
       pessoasAbordadas: pesStr,

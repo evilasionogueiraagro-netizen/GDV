@@ -47,13 +47,10 @@ const ok = (c, m, extra) => { console.log((c ? '  ✓ ' : '  ✗ ') + m + (extra
   await p.click('#fTurno button[type=submit]'); await p.waitForSelector('.contador');
   await p.click('#encerrar'); await p.waitForSelector('[data-doc=termo]');
 
-  // 3. Clicar em Termo abre o formulário específico #fTermoAero
+  // 3. Caso CONSTATEI: frase da apreensão aparece no PDF e grava kg/contendo
   await p.click('[data-doc=termo]'); await p.waitForSelector('#fTermoAero');
-  ok(await p.isVisible('#fTermoAero'), 'BVA - AEROPORTO: clicar em Termo abre o formulário #fTermoAero');
+  ok(await p.isVisible('#fTermoAero') && await p.isVisible('#taKg') && await p.isVisible('#taContendo'), 'BVA - AEROPORTO: clicar em Termo abre #fTermoAero com campos de apreensão visíveis');
 
-  // Exclusividade mútua entre CONSTATEI e NÃO CONSTATEI e sugestão automática da portaria
-  await p.check('#taConstatei'); await p.check('#taNaoConstatei');
-  ok(!(await p.isChecked('#taConstatei')) && await p.isChecked('#taNaoConstatei'), 'CONSTATEI e NÃO CONSTATEI são mutuamente exclusivos');
   await p.check('#taConstatei');
   await p.check('#taMosca');
   ok(await p.isChecked('#taEnqMosca'), 'marcar Mosca da Carambola sugere a portaria correspondente');
@@ -64,6 +61,14 @@ const ok = (c, m, extra) => { console.log((c ? '  ✓ ' : '  ✗ ') + m + (extra
   await p.fill('#taEduTexto', 'orientação no desembarque');
   await p.fill('#taPessoas', '32');
 
+  // Alternar para NÃO CONSTATEI esconde kg/contendo; voltar para CONSTATEI restaura sem perder o digitado
+  await p.check('#taNaoConstatei');
+  ok(!(await p.isChecked('#taConstatei')) && await p.isChecked('#taNaoConstatei'), 'CONSTATEI e NÃO CONSTATEI são mutuamente exclusivos');
+  ok(!(await p.isVisible('#taKg')) && !(await p.isVisible('#taContendo')), 'NÃO CONSTATEI esconde os campos de peso e conteúdo');
+  await p.check('#taConstatei');
+  ok(await p.isVisible('#taKg') && await p.inputValue('#taKg') === '4,5' && await p.inputValue('#taContendo') === 'carambola e jambo',
+    'voltar para CONSTATEI reexibe peso e conteúdo sem perder o que foi digitado');
+
   await p.evaluate(() => { window.__prints = []; });
   await p.click('#fTermoAero button[type=submit]');
   await p.waitForFunction(() => window.__prints && window.__prints.length, null, { timeout: 15000 });
@@ -71,20 +76,46 @@ const ok = (c, m, extra) => { console.log((c ? '  ✓ ' : '  ✗ ') + m + (extra
   ok(pr.aero && pr.unidade === 'MAO', 'Termo do Aeroporto usa layout próprio e unidade fixa MAO', { aero: pr.aero, unidade: pr.unidade });
   ok(pr.nome === 'Aeroporto Internacional Eduardo Gomes A.I.E.G - TPS' && pr.endereco === 'Aeroporto Internacional de Manaus', 'identificação com nome TPS e endereço do Aeroporto', { nome: pr.nome, endereco: pr.endereco });
   ok(pr.municipio === 'Manaus' && pr.uf === 'AM' && pr.coord === '-3.031174 / -60.045847', 'município Manaus, UF AM e coordenadas fixas com 6 casas', { municipio: pr.municipio, uf: pr.uf, coord: pr.coord });
-  ok(/X\s*CONSTATEI/.test(pr.desc) && /X\s*Mosca da Carambola/.test(pr.desc) && /4,5\s*kg/.test(pr.desc) && /carambola e jambo/.test(pr.desc), 'descrição com constatação, praga, kg e conteúdo', pr.desc);
+  ok(/X\s*CONSTATEI/.test(pr.desc) && /X\s*Mosca da Carambola/.test(pr.desc) && /aproximadamente\s+4,5\s*kg,\s*contendo\s+carambola e jambo\s+os mesmos foram apreendidos para posterior destruição\./.test(pr.desc),
+    'CONSTATEI: descrição traz constatação, praga e frase da apreensão', pr.desc);
   ok(/X\s*Educação Sanitária:\s*orientação no desembarque/.test(pr.desc) && /Quantidade de pessoas abordadas:\s*32/.test(pr.desc), 'descrição com Educação Sanitária e pessoas abordadas', pr.desc);
   ok(/1\.569, de 13 de março de 2026/.test(pr.enq) && /1\.675, de 26 de agosto de 2026/.test(pr.enq) && /703, de 24 de julho de 2024/.test(pr.enq) && /818, de 21 de julho de 2025/.test(pr.enq),
     'enquadramento com Portarias 1.569/2026, 1.675/2026, 703/2024 e 818/2025', pr.enq);
 
-  // 4. Sincronização leva termoDados e pessoasEducacao para a aba Turnos na planilha
+  // 4. Caso NÃO CONSTATEI: omite frase da apreensão no PDF, grava kg/contendo vazios e mantém campos escondidos ao reabrir
+  await p.check('#taNaoConstatei');
+  await p.evaluate(() => { window.__prints = []; });
+  await p.click('#fTermoAero button[type=submit]');
+  await p.waitForFunction(() => window.__prints && window.__prints.length, null, { timeout: 15000 });
+  const prNao = await p.evaluate(() => window.__prints[0]);
+  ok(/X\s*NÃO CONSTATEI/.test(prNao.desc) && !/apreendidos para posterior destruição|aproximadamente/.test(prNao.desc)
+    && /X\s*Mosca da Carambola/.test(prNao.desc) && /X\s*Educação Sanitária:\s*orientação no desembarque/.test(prNao.desc) && /Quantidade de pessoas abordadas:\s*32/.test(prNao.desc),
+    'NÃO CONSTATEI: PDF omite a frase de apreensão mantendo pragas, Educação Sanitária e pessoas abordadas', prNao.desc);
+
   await p.waitForTimeout(800);
   const turnos = await linhas('Turnos');
   const tAero = turnos.find(x => x.local === 'BVA - AEROPORTO');
   let tdSrv = null; try { tdSrv = JSON.parse((tAero && tAero.termoDados) || 'null'); } catch (e) {}
-  ok(!!tAero && tdSrv && tdSrv.constatacao === 'constatei' && tdSrv.kg === '4,5' && tdSrv.educacao === true && Number(tAero.pessoasEducacao) === 32,
-    'servidor grava termoDados e pessoasEducacao na aba Turnos', { pessoasEducacao: tAero && tAero.pessoasEducacao, tdSrv });
+  ok(!!tAero && tdSrv && tdSrv.constatacao === 'nao_constatei' && tdSrv.kg === '' && tdSrv.contendo === '' && tdSrv.educacao === true && Number(tAero.pessoasEducacao) === 32,
+    'NÃO CONSTATEI: servidor grava termoDados com kg e contendo vazios e pessoasEducacao', { pessoasEducacao: tAero && tAero.pessoasEducacao, tdSrv });
 
-  // 5. Outra BVA (CEASA) continua imprimindo o modelo padrão direto sem abrir #fTermoAero
+  // Reabrir o termo salvo com NÃO CONSTATEI já traz os campos de apreensão escondidos
+  await p.click('#taVoltar'); await p.waitForSelector('[data-doc=termo]');
+  await p.click('[data-doc=termo]'); await p.waitForSelector('#fTermoAero');
+  ok(await p.isChecked('#taNaoConstatei') && !(await p.isVisible('#taKg')) && !(await p.isVisible('#taContendo')),
+    'reabrir termo salvo com NÃO CONSTATEI mantém peso e conteúdo escondidos');
+
+  // 5. Caso nenhum marcado: desmarcar NÃO CONSTATEI reexibe campos e PDF volta a trazer a frase da apreensão
+  await p.uncheck('#taNaoConstatei');
+  ok(await p.isVisible('#taKg') && await p.isVisible('#taContendo'), 'desmarcar NÃO CONSTATEI volta a mostrar peso e conteúdo');
+  await p.evaluate(() => { window.__prints = []; });
+  await p.click('#fTermoAero button[type=submit]');
+  await p.waitForFunction(() => window.__prints && window.__prints.length, null, { timeout: 15000 });
+  const prVazio = await p.evaluate(() => window.__prints[0]);
+  ok(!/X\s*CONSTATEI/.test(prVazio.desc) && !/X\s*NÃO CONSTATEI/.test(prVazio.desc) && /aproximadamente\s+.*?kg,\s*contendo\s+.*?os mesmos foram apreendidos para posterior destruição\./.test(prVazio.desc),
+    'nenhum marcado: PDF mantém a frase da apreensão para preenchimento', prVazio.desc);
+
+  // 6. Outra BVA (CEASA) continua imprimindo o modelo padrão direto sem abrir #fTermoAero
   await p.click('#taVoltar'); await p.waitForSelector('[data-go=home]');
   await p.click('[data-go=home]'); await p.waitForSelector('#fTurno');
   await p.fill('#nTF', '72'); await p.selectOption('#nPosto', 'Fixa'); await p.selectOption('#nLocal', 'BVA - CEASA');

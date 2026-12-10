@@ -182,11 +182,12 @@ const Docs = (() => {
       const pesVal = td.pessoasAbordadas != null && String(td.pessoasAbordadas).trim() !== ''
         ? esc(String(td.pessoasAbordadas).trim()) : (pessoas > 0 ? String(pessoas) : '&nbsp;');
       const eduDet = td.educacaoTexto && String(td.educacaoTexto).trim() ? `: <strong>${esc(String(td.educacaoTexto).trim())}</strong>` : '';
+      const apreensao = td.constatacao === 'nao_constatei' ? '' :
+        `\n<p>aproximadamente <span class="lin-val">${kgTxt}</span> kg, contendo <span class="lin-val largo">${contTxt}</span> os mesmos foram apreendidos para posterior destruição.</p>`;
       d.getElementById('descricaoTexto').innerHTML = `
 <p>Em <span class="lin-val curto">${esc(dia)}/${esc(mes)}/${esc(ano)}</span> às <span class="lin-val curto">${esc(hIni)}:${esc(mIni)}</span> hora(s) ao realizar fiscalização no(a)
 Terminal de Passageiros: <span class="chk-item">${box(td.constatacao === 'constatei')} CONSTATEI,</span> <span class="chk-item">${box(td.constatacao === 'nao_constatei')} NÃO CONSTATEI</span></p>
-<p><span class="chk-item">${box(!!td.mosca)} Mosca da Carambola,</span> <span class="chk-item">${box(!!td.moniliase)} Monilíase do Cacau e Cupuaçu,</span></p>
-<p>aproximadamente <span class="lin-val">${kgTxt}</span> kg, contendo <span class="lin-val largo">${contTxt}</span> os mesmos foram apreendidos para posterior destruição.</p>
+<p><span class="chk-item">${box(!!td.mosca)} Mosca da Carambola,</span> <span class="chk-item">${box(!!td.moniliase)} Monilíase do Cacau e Cupuaçu,</span></p>${apreensao}
 <p class="aero-edu"><span class="chk-item">${box(!!td.educacao)} Educação Sanitária${eduDet}</span></p>
 <p class="aero-pes">Quantidade de pessoas abordadas: <span class="lin-val">${pesVal}</span></p>`;
       d.getElementById('enquadramentoTexto').innerHTML = `

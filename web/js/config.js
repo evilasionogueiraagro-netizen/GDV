@@ -129,7 +129,7 @@ const CONFIG = {
       bva: 'JUNDIÁ', produtos: ['COCO'],                       // coco no Jundiá: ácaro hindustânico (planilha da GDV; enquadramento: grupo "acaro")
       constatacao: {
         liberacao: 'Em abordagem ao veículo acima mencionado, foi constatado o trânsito do produto supracitado COM a devida documentação fitossanitária obrigatória (PTV); o produto é potencial hospedeiro do ácaro hindustânico. Após os procedimentos o veículo foi liberado.',
-        apreensao: 'Em abordagem ao veículo acima mencionado, foi constatado o trânsito do produto supracitado SEM a devida documentação fitossanitária obrigatória (PTV); o produto é potencial hospedeiro do ácaro hindustânico. Após os procedimentos o veículo foi liberado.',
+        apreensao: 'Em abordagem ao veículo acima mencionado, foi constatado o trânsito do produto supracitado SEM a devida documentação fitossanitária obrigatória (PTV); o produto é potencial hospedeiro do ácaro hindustânico. Após os procedimentos o produto foi apreendido e o veículo foi liberado.',
         rechaco: 'Em abordagem ao veículo acima mencionado, foi constatado o trânsito do produto supracitado SEM a devida documentação fitossanitária obrigatória (PTV); o produto é potencial hospedeiro do ácaro hindustânico. Após os procedimentos o veículo retornou à origem.'
       }
     }, {

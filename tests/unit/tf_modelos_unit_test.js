@@ -48,6 +48,12 @@ t = txt('rechaco', { ...J, produtos: ['LARANJA', 'LIMÃO'] });
 ok(t.enquadramento.split('; ').length === n && new Set(t.enquadramento.split('; ')).size === n && /IN nº 21/.test(t.enquadramento), 'Jundiá, laranja + limão: normas juntas, sem repetir', t.enquadramento);
 t = txt('rechaco', { ...J, produtos: ['COCO'] });
 ok(/ácaro hindustânico/.test(t.constatacao) && /retornou à origem/.test(t.constatacao) && /IN nº 8/.test(t.enquadramento) && /1\.188/.test(t.enquadramento), 'Jundiá, coco: constatação do ácaro hindustânico (modelo) e enquadramento do ácaro', t);
+t = txt('apreensao', { ...J, produtos: ['COCO'] });
+ok(/ácaro hindustânico/.test(t.constatacao) && /Após os procedimentos o produto foi apreendido e o veículo foi liberado\.$/.test(t.constatacao) && /IN nº 8/.test(t.enquadramento),
+  'Jundiá, coco (apreensão): constatação informa que o produto foi apreendido e o veículo foi liberado', t);
+t = txt('liberacao', { ...J, produtos: ['COCO'] });
+ok(/ácaro hindustânico/.test(t.constatacao) && /Após os procedimentos o veículo foi liberado\.$/.test(t.constatacao) && t.enquadramento === '',
+  'Jundiá, coco (liberação): mantém o texto de liberação inalterado', t);
 t = txt('rechaco', { ...C, produtos: ['COCO'] });
 ok(!/ácaro/.test(t.constatacao), 'coco em outra BVA: o modelo do Jundiá não vale', t.constatacao.slice(0, 80));
 t = txt('rechaco', { ...J, produtos: ['', 'LIMÃO'] });

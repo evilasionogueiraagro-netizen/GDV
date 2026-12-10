@@ -16,6 +16,8 @@ const ok = (c, m, extra) => { console.log((c ? '  ✓ ' : '  ✗ ') + m + (extra
       const pag = r && r.getElementById('pagina');
       (window.top.__prints = window.top.__prints || []).push({
         titulo: document.title,
+        fonte: r && r.getElementById('descricaoTexto') ? r.getElementById('descricaoTexto').style.fontSize : '',
+        folga: r && r.getElementById('vias') ? Math.round(r.getElementById('rodape').getBoundingClientRect().top - r.getElementById('vias').getBoundingClientRect().bottom) : null,
         aero: !!(pag && pag.classList.contains('aeroporto')),
         unidade: r && r.getElementById('unidade') ? r.getElementById('unidade').textContent.trim() : '',
         nome: r && r.getElementById('idNome') ? r.getElementById('idNome').textContent.trim() : '',
@@ -117,6 +119,17 @@ const ok = (c, m, extra) => { console.log((c ? '  ✓ ' : '  ✗ ') + m + (extra
   const prVazio = await p.evaluate(() => window.__prints[0]);
   ok(!/X\s*CONSTATEI/.test(prVazio.desc) && !/X\s*NÃO CONSTATEI/.test(prVazio.desc) && /aproximadamente\s+.*?kg,\s*contendo\s+.*?os mesmos foram apreendidos para posterior destruição\./.test(prVazio.desc),
     'nenhum marcado: PDF mantém a frase da apreensão para preenchimento', prVazio.desc);
+
+  // Texto no limite dos campos: a letra da descrição diminui e o termo não passa por cima do rodapé; texto curto não muda
+  ok(pr.fonte === '' && pr.folga > 0, 'texto curto: letra original e termo acima do rodapé', { fonte: pr.fonte, folga: pr.folga });
+  await p.check('#taConstatei');
+  await p.fill('#taContendo', 'CARAMBOLA, JAMBO E GOIABA EM BAGAGEM DE MÃO, '.repeat(9).slice(0, 300));
+  await p.fill('#taEduTexto', 'ORIENTAÇÃO A PASSAGEIROS SOBRE PRAGAS QUARENTENÁRIAS, '.repeat(9).slice(0, 400));
+  await p.evaluate(() => { window.__prints = []; });
+  await p.click('#fTermoAero button[type=submit]');
+  await p.waitForFunction(() => window.__prints && window.__prints.length, null, { timeout: 15000 });
+  const prLongo = await p.evaluate(() => window.__prints[0]);
+  ok(prLongo.fonte !== '' && prLongo.folga > 0, 'texto no limite: letra menor e termo acima do rodapé', { fonte: prLongo.fonte, folga: prLongo.folga });
 
   // 6. Outra BVA (CEASA) continua imprimindo o modelo padrão direto sem abrir #fTermoAero
   await p.click('#taVoltar'); await p.waitForSelector('[data-go=home]');

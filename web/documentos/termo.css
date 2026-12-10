@@ -43,7 +43,7 @@ table.interna .c-mun { width: 40%; } table.interna .c-uf { width: 23%; }
 .pontilhado { border-bottom: 1pt dotted #000; height: 8mm; }
 
 /* modelo específico da BVA - AEROPORTO (caixinhas marcáveis e portarias) */
-#pagina.aeroporto #descricaoTexto { height: 66mm; line-height: 1.65; text-align: left; }
+#pagina.aeroporto #descricaoTexto { height: 66mm; line-height: 1.65; text-align: left; overflow-wrap: anywhere; }
 #pagina.aeroporto #descricaoTexto p + p { margin-top: 2mm; }
 #pagina.aeroporto #enquadramentoTexto { height: 28mm; font-size: 8.6pt; line-height: 1.45; padding: 1.4mm 2.4mm; }
 .chk-box { display: inline-flex; align-items: center; justify-content: center; width: 3.4mm; height: 3.4mm; border: 0.7pt solid #000; margin: 0 1mm 0 1.4mm; vertical-align: -0.4mm; font-size: 8.2pt; font-weight: bold; line-height: 1; }

@@ -192,6 +192,7 @@ Terminal de Passageiros: <span class="chk-item">${box(td.constatacao === 'consta
 <p class="aero-pes">Quantidade de pessoas abordadas: <span class="lin-val">${pesVal}</span></p>`;
       d.getElementById('enquadramentoTexto').innerHTML = (CONFIG.termoAeroporto.portarias || [])
         .map(p => `<div class="aero-enq">${box(!!td[p.campo])}<span>${esc(CONFIG.termoAeroporto.texto(p))}</span></div>`).join('\n');
+      await caberAntesDoRodape(d);
       imprimir(f, 'Termo ' + turno.numeroTF);
       return;
     }
@@ -227,6 +228,14 @@ dispersão de pragas quarentenárias, com destaque para a <strong>${soPes && tem
 a obrigatoriedade da apresentação da documentação fitossanitária quando exigida.</p>
 <p>Nada mais havendo a registrar, lavrou-se o presente Termo de Fiscalização para fins de comprovação da atividade desenvolvida.</p>`;
     imprimir(f, 'Termo ' + turno.numeroTF);
+  }
+
+  /** Termo do Aeroporto com texto longo: reduz a letra e o espaçamento da descrição até as vias ficarem acima do rodapé (texto curto não muda). */
+  async function caberAntesDoRodape(d) {
+    await Promise.all([...d.images].map(i => (i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; setTimeout(r, 4000); }))));
+    const desc = d.getElementById('descricaoTexto'), vias = d.getElementById('vias'), rodape = d.getElementById('rodape');
+    const passa = () => vias.getBoundingClientRect().bottom + 8 > rodape.getBoundingClientRect().top;
+    for (let pt = 10; passa() && pt > 6.5;) { pt -= 0.5; desc.style.fontSize = pt + 'pt'; desc.style.lineHeight = '1.3'; }
   }
 
   /* ---------- Termo de Fiscalização de Barreira (TF), impresso em 2 vias ---------- */

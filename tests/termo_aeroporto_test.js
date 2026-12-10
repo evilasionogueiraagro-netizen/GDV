@@ -81,6 +81,9 @@ const ok = (c, m, extra) => { console.log((c ? '  ✓ ' : '  ✗ ') + m + (extra
   ok(/X\s*Educação Sanitária:\s*orientação no desembarque/.test(pr.desc) && /Quantidade de pessoas abordadas:\s*32/.test(pr.desc), 'descrição com Educação Sanitária e pessoas abordadas', pr.desc);
   ok(/1\.569, de 13 de março de 2026/.test(pr.enq) && /1\.675, de 26 de agosto de 2026/.test(pr.enq) && /703, de 24 de julho de 2024/.test(pr.enq) && /818, de 21 de julho de 2025/.test(pr.enq),
     'enquadramento com Portarias 1.569/2026, 1.675/2026, 703/2024 e 818/2025', pr.enq);
+  const enqExato = await p.evaluate(() => CONFIG.termoAeroporto.portarias.map(x => CONFIG.termoAeroporto.texto(x)).join(' '));
+  ok(enqExato === 'PORTARIA SDA/MAPA nº 1.569, de 13 de março de 2026 (Mosca-da-Carambola); PORTARIA SDA/MAPA nº 1.675, de 26 de agosto de 2026 (Mosca-da-Carambola); PORTARIA MAPA nº 703, de 24 de julho de 2024 (Declaração de Emergência Fitossanitária para Monilíase); PORTARIA MAPA nº 818, de 21 de julho de 2025 (Prorrogação da Emergência Fitossanitária para Monilíase).',
+    'portarias do Aeroporto vêm de CONFIG.termoAeroporto sem alterar o texto impresso', enqExato);
 
   // 4. Caso NÃO CONSTATEI: omite frase da apreensão no PDF, grava kg/contendo vazios e mantém campos escondidos ao reabrir
   await p.check('#taNaoConstatei');

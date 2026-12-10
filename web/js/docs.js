@@ -190,9 +190,8 @@ Terminal de Passageiros: <span class="chk-item">${box(td.constatacao === 'consta
 <p><span class="chk-item">${box(!!td.mosca)} Mosca da Carambola,</span> <span class="chk-item">${box(!!td.moniliase)} Monilíase do Cacau e Cupuaçu,</span></p>${apreensao}
 <p class="aero-edu"><span class="chk-item">${box(!!td.educacao)} Educação Sanitária${eduDet}</span></p>
 <p class="aero-pes">Quantidade de pessoas abordadas: <span class="lin-val">${pesVal}</span></p>`;
-      d.getElementById('enquadramentoTexto').innerHTML = `
-<div class="aero-enq">${box(!!td.enqMosca)}<span>PORTARIA SDA/MAPA nº 1.569, de 13 de março de 2026 (Mosca-da-Carambola); PORTARIA SDA/MAPA nº 1.675, de 26 de agosto de 2026 (Mosca-da-Carambola);</span></div>
-<div class="aero-enq">${box(!!td.enqMoniliase)}<span>PORTARIA MAPA nº 703, de 24 de julho de 2024 (Declaração de Emergência Fitossanitária para Monilíase); PORTARIA MAPA nº 818, de 21 de julho de 2025 (Prorrogação da Emergência Fitossanitária para Monilíase).</span></div>`;
+      d.getElementById('enquadramentoTexto').innerHTML = (CONFIG.termoAeroporto.portarias || [])
+        .map(p => `<div class="aero-enq">${box(!!td[p.campo])}<span>${esc(CONFIG.termoAeroporto.texto(p))}</span></div>`).join('\n');
       imprimir(f, 'Termo ' + turno.numeroTF);
       return;
     }

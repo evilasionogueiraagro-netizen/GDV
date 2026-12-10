@@ -891,8 +891,7 @@ async function termoaero() {
     <label>Detalhes da educação sanitária (opcional)<input id="taEduTexto" maxlength="400" autocomplete="off" placeholder="ex.: orientação a passageiros sobre pragas quarentenárias" value="${esc(td.educacaoTexto || '')}"></label>
     <label>Quantidade de pessoas abordadas<input id="taPessoas" type="number" inputmode="numeric" min="0" max="100000" value="${esc(pesPadrao)}"></label>
     <p style="margin-top:12px"><b>3 – Enquadramento Legal</b></p>
-    <label class="chk"><input type="checkbox" id="taEnqMosca" ${td.enqMosca ? 'checked' : ''}> PORTARIA SDA/MAPA nº 1.569/2026 e nº 1.675/2026 (Mosca-da-Carambola)</label>
-    <label class="chk"><input type="checkbox" id="taEnqMoniliase" ${td.enqMoniliase ? 'checked' : ''}> PORTARIA MAPA nº 703/2024 e nº 818/2025 (Monilíase)</label>
+    ${(CONFIG.termoAeroporto.portarias || []).map(p => `<label class="chk"><input type="checkbox" id="${p.id}" ${td[p.campo] ? 'checked' : ''}> ${esc(CONFIG.termoAeroporto.rotulo(p))}</label>`).join('\n    ')}
     <button class="botao" type="submit">${icone('documento')} Salvar e gerar Termo (PDF)</button>
     <button class="botao sec" type="button" id="taVoltar">Voltar</button>
   </form>`);

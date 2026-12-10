@@ -19,6 +19,27 @@ const CONFIG = {
       termoEndereco: 'Aeroporto Internacional de Manaus', termoUnidade: 'MAO',
       coordFixa: { lat: -3.031174, lng: -60.045847 } }
   ],
+  // Fonte única das portarias do Termo de Fiscalização do Aeroporto (gera o rótulo curto no formulário e o texto completo no PDF).
+  termoAeroporto: {
+    portarias: [
+      {
+        campo: 'enqMosca', id: 'taEnqMosca', orgao: 'PORTARIA SDA/MAPA', tema: 'Mosca-da-Carambola', fim: ';',
+        normas: [
+          { num: '1.569', data: '13 de março de 2026', ano: '2026', desc: 'Mosca-da-Carambola' },
+          { num: '1.675', data: '26 de agosto de 2026', ano: '2026', desc: 'Mosca-da-Carambola' }
+        ]
+      },
+      {
+        campo: 'enqMoniliase', id: 'taEnqMoniliase', orgao: 'PORTARIA MAPA', tema: 'Monilíase', fim: '.',
+        normas: [
+          { num: '703', data: '24 de julho de 2024', ano: '2024', desc: 'Declaração de Emergência Fitossanitária para Monilíase' },
+          { num: '818', data: '21 de julho de 2025', ano: '2025', desc: 'Prorrogação da Emergência Fitossanitária para Monilíase' }
+        ]
+      }
+    ],
+    rotulo: p => `${p.orgao} ${p.normas.map(n => `nº ${n.num}/${n.ano}`).join(' e ')} (${p.tema})`,
+    texto: p => `${p.normas.map(n => `${p.orgao} nº ${n.num}, de ${n.data} (${n.desc})`).join('; ')}${p.fim}`
+  },
   // Regimes da escala de plantão por BVA. dias: período de N dias (fim = início + N − 1; o próximo começa no dia seguinte, ou no
   // próprio fim com troca: true — a equipe troca no último dia, como no Jundiá: 15/10 a 24/10, 24/10 a 02/11…); 12x36:
   // plantão de 12 h com 36 h de descanso (um dia por escala; o próximo, 2 dias depois); 8h: turno diário de 8 h (um dia por escala);

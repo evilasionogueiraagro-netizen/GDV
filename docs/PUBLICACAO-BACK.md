@@ -43,7 +43,7 @@ Merge que muda `produto/`: o workflow `documentos.yml` gera o Word e chama `docS
 
 ## Dia a dia
 - **Voltar uma versão**: reverta o commit na `main` (o workflow publica o anterior). Na pressa: **Implantar → Gerenciar implantações → lápis → Versão**, escolha a anterior.
-- **Projetos "SISTEMA GDV" em script.google.com**: o backup diário copia a planilha e o script ligado a ela (até 30 guardados). Só vale o da planilha de produção: pegue o ID em **Extensões → Apps Script** na planilha, não na lista.
+- **Projetos "SISTEMA GDV" em script.google.com**: o backup diário copia a planilha e o script ligado a ela (fica só o último). Só vale o da planilha de produção: pegue o ID em **Extensões → Apps Script** na planilha, não na lista.
 
 ## Quando o workflow falha
 O passo que falhou diz a causa:

@@ -60,7 +60,7 @@ const linhasArq = (p, n) => (p && p.abas[n] ? p.abas[n].slice(1) : []);
   ok(r.porAba.Veiculos && r.porAba.Veiculos[A2] === 4 && r.porAba.Veiculos[A3] === 1, `Veiculos: 4 de ${A2} (incl. excluído, órfão e o do turno de 31/12) e 1 de ${A3}`, r.porAba.Veiculos);
   ok(r.porAba.Consultas && r.porAba.Consultas[A2] === 1 && r.porAba.Consultas[A3] === 1 && r.porAba.Andamento && r.porAba.Andamento[A2] === 2, 'Consultas (1+1) e Andamento (2 finalizados)', [r.porAba.Consultas, r.porAba.Andamento]);
   ok(r.total === 12 && r.arquivos.length === 2 && r.arquivos.every(a => /^https:\/\/docs\.google\.com\/spreadsheets\/d\//.test(a.url)), 'resultado: 12 linhas e links dos 2 arquivos', r.arquivos);
-  ok(r.backup && r.backup.ok && /^GDV backup /.test(r.backup.nome), 'backup feito antes de arquivar', r.backup && r.backup.nome);
+  ok(r.backup && r.backup.ok && /^GDV_BACKUP_/.test(r.backup.nome), 'backup feito antes de arquivar', r.backup && r.backup.nome);
   const tIds = (await aba('Turnos')).map(t => t.id).sort().join();
   ok(tIds === ['antigo-1', 'tA', 'tA1', 'tA2aberto'].sort().join(), `principal fica com ${A} e ${A1} (e o turno aberto de ${A2})`, tIds);
   const vIds = (await aba('Veiculos')).map(v => v.id).sort().join();
@@ -80,7 +80,7 @@ const linhasArq = (p, n) => (p && p.abas[n] ? p.abas[n].slice(1) : []);
   const info2 = JSON.parse(P['ARQUIVO_ANUAL_' + A2] || '{}');
   ok(P.PASTA_ARQUIVO_ANUAL && info2.url === arq2.url && !P.ARQUIVO_PROGRESSO && JSON.parse(P.ULTIMO_ARQUIVAMENTO).total === 12, 'propriedades: pasta, arquivo do ano, ULTIMO_ARQUIVAMENTO, sem progresso pendente');
   const drv = await get('/__drive');
-  ok(drv.arquivos.some(a => /^GDV backup /.test(a.nome) && a.caminho === 'GDV - Backups'), 'backup na pasta "GDV - Backups"');
+  ok(drv.arquivos.some(a => /^GDV_BACKUP_/.test(a.nome) && a.caminho === 'GDV - Backups'), 'backup na pasta "GDV - Backups"');
 
   /* ================= 3. idempotência ================= */
   console.log('3. Idempotência e continuação');

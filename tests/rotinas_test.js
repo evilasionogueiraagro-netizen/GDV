@@ -123,26 +123,29 @@ const AUTO = 'Automático (12 h)';
   r = await fn('backupDiario');
   let dr = await get('/__drive');
   const backups = () => dr.arquivos.filter(a => a.caminho === 'GDV - Backups' && !a.lixeira);
-  ok(r.r && r.r.ok && r.r.nome === 'GDV backup ' + hoje, 'backup criado com nome "GDV backup AAAA-MM-DD"', r.r);
-  ok(backups().length === 1 && backups()[0].nome === 'GDV backup ' + hoje, 'cópia da planilha na pasta "GDV - Backups"', backups());
+  ok(r.r && r.r.ok && r.r.nome === 'GDV_BACKUP_' + hoje, 'backup criado com nome "GDV_BACKUP_AAAA-MM-DD"', r.r);
+  ok(backups().length === 1 && backups()[0].nome === 'GDV_BACKUP_' + hoje, 'cópia da planilha na pasta "GDV - Backups"', backups());
   props = await get('/__props');
   ok(JSON.parse(props.ULTIMO_BACKUP || '{}').em === r.r.em && props.PASTA_BACKUPS, 'ULTIMO_BACKUP gravado nas propriedades');
-  // 35 backups antigos + 1 arquivo que não é backup
-  const diasAntigos = []; for (let i = 1; i <= 35; i++) diasAntigos.push(diaM(AG - i * 864e5));
-  for (const d of diasAntigos) await fetch(`${API}/__criarArquivo?pastaProp=PASTA_BACKUPS&nome=${encodeURIComponent('GDV backup ' + d)}`);
+  // 3 backups com o nome novo, 3 com o nome antigo + 1 arquivo que não é backup
+  for (let i = 1; i <= 6; i++) {
+    const nome = (i <= 3 ? 'GDV_BACKUP_' : 'GDV backup ') + diaM(AG - i * 864e5);
+    await fetch(`${API}/__criarArquivo?pastaProp=PASTA_BACKUPS&nome=${encodeURIComponent(nome)}`);
+  }
   await fetch(`${API}/__criarArquivo?pastaProp=PASTA_BACKUPS&nome=${encodeURIComponent('Leia-me.txt')}`);
   r = await fn('backupDiario'); dr = await get('/__drive');
-  const bk = backups().filter(a => a.nome.startsWith('GDV backup ')).map(a => a.nome).sort().reverse();
-  ok(r.r.ok && bk.length === 30, 'mantém só 30 backups', { n: bk.length, apagados: r.r.apagados });
-  ok(bk[0] === 'GDV backup ' + hoje && bk[29] === 'GDV backup ' + diasAntigos[28] && new Set(bk).size === 30, 'ficam os 30 mais recentes, um por dia (o 2º backup de hoje substitui o 1º)', [bk[0], bk[29]]);
+  const bk = backups().filter(a => /^GDV(_BACKUP_| backup )/.test(a.nome)).map(a => a.nome);
+  ok(r.r.ok && bk.length === 1 && bk[0] === 'GDV_BACKUP_' + hoje, 'fica só o backup mais recente', { bk, apagados: r.r.apagados });
   ok(backups().some(a => a.nome === 'Leia-me.txt'), 'arquivo que não é backup não é apagado');
-  ok(dr.arquivos.filter(a => a.caminho === 'GDV - Backups' && a.lixeira).length === 7, 'antigos vão para a lixeira (6 antigos + o 1º backup de hoje)', dr.arquivos.filter(a => a.lixeira).length);
+  ok(r.r.apagados === 7 && dr.arquivos.filter(a => a.caminho === 'GDV - Backups' && a.lixeira).length === 7, 'anteriores vão para a lixeira (6 antigos, com os dois nomes, + o 1º backup de hoje)', dr.arquivos.filter(a => a.lixeira).length);
   // falha no Drive: não quebra nada
   const ultimoOk = JSON.parse((await get('/__props')).ULTIMO_BACKUP).em;
   await fetch(API + '/__drivefalha?v=1');
   r = await fn('backupDiario');
   props = await get('/__props');
   ok(r.r && r.r.ok === false && /Drive indisponível/.test(r.r.erro) && JSON.parse(props.ULTIMO_BACKUP).em === ultimoOk && JSON.parse(props.ULTIMO_BACKUP_ERRO).erro, 'falha no Drive: devolve ok:false sem lançar erro, mantém o último backup e registra a falha', r.r);
+  dr = await get('/__drive');
+  ok(backups().some(a => a.nome === 'GDV_BACKUP_' + hoje), 'falha no Drive: a cópia anterior continua na pasta');
   r = await post({ action: 'painelDados', key: ADM });
   ok(r.ok && r.rotinas && r.rotinas.ultimoBackup === ultimoOk && r.rotinas.backupFalhou > ultimoOk && !r.rotinas.desativadas, 'painelDados traz rotinas {ultimoBackup, backupFalhou}', r.rotinas);
   await fetch(API + '/__drivefalha?v=0');

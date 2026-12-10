@@ -1,7 +1,7 @@
 /* ---------- Rotinas automáticas (gatilhos de tempo): turno esquecido, backup diário e relatório mensal ---------- */
 // Ativadas uma vez pelo dono da planilha: menu e-GDV → Ativar rotinas automáticas (pede autorização para gatilhos, Drive e e-mail).
 //   encerrarTurnosAutomatico  a cada 30 min   turno aberto há mais de 12 h é encerrado (encerradoPor = "Automático (12 h)")
-//   backupDiario              todo dia ~03h   cópia da planilha em "GDV - Backups" (mantém as 30 mais recentes)
+//   backupDiario              todo dia ~03h   cópia da planilha em "GDV - Backups" (fica só a mais recente)
 //   relatorioMensal           dia 1 ~07h      e-mail com os números do mês anterior (destinatários em RELATORIO_EMAILS)
 //   arquivarAnosAntigos       todo dia ~04h   só age se houver linhas de anos anteriores ao ano passado (ver "Arquivamento anual")
 // "Desativar rotinas automáticas" apaga os gatilhos e grava ROTINAS_DESATIVADAS = 1 (o painel também deixa de encerrar turnos).
@@ -9,7 +9,8 @@
 const TURNO_MAX_MS = 12 * 3600 * 1000;             // plantão dura no máximo 12 h: aberto além disso = turno esquecido
 const ENCERRADO_AUTO = 'Automático (12 h)';         // encerradoPor do encerramento automático (painel e app reconhecem o início "Automático")
 const AUTO_INTERVALO_S = 600;                        // dentro do painelDados: no máximo 1 vez a cada 10 min
-const BACKUP_PASTA = 'GDV - Backups', BACKUP_PREFIXO = 'GDV backup ', BACKUP_MANTER = 30;
+const BACKUP_PASTA = 'GDV - Backups', BACKUP_PREFIXO = 'GDV_BACKUP_';
+const BACKUP_PREFIXO_ANTIGO = 'GDV backup ';          // nome usado até 12/2026: a limpeza ainda reconhece
 const ROTINAS_ = [
   { fn: 'encerrarTurnosAutomatico', nome: 'Encerrar turnos esquecidos (a cada 30 min)',
     criar: function (b) { return b.timeBased().everyMinutes(30); } },
@@ -136,9 +137,9 @@ function pastaBackups_() {
 }
 
 /**
- * Copia a planilha inteira para "GDV - Backups/GDV backup AAAA-MM-DD" (dia de Manaus) e manda para a lixeira as cópias antigas dessa pasta:
- * fica uma por dia (a mais nova) e só as 30 mais recentes. Grava ULTIMO_BACKUP {em, nome, id}. Nunca lança erro (falha vai para
- * ULTIMO_BACKUP_ERRO e para o retorno).
+ * Copia a planilha inteira para "GDV - Backups/GDV_BACKUP_AAAA-MM-DD" (dia de Manaus) e, com a cópia nova pronta, manda para a lixeira
+ * as anteriores dessa pasta: fica só a mais recente. Se a cópia falhar, a anterior continua lá. Grava ULTIMO_BACKUP {em, nome, id}.
+ * Nunca lança erro (falha vai para ULTIMO_BACKUP_ERRO e para o retorno).
  */
 function backupDiario() {
   const props = PropertiesService.getScriptProperties();
@@ -157,22 +158,16 @@ function backupDiario() {
   }
 }
 
-/** Mantém em "GDV - Backups" uma cópia por dia (a mais nova) e só as BACKUP_MANTER mais recentes. Devolve quantas foram para a lixeira. */
+/** Deixa em "GDV - Backups" só a cópia manterId; os outros backups (nome atual ou antigo) vão para a lixeira. Devolve quantos foram. */
 function limparBackups_(pasta, manterId) {
   const lst = [], it = pasta.getFiles();
   while (it.hasNext()) {
-    const f = it.next();
-    if (!f.isTrashed() && String(f.getName()).indexOf(BACKUP_PREFIXO) === 0) lst.push(f);
+    const f = it.next(), nome = String(f.getName());
+    const ehBackup = nome.indexOf(BACKUP_PREFIXO) === 0 || nome.indexOf(BACKUP_PREFIXO_ANTIGO) === 0;
+    if (ehBackup && !f.isTrashed() && f.getId() !== manterId) lst.push(f);
   }
-  const criado = function (f) { try { return Number(f.getDateCreated()) || 0; } catch (e) { return 0; } };
-  lst.sort(function (a, b) { return String(b.getName()).localeCompare(String(a.getName())) || criado(b) - criado(a); });   // mais novo primeiro
-  const dias = {};
-  let mantidos = 0, n = 0;
-  lst.forEach(function (f) {
-    const nome = String(f.getName()), fica = f.getId() === manterId || (!dias[nome] && mantidos < BACKUP_MANTER);
-    if (fica) { if (!dias[nome]) mantidos++; dias[nome] = true; return; }
-    try { f.setTrashed(true); n++; } catch (e) { /* sem permissão: segue */ }
-  });
+  let n = 0;
+  lst.forEach(function (f) { try { f.setTrashed(true); n++; } catch (e) { /* sem permissão: segue */ } });
   return n;
 }
 

@@ -19,6 +19,8 @@ const NOME_APLICATIVO_USUARIO_ = { campo: 'o app de campo', painel: 'o painel ge
 const RE_MATRICULA_ = /^[A-Za-z0-9.\-]{3,20}$/;
 const RE_TOKEN_USUARIO_ = /^u\.[0-9a-f]{64}$/;
 const SENHA_MIN_ = 8;
+const RE_LINK_SENHA_ = /^[0-9a-f]{40}$/;
+const LINK_SENHA_MS_ = 24 * 60 * 60 * 1000;                  // o link para criar a senha vale 24 horas e um uso só
 const SENHA_ALFABETO_ = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';   // sem 0/O/1/l/I
 const USO_SESSAO_MS_ = 5 * 60 * 1000;                        // ultimoUso grava no máximo uma vez a cada 5 min por sessão
 const LOGIN_FALHAS_MATRICULA_ = 10, LOGIN_FALHAS_TOTAL_ = 50, LOGIN_JANELA_S_ = 900;   // 10 por matrícula e 50 no total em 15 min
@@ -29,6 +31,7 @@ const MSG_ENTRE_ = 'Entre com sua matrícula e senha.';
 const MSG_LOGIN_ERRADO_ = 'Matrícula ou senha incorreta.';
 const MSG_BLOQUEIO_LOGIN_ = 'Muitas tentativas incorretas. Aguarde 15 minutos e tente de novo.';
 const MSG_TROCAR_SENHA_ = 'Troque a senha provisória para continuar.';
+const MSG_LINK_SENHA_ = 'Este link não vale mais: já foi usado, venceu ou foi trocado por um mais novo. Peça outro à gerência.';
 const MSG_SESSAO_ = 'Sessão encerrada ou inválida. Entre com sua matrícula e senha.';
 // sessão inválida em cada app: o texto que a tela atual já reconhece (o sinal certo é entrar = 1 na resposta)
 const MSG_SESSAO_APP_ = 'Acesso revogado ou inválido. Entre com sua matrícula e senha.';
@@ -321,9 +324,58 @@ function entrar_(req) {
     inserir_('SessoesDosUsuarios', [{ id: uuid_(), usuarioId: u.id, tokenHash: hexSha_(token), aplicativo: app, aparelhoId: aparelhoId, criadaEm: agora, ultimoUso: agora }]);
     return atual.senhaProvisoria === 1 ? 1 : 0;
   });
+  return entrada_(u, lista, token, provisoria);
+}
+
+/** Resposta de quem acabou de entrar (entrar_ e senhaPorLink_). Preenche USUARIO_ATUAL_. */
+function entrada_(u, lista, token, provisoria) {
   USUARIO_ATUAL_ = { id: u.id, matricula: u.matricula, nome: u.nome, permissoes: permissoesEfetivas_(lista), modulos: modulosDasPermissoes_(lista) };
   return { ok: true, token: token, usuario: { id: u.id, matricula: u.matricula, nome: u.nome }, permissoes: permissoesEfetivas_(lista),
            modulos: modulosDasPermissoes_(lista), trocarSenha: provisoria };
+}
+
+/* ---------- Link para criar a senha (senha esquecida) ----------
+ * A gerência gera (usuarioLinkSenha) e manda à pessoa; nada muda na conta até ela criar a senha (senhaPorLink), que encerra as sessões
+ * antigas e já abre a nova. Um link por conta: gerar outro, trocar a senha ou desativar a conta invalida o anterior. O código vai depois
+ * do # do endereço (não chega a servidor nenhum ao abrir a página); na planilha fica só o SHA-256. */
+
+/** Campos que invalidam o link da conta. */
+function semLinkSenha_() { return { linkSenhaHash: '', linkSenhaExpiraEm: '', linkSenhaPor: '' }; }
+
+/** Usuário ativo dono do link (entre as linhas lidas) ou erro único: não revela se o link existiu. */
+function usuarioDoLink_(link, usuarios) {
+  const h = typeof link === 'string' && RE_LINK_SENHA_.test(link) ? hexSha_(link) : '';
+  const u = h && usuarios.filter(function (x) { return x.id && x.linkSenhaHash === h; })[0];
+  if (!u || u.ativo !== 1 || !(u.linkSenhaExpiraEm > Date.now())) throw new Error(MSG_LINK_SENHA_);
+  return u;
+}
+
+/** linkSenhaConferir {link}, sem login: de quem é o link (matrícula e primeiro nome), para a tela de criar a senha. Não gasta o link. */
+function linkSenhaConferir_(req) {
+  const u = usuarioDoLink_(req.link, lerLeitura_('Usuarios'));
+  return { ok: true, matricula: u.matricula, nome: String(u.nome).trim().split(/\s+/)[0], expiraEm: u.linkSenhaExpiraEm };
+}
+
+/** senhaPorLink {link, senhaNova, aplicativo, aparelhoId?}, sem login: cria a senha, gasta o link, encerra as outras sessões e entra (resposta de entrar). */
+function senhaPorLink_(req) {
+  const app = String(req.aplicativo || ''), nova = typeof req.senhaNova === 'string' ? req.senhaNova : '';
+  if (APLICATIVOS_USUARIO_.indexOf(app) < 0) throw new Error('Aplicativo inválido (use campo, painel ou administracao).');
+  const u = usuarioDoLink_(req.link, lerLeitura_('Usuarios'));
+  if (nova.length < SENHA_MIN_) throw new Error('A senha nova precisa ter pelo menos ' + SENHA_MIN_ + ' caracteres.');
+  const lista = permissoesAtivasPorUsuario_(lerLeitura_('PermissoesDosUsuarios').filter(function (p) { return p.usuarioId === u.id; }))[u.id] || [];
+  if (lista.indexOf('gerencia') < 0 && lista.indexOf(app) < 0) throw new Error('Seu acesso não inclui ' + NOME_APLICATIVO_USUARIO_[app] + '. Fale com a gerência.');
+  const aparelhoId = RE_ID_APARELHO_.test(String(req.aparelhoId || '')) ? String(req.aparelhoId) : '';
+  const hash = hashSenha_(nova), token = 'u.' + aleatorioHex_(64);
+  comLock_(function () {
+    const atual = usuarioDoLink_(req.link, lerLinhas_('Usuarios')), agora = Date.now();   // relido no lock: dois usos ao mesmo tempo, só um vale
+    atualizar_('Usuarios', atual._linha, Object.assign({ senhaHash: hash, senhaSal: '', senhaProvisoria: 0, senhaAlteradaEm: agora, atualizadoEm: agora, atualizadoPor: atual.id }, semLinkSenha_()));
+    const n = encerrarSessoesAbertas_(function (s) { return s.usuarioId === atual.id; }, 'senha criada pelo link', atual.id);
+    inserir_('SessoesDosUsuarios', [{ id: uuid_(), usuarioId: atual.id, tokenHash: hexSha_(token), aplicativo: app, aparelhoId: aparelhoId, criadaEm: agora, ultimoUso: agora }]);
+    historicoAcesso_([{ usuarioId: atual.id, acao: 'usuario.senhaPorLink', tabela: 'Usuarios', registroId: atual.id,
+                        antes: { senhaProvisoria: atual.senhaProvisoria, linkGeradoPor: atual.linkSenhaPor }, depois: { senhaProvisoria: 0, sessoesEncerradas: n } }]);
+    cacheApagar_(CHAVE_FALHAS_MATRICULA_ + chaveMatricula_(atual.matricula).slice(0, 40));   // quem errou a senha até bloquear volta a poder entrar
+  });
+  return entrada_(u, lista, token, 0);
 }
 
 /** trocarSenha {key|sessao, senhaAtual, senhaNova}: vale com senha provisória pendente. Mínimo de 8 caracteres, diferente da atual; encerra as outras sessões. */
@@ -343,7 +395,8 @@ function trocarSenha_(req) {
     const sessao = lerLinhas_('SessoesDosUsuarios').filter(function (x) { return x.id === s.sessao.id; })[0];
     if (!u || u.ativo !== 1 || u.senhaHash !== s.u.senhaHash || !sessao || sessao.encerradaEm) throw new Error(MSG_SESSAO_);
     const agora = Date.now();
-    atualizar_('Usuarios', u._linha, { senhaHash: hash, senhaSal: '', senhaProvisoria: 0, senhaAlteradaEm: agora, atualizadoEm: agora, atualizadoPor: u.id });
+    atualizar_('Usuarios', u._linha, Object.assign({ senhaHash: hash, senhaSal: '', senhaProvisoria: 0, senhaAlteradaEm: agora, atualizadoEm: agora, atualizadoPor: u.id },
+                                                   u.linkSenhaHash ? semLinkSenha_() : {}));
     const n = encerrarSessoesAbertas_(function (x) { return x.usuarioId === u.id && x.id !== sessao.id; }, 'senha trocada', u.id);
     historicoAcesso_([{ usuarioId: u.id, acao: 'usuario.trocarSenha', tabela: 'Usuarios', registroId: u.id,
                         antes: { senhaProvisoria: u.senhaProvisoria }, depois: { senhaProvisoria: 0, sessoesEncerradas: n } }]);
@@ -467,7 +520,8 @@ function definirSenhaProvisoria_(criterio, autor) {
     })[0];
     if (!u) throw new Error('Usuário não encontrado.');
     const agora = Date.now();
-    atualizar_('Usuarios', u._linha, { senhaHash: hash, senhaSal: '', senhaProvisoria: 1, senhaAlteradaEm: agora, atualizadoEm: agora, atualizadoPor: autor.quem });
+    atualizar_('Usuarios', u._linha, Object.assign({ senhaHash: hash, senhaSal: '', senhaProvisoria: 1, senhaAlteradaEm: agora, atualizadoEm: agora, atualizadoPor: autor.quem },
+                                                   u.linkSenhaHash ? semLinkSenha_() : {}));
     const n = encerrarSessoesAbertas_(function (s) { return s.usuarioId === u.id; }, 'nova senha provisória', autor.quem);
     historicoAcesso_([{ usuarioId: autor.quem, acao: 'usuario.novaSenha', tabela: 'Usuarios', registroId: u.id,
                         antes: { senhaProvisoria: u.senhaProvisoria }, depois: { senhaProvisoria: 1, sessoesEncerradas: n } }]);
@@ -479,6 +533,21 @@ function usuarioNovaSenha_(req) {
   const g = gerenciaDe_(req), usuarioId = String(req.usuarioId || '');
   if (!usuarioId) throw new Error('Informe o usuário.');
   return { ok: true, senhaProvisoria: definirSenhaProvisoria_({ id: usuarioId }, g).senhaProvisoria };
+}
+
+/** usuarioLinkSenha {usuarioId} → {link, expiraEm}: código do link para a pessoa criar a senha, devolvido só aqui. A senha e as sessões atuais continuam valendo. */
+function usuarioLinkSenha_(req) {
+  const g = gerenciaDe_(req), usuarioId = String(req.usuarioId || ''), link = aleatorioHex_(40);
+  if (!usuarioId) throw new Error('Informe o usuário.');
+  return comLock_(function () {
+    const u = lerLinhas_('Usuarios').filter(function (x) { return x.id === usuarioId; })[0];
+    if (!u) throw new Error('Usuário não encontrado.');
+    if (u.ativo !== 1) throw new Error('Conta desativada. Reative antes de gerar o link.');
+    const expiraEm = Date.now() + LINK_SENHA_MS_;
+    atualizar_('Usuarios', u._linha, { linkSenhaHash: hexSha_(link), linkSenhaExpiraEm: expiraEm, linkSenhaPor: g.quem });
+    historicoAcesso_([{ usuarioId: g.quem, acao: 'usuario.linkSenha', tabela: 'Usuarios', registroId: u.id, antes: '', depois: { expiraEm: expiraEm } }]);
+    return { ok: true, link: link, expiraEm: expiraEm };
+  });
 }
 
 /** usuarioAtivar {usuarioId, ativo: 0|1}: desativar encerra todas as sessões e nunca vale para o último gerente ativo. */
@@ -497,7 +566,7 @@ function usuarioAtivar_(req) {
       throw new Error('Não é possível desativar o último gerente ativo.');
     }
     const agora = Date.now();
-    atualizar_('Usuarios', u._linha, { ativo: ativo, atualizadoEm: agora, atualizadoPor: g.quem });
+    atualizar_('Usuarios', u._linha, Object.assign({ ativo: ativo, atualizadoEm: agora, atualizadoPor: g.quem }, u.linkSenhaHash ? semLinkSenha_() : {}));
     const n = ativo ? 0 : encerrarSessoesAbertas_(function (s) { return s.usuarioId === u.id; }, 'conta desativada', g.quem);
     historicoAcesso_([{ usuarioId: g.quem, acao: ativo ? 'usuario.ativar' : 'usuario.desativar', tabela: 'Usuarios', registroId: u.id,
                         antes: { ativo: u.ativo }, depois: { ativo: ativo, sessoesEncerradas: n } }]);
@@ -536,7 +605,7 @@ function sessaoEncerrar_(req) {
 function usuariosAcao_(nome) {
   const m = { entrar: entrar_, trocarSenha: trocarSenha_, sair: sair_, minhaSessao: minhaSessao_, usuariosListar: usuariosListar_, usuarioCriar: usuarioCriar_,
               usuarioPermissoes: usuarioPermissoes_, usuarioNovaSenha: usuarioNovaSenha_, usuarioAtivar: usuarioAtivar_, sessoesListar: sessoesListar_,
-              sessaoEncerrar: sessaoEncerrar_ };
+              sessaoEncerrar: sessaoEncerrar_, usuarioLinkSenha: usuarioLinkSenha_, linkSenhaConferir: linkSenhaConferir_, senhaPorLink: senhaPorLink_ };
   return Object.prototype.hasOwnProperty.call(m, nome) ? m[nome] : null;
 }
 

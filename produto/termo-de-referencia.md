@@ -8,7 +8,7 @@ Sistema de gestão da defesa vegetal da ADAF/AM: barreiras fitossanitárias, Ter
 | Unidade responsável | Gerência de Defesa Vegetal – GDV |
 | Produto | e-GDV (app de campo, painel gerencial, Portal do Administrativo, dashboard público e serviço de dados) |
 | Versão do sistema descrita | 2026-11-17e |
-| Versão deste Termo | 2.5, de 17/11/2026 |
+| Versão deste Termo | 2.6, de 10/12/2026 |
 
 ## 1. Objeto
 
@@ -56,9 +56,9 @@ Sistema de gestão da defesa vegetal da ADAF/AM: barreiras fitossanitárias, Ter
 ## 4. Requisitos funcionais
 
 ### 4.1. Acesso e permissões
-- RF-01. Entrada por matrícula e senha, com senha provisória e troca obrigatória no primeiro acesso. No app de campo, os campos de senha têm a opção de mostrar o que foi digitado.
+- RF-01. Entrada por matrícula e senha, com senha provisória e troca obrigatória no primeiro acesso. No app de campo, os campos de senha têm a opção de mostrar o que foi digitado, e a pessoa pode trocar a própria senha quando quiser.
 - RF-02. Permissões por aplicativo (campo, painel, administração) e por módulo do campo: fiscalização de trânsito, TF de Barreira, PCE e gerenciar termos realizados (digitar do papel e ver/editar os Termos do PCE de todos os servidores, com registro de quem alterou). Há ainda a coordenação de barreiras e a gerência.
-- RF-03. A gerência cria contas, gera senha provisória, encerra sessões e desativa contas pelo painel. Cada ação fica registrada com quem fez.
+- RF-03. A gerência cria contas, gera senha provisória, encerra sessões e desativa contas pelo painel. Para senha esquecida, gera um link de 24 horas e uso único, em que a própria pessoa cria a senha e já entra. Cada ação fica registrada com quem fez.
 - RF-04. Bloqueio temporário após tentativas de senha erradas.
 - RF-04A. Aparelho da base usado por vários fiscais: cada login vê só os próprios registros e os dos turnos de que participa; os de outros ficam guardados e escondidos.
 
@@ -225,3 +225,4 @@ Sistema de gestão da defesa vegetal da ADAF/AM: barreiras fitossanitárias, Ter
 | 2.3 | 09/11/2026 | 2026-11-09a | RF-20: QR code e endereço de verificação desligados no TF de Barreira |
 | 2.4 | 17/11/2026 | 2026-11-17c | RF-46: novo módulo Termo de Educação Sanitária; o cartão de turnos e veículos passa a se chamar Fiscalização de Trânsito |
 | 2.5 | 17/11/2026 | 2026-11-17e | RF-07, RF-13 e RF-15: tipo Embarcação (com o nome) no volante; o volante só de educação sanitária registra embarcações e lavra TF de barreira no turno; o TF da embarcação traz o nome dela |
+| 2.6 | 10/12/2026 | gerada no merge | RF-03: senha esquecida resolvida por link de uso único, sem senha provisória; RF-01: troca de senha também pela aba Status do app de campo |

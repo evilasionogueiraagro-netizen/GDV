@@ -197,6 +197,15 @@ const SRV = 'Servidora Diarista Secreta';      // nome de servidor das diárias:
     await shot(pc, 'portal_celular_' + tema, false);
     await pc.context().close();
   }
+  // link da gerência para criar a senha, aberto no portal: um campo e já entra
+  const LB = await post({ action: 'usuarioLinkSenha', key: TOK, usuarioId: BIA.id }), cb = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'pt-BR', serviceWorkers: 'block' });
+  await cb.addInitScript(url => localStorage.setItem('gdv.url', url), amb.API_URL);
+  const pb = await cb.newPage(); await pb.goto(amb.ORIGEM + '/administrativo/#senha=' + LB.link); await pb.waitForSelector('#adm-troca:not([hidden])', { timeout: 15000 });
+  ok(/bia\.lima/.test(await pb.textContent('#adm-troca-txt')) && await pb.isHidden('#adm-senha-nova2') && await pb.isHidden('#adm-matricula'), 'link de senha no portal: mostra a matrícula e pede só a senha nova');
+  await shot(pb, 'portal_criar_senha', false);
+  await pb.fill('#adm-senha-nova', 'Senha-Da-Bia-2'); await pb.click('#adm-entrar-senha'); await pb.waitForSelector('#adm-app:not([hidden])', { timeout: 15000 });
+  ok(!/senha=/.test(pb.url()) && (await post({ action: 'entrar', matricula: 'bia.lima', senha: 'Senha-Da-Bia-2', aplicativo: 'administracao' })).ok, 'salvou: já entra no portal e a senha nova vale');
+  await cb.close();
   // painel: leitura dos lançamentos (conta de gerência com a sessão aberta)
   const pp = await b.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'America/Manaus', locale: 'pt-BR', serviceWorkers: 'block' }).then(async c => {
     await c.addInitScript(([ls, url]) => { if (!sessionStorage.getItem('__i')) { sessionStorage.setItem('__i', 1); localStorage.setItem('gdv.url', url); for (const [k, v] of Object.entries(ls)) localStorage.setItem(k, v); } }, [LOGIN.lsPainel(GER), amb.API_URL]);

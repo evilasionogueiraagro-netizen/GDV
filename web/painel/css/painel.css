@@ -275,6 +275,7 @@ body.tv .pn-tfaviso { display: none !important; }
 .pn-ac-para { color: var(--ink2); font-size: 14px; overflow-wrap: anywhere; }
 .pn-ac-para b { color: var(--ink); }
 .pn-ac-codigo { font: 700 clamp(26px, 7vw, 36px)/1.2 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .04em; color: var(--ink); margin: 6px 0 4px; user-select: all; overflow-wrap: anywhere; }
+.pn-us-link { font: 600 14px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--ink); margin: 8px 0; user-select: all; overflow-wrap: anywhere; }
 .pn-ac-validade { font-size: 14px; color: var(--ink2); }
 .pn-ac-acoes { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin-top: 14px; }
 .pn-ac-acoes .pn-btn { text-decoration: none; color: var(--ink); display: inline-flex; align-items: center; min-height: 40px; }

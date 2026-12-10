@@ -209,6 +209,41 @@ const MSG_ENTRE = 'Entre com sua matrícula e senha.';
   r = await post({ action: 'sync', key: M4.token, since: 0 }); ok(!r.ok && r.trocarSenha === 1, 'enquanto não troca, nada funciona');
   r = await trocar(M4.token, NS.senhaProvisoria, SENHA); ok(r.ok, 'troca a senha');
   const eM2 = await entrar('campo2', SENHA, 'campo'); ok(eM2.ok && eM2.trocarSenha === 0, 'volta a entrar normalmente');
+  // link para a pessoa criar a senha: nada muda até ela usar; um uso, 24 h, um por conta
+  const linkDe = (usuarioId, key = GT) => post({ action: 'usuarioLinkSenha', key, usuarioId });
+  const usar = (link, senhaNova, aplicativo = 'campo') => post({ action: 'senhaPorLink', link, senhaNova, aplicativo, aparelhoId: 'aparelho-do-link' });
+  const linhaU = async () => (await linhasDe('Usuarios')).find(u => u.id === PM.usuario.id);
+  r = await linkDe(PM.usuario.id, eM2.token); ok(!r.ok && !r.link, 'sem gerência não gera link', r.erro);
+  r = await linkDe('nao-existe'); ok(!r.ok && /não encontrado/.test(r.erro), 'usuarioLinkSenha: usuário inexistente', r.erro);
+  const L1 = await linkDe(PM.usuario.id), L2 = await linkDe(PM.usuario.id);
+  ok(L2.ok && /^[0-9a-f]{40}$/.test(L2.link) && Math.abs(L2.expiraEm - Date.now() - 864e5) < 60000, 'usuarioLinkSenha devolve o código (uma vez) e a validade de 24 h', L2);
+  r = await post({ action: 'ping', key: eM2.token }); ok(r.ok && (await entrar('campo2', SENHA, 'campo')).ok, 'gerar o link não encerra as sessões nem muda a senha');
+  let contaL = await linhaU(); ok(contaL.linkSenhaHash === sha(L2.link) && contaL.linkSenhaPor === u1.id && !JSON.stringify(contaL).includes(L2.link), 'planilha: só o hash do código e quem gerou');
+  r = await post({ action: 'linkSenhaConferir', link: L1.link }); ok(!r.ok && /não vale mais/.test(r.erro), 'gerar outro link invalida o anterior', r.erro);
+  r = await post({ action: 'linkSenhaConferir', link: L2.link }); ok(r.ok && r.matricula === 'campo2' && !/\s/.test(r.nome) && !r.token, 'conferir: matrícula e só o primeiro nome', r);
+  r = await usar(L2.link, 'curta'); ok(!r.ok && /pelo menos 8/.test(r.erro), 'senha curta recusada (o link continua valendo)', r.erro);
+  r = await usar(L2.link, 'Senha-Do-Link-1', 'painel'); ok(!r.ok && /não inclui/.test(r.erro), 'aplicativo fora das permissões: recusado (o link continua valendo)', r.erro);
+  for (let i = 0; i < 10; i++) await entrar('campo2', 'errada-' + i, 'campo');
+  const dois = await Promise.all([usar(L2.link, 'Senha-Do-Link-1'), usar(L2.link, 'Senha-Do-Link-2')]), UL = dois.find(x => x.ok);
+  ok(dois.filter(x => x.ok).length === 1 && UL.token && UL.trocarSenha === 0 && UL.usuario.matricula === 'campo2', 'dois usos ao mesmo tempo: só um vale, e já entra sem troca pendente', dois);
+  r = await post({ action: 'sync', key: UL.token, since: 0 }); ok(r.ok, 'a sessão aberta pelo link funciona');
+  r = await post({ action: 'ping', key: eM2.token }); ok(!r.ok, 'criar a senha encerrou as sessões antigas');
+  const senhaLink = dois[0].ok ? 'Senha-Do-Link-1' : 'Senha-Do-Link-2';
+  ok((await entrar('campo2', senhaLink, 'campo')).ok, 'entra com a senha criada, mesmo depois de ter errado até bloquear');
+  ok(!(await entrar('campo2', SENHA, 'campo')).ok, 'a senha de antes deixou de valer');
+  r = await usar(L2.link, 'Senha-Do-Link-3'); ok(!r.ok && /não vale mais/.test(r.erro), 'link usado não vale de novo', r.erro);
+  contaL = await linhaU(); ok(!contaL.linkSenhaHash && !contaL.linkSenhaPor && contaL.atualizadoPor === PM.usuario.id, 'planilha: link apagado depois do uso e quem criou a senha');
+  const LV = await linkDe(PM.usuario.id), nLinha = (await linhasDe('Usuarios')).findIndex(u => u.id === PM.usuario.id) + 2;
+  await fn('atualizar_', 'Usuarios', nLinha, { linkSenhaExpiraEm: Date.now() - 1000 });
+  r = await usar(LV.link, 'Senha-Do-Link-V'); ok(!r.ok && /não vale mais/.test(r.erro), 'link vencido (24 h) não vale', r.erro);
+  const L3 = await linkDe(PM.usuario.id);
+  r = await trocar(UL.token, senhaLink, SENHA); ok(r.ok && !(await usar(L3.link, 'Senha-Do-Link-4')).ok, 'trocar a senha invalida o link pendente', r.erro);
+  const L4 = await linkDe(PM.usuario.id);
+  await post({ action: 'usuarioAtivar', key: GT, usuarioId: PM.usuario.id, ativo: 0 });
+  ok(!(await usar(L4.link, 'Senha-Do-Link-5')).ok && /desativada/i.test((await linkDe(PM.usuario.id)).erro), 'conta desativada: o link não vale e não se gera outro');
+  await post({ action: 'usuarioAtivar', key: GT, usuarioId: PM.usuario.id, ativo: 1 });
+  ok(!(await usar(L4.link, 'Senha-Do-Link-6')).ok, 'reativar a conta não ressuscita o link');
+  await zerarTentativas('campo2');
   // menu "Redefinir senha de gerente": vale para gerente (matrícula sem diferenciar caixa); não vale para conta comum
   r = await fn('novaSenhaGerente_', 'MAT.1-OK'); ok(r.r && r.r.usuario.matricula === 'mat.1-ok' && /^[A-HJ-NP-Za-km-z2-9]{8}$/.test(r.r.senhaProvisoria), 'menu Redefinir senha de gerente: vale para gerente (matrícula sem diferenciar caixa)', r);
   r = await fn('novaSenhaGerente_', 'naoexiste'); ok(r.erro && /não é de um gerente ativo/.test(r.erro), 'menu: matrícula que não é de gerente ativo', r.erro);
@@ -357,20 +392,20 @@ const MSG_ENTRE = 'Entre com sua matrícula e senha.';
   /* ================= 11. histórico, nada sensível na planilha ================= */
   console.log('11. Histórico de alterações; nada sensível na planilha');
   const H = await linhasDe('HistoricoDeAlteracoes'), acoes = new Set(H.map(h => h.acao));
-  for (const a of ['usuario.criar', 'usuario.trocarSenha', 'usuario.permissoes', 'usuario.novaSenha', 'usuario.desativar', 'usuario.ativar', 'sessao.encerrar']) {
+  for (const a of ['usuario.criar', 'usuario.trocarSenha', 'usuario.permissoes', 'usuario.novaSenha', 'usuario.linkSenha', 'usuario.senhaPorLink', 'usuario.desativar', 'usuario.ativar', 'sessao.encerrar']) {
     ok(acoes.has(a), 'histórico tem a ação ' + a);
   }
   ok(H.every(h => h.id && h.em > 1e12 && h.usuarioId && h.tabela && h.registroId), 'toda linha do histórico tem id, quando, quem, aba e registro');
   const perm = H.find(h => h.acao === 'usuario.permissoes' && h.registroId === PF.usuario.id);
   ok(perm && JSON.parse(perm.antes).permissoes.includes('fiscalizacaoDeTransito') && !JSON.parse(perm.depois).permissoes.includes('fiscalizacaoDeTransito') && perm.usuarioId === u1.id, 'permissões: antes e depois em JSON e quem mudou', perm);
   const todosUs = await linhasDe('Usuarios');
-  const segredos = todosUs.flatMap(u => [u.senhaHash, u.senhaSal]).filter(Boolean).concat([SENHA, G1.senhaProvisoria, PF.senhaProvisoria, NS.senhaProvisoria]);
+  const segredos = todosUs.flatMap(u => [u.senhaHash, u.senhaSal]).filter(Boolean).concat([SENHA, G1.senhaProvisoria, PF.senhaProvisoria, NS.senhaProvisoria, L2.link, sha(L2.link)]);
   const textoH = JSON.stringify(H);
   ok(segredos.every(s => s && !textoH.includes(s)), 'o histórico nunca traz hash, sal nem senha');
   const sesTudo = JSON.stringify(await linhasDe('SessoesDosUsuarios'));
   ok([GT, tokF, tokM, tok3].every(t => !sesTudo.includes(t)), 'as sessões não guardam token em claro');
   // abas novas: cabeçalhos exatamente como no contrato
-  ok((await aba('Usuarios'))[0].join() === 'id,matricula,nome,senhaHash,senhaSal,senhaProvisoria,senhaAlteradaEm,ativo,criadoEm,criadoPor,atualizadoEm,atualizadoPor' &&
+  ok((await aba('Usuarios'))[0].join() === 'id,matricula,nome,senhaHash,senhaSal,senhaProvisoria,senhaAlteradaEm,ativo,criadoEm,criadoPor,atualizadoEm,atualizadoPor,linkSenhaHash,linkSenhaExpiraEm,linkSenhaPor' &&
     (await aba('PermissoesDosUsuarios'))[0].join() === 'id,usuarioId,permissao,concedidaEm,concedidaPor,revogadaEm,revogadaPor' &&
     (await aba('SessoesDosUsuarios'))[0].join() === 'id,usuarioId,tokenHash,aplicativo,aparelhoId,criadaEm,ultimoUso,encerradaEm,encerradaPor,motivoDoEncerramento' &&
     (await aba('HistoricoDeAlteracoes'))[0].join() === 'id,em,usuarioId,acao,tabela,registroId,antes,depois', 'cabeçalhos das quatro abas novas');

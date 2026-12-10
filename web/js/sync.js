@@ -36,7 +36,7 @@ const Sync = (() => {
     return !ativado() || (r && r !== 'senha') ? 'entrar' : r === 'senha' ? 'senha' : 'ok';
   }
   const falhaDeRede = e => !!e && (e.name === 'AbortError' || e instanceof TypeError || e instanceof SyntaxError);
-  const semInternet = acao => new Error(`Sem internet ou servidor indisponível. ${acao} precisa de conexão.`);
+  const semInternet = acao => Object.assign(new Error(`Sem internet ou servidor indisponível. ${acao} precisa de conexão.`), { rede: true });
   const recusadaPeloServidor = e => !!e && /revogado|inv[aá]lido|entre com sua matr[ií]cula/i.test(e.message || '');
   const urlServidor = manual => {
     const url = String(manual || cfg().url || '').trim();
@@ -51,11 +51,27 @@ const Sync = (() => {
     const mat = String(matricula || '').trim();
     if (!mat) throw new Error('Informe a matrícula.');
     if (!senha) throw new Error('Informe a senha.');
-    let aparelhoId;
-    try { aparelhoId = await Envio.idAparelho(); } catch (e) { /* sem banco: entra sem o id do aparelho */ }
     let j;
-    try { j = await Envio.post({ url, key: '' }, { action: 'entrar', matricula: mat, senha, aplicativo: 'campo', aparelhoId }, 25000); }
+    try { j = await Envio.post({ url, key: '' }, { action: 'entrar', matricula: mat, senha, aplicativo: 'campo', aparelhoId: await idDoAparelho() }, 25000); }
     catch (e) { throw falhaDeRede(e) ? semInternet('Entrar') : e; }
+    return guardarEntrada(j, url, mat);
+  }
+  const idDoAparelho = () => Envio.idAparelho().catch(() => undefined);      // sem banco: entra sem o id do aparelho
+  /** Link para criar a senha (gerado pela gerência): de quem é ({matricula, nome}), sem gastá-lo. */
+  async function conferirLinkSenha(link) {
+    try { return await Envio.post({ url: urlServidor(), key: '' }, { action: 'linkSenhaConferir', link }, 25000); }
+    catch (e) { throw falhaDeRede(e) ? semInternet('Criar a senha') : e; }
+  }
+  /** Cria a senha pelo link e já entra, como em entrar(). O servidor encerra as outras sessões da pessoa. */
+  async function senhaPorLink(link, senhaNova) {
+    const url = urlServidor();
+    let j;
+    try { j = await Envio.post({ url, key: '' }, { action: 'senhaPorLink', link, senhaNova, aplicativo: 'campo', aparelhoId: await idDoAparelho() }, 25000); }
+    catch (e) { throw falhaDeRede(e) ? semInternet('Criar a senha') : e; }
+    return guardarEntrada(j, url, '');
+  }
+  /** Guarda no aparelho o acesso que o servidor acabou de abrir. */
+  async function guardarEntrada(j, url, mat) {
     if (!j.token || !j.usuario || !j.usuario.id) throw new Error('Resposta inesperada do servidor. Tente de novo.');
     await reterDoAnterior(j.usuario.id);                                       // antes de trocar a credencial: nada da pessoa anterior sobe com este acesso
     // outra pessoa neste aparelho (o PC da base): baixa tudo do novo login desde o início e esquece o turno em andamento da anterior.
@@ -559,7 +575,7 @@ const Sync = (() => {
       }
       const p = await pendentes();
       emitir({ tipo: 'erro', msg: Envio.motivoErro(e), pend: p.total });
-      if (recusada && !localStorage.getItem('gdv.revogado')) {             // pede para entrar de novo (uma vez)
+      if (recusada && cfg().key === c.key && !localStorage.getItem('gdv.revogado')) {   // pede para entrar de novo (uma vez; a recusa do acesso antigo não vale para quem acabou de entrar)
         marcarRevogado(true); window.dispatchEvent(new Event('gdv-dados'));
       } else if (p.total) agendarEnvio();                                     // sem internet/servidor: o Android tenta de novo sozinho
     } finally {
@@ -627,7 +643,7 @@ const Sync = (() => {
     sincronizar();
   }
 
-  return { prepararFundo, envioAutomatico, encerramentosPendentes, emAndamento: () => rodando || !!corrida, prepararSaida, agendarEnvio, iniciar, sincronizar, testar, atualizarContagem, ativado, nome, usuario, situacao, entrar, trocarSenha, sair, retidos, pendentesMeus: Envio.pendentesMeus, marcarRevogado, consultar, convidarColega, parearTurno, turnosAbertos, entrarNoTurno, sairDoTurno, removerColega, podeTurnoNaBva, visiveis, turnoPapel, mesmoNome, recuperarTurnos, tfsDoTurno, escalaDados, escalaSalvar, escalaExcluir, escalaGerar, relEquipeLista, relEquipe, relEquipeSalvar, minhasEscalas, corrigirNumeroTurno, atualizarIndice, proximoNumero, emitirTF, lembrarUltimos, tfAndamento,
+  return { prepararFundo, envioAutomatico, encerramentosPendentes, emAndamento: () => rodando || !!corrida, prepararSaida, agendarEnvio, iniciar, sincronizar, testar, atualizarContagem, ativado, nome, usuario, situacao, entrar, trocarSenha, conferirLinkSenha, senhaPorLink, sair, retidos, pendentesMeus: Envio.pendentesMeus, marcarRevogado, consultar, convidarColega, parearTurno, turnosAbertos, entrarNoTurno, sairDoTurno, removerColega, podeTurnoNaBva, visiveis, turnoPapel, mesmoNome, recuperarTurnos, tfsDoTurno, escalaDados, escalaSalvar, escalaExcluir, escalaGerar, relEquipeLista, relEquipe, relEquipeSalvar, minhasEscalas, corrigirNumeroTurno, atualizarIndice, proximoNumero, emitirTF, lembrarUltimos, tfAndamento,
     permissoes, pode, carregarPermissoes, bloqueadosComPendentes, avisoSemPermissao, MODULOS,
     pceProximoNumero, pceEmitir, pceConsultar, pceBuscarTexto, pceTermosBuscar, pceRegistroObter, pceBaixarMunicipio, lembrarUltimosPce, pceDocNumero, pceDocRegistrar, lembrarUltimosDocPce, lembrarUltimosEducacao, educacaoProximoNumero, educacaoRegistrar, enviarArquivos, arquivosPendentes, unidadePce, onEstado: f => listeners.push(f), estado: () => estado, cfg };
 })();

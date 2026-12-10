@@ -162,12 +162,16 @@ const Adm = (() => {
     return 'Portal-' + b;
   }
   const SENHAS = ['#adm-senha', '#adm-senha-nova', '#adm-senha-nova2'];
-  /** Cartão de matrícula e senha: normal ou, com senha provisória, o passo de criar a senha nova. */
+  const textoTroca = t => !t ? '' : t.link ? `Olá, ${t.nome}! A sua matrícula é ${t.matricula}. Escolha uma senha com no mínimo 8 caracteres.`
+    : 'Você entrou com uma senha provisória. Crie a sua senha para continuar (no mínimo 8 caracteres).';
+  /** Cartão de matrícula e senha: normal ou o passo de criar a senha nova (senha provisória ou link da gerência). */
   function desenharTroca() {
     const t = !!S.troca;
-    $('#adm-senha-campos').hidden = t; $('#adm-troca').hidden = !t; $('#adm-troca-voltar').hidden = !t;
+    $('#adm-senha-campos').hidden = t; $('#adm-troca').hidden = !t; $('#adm-troca-voltar').hidden = !t; $('#adm-login-txt').hidden = t;
     $('#adm-login-tit').textContent = t ? 'Crie a sua senha' : 'Acesso do Administrativo';
     $('#adm-entrar-senha').textContent = t ? 'Salvar a senha e entrar' : 'Entrar';
+    $('#adm-troca-repete').hidden = !!(S.troca && S.troca.link);          // pelo link: um campo só, com "Mostrar a senha"
+    $('#adm-troca-txt').textContent = textoTroca(S.troca);
     SENHAS.forEach(q => { $(q).type = 'password'; }); $('#adm-ver-senha').textContent = 'Mostrar a senha';
   }
   function focarLogin() { const i = $('#adm-login').hidden ? null : $(S.troca ? '#adm-senha-nova' : '#adm-matricula'); if (i && !i.closest('[hidden]')) i.focus(); }
@@ -191,6 +195,12 @@ const Adm = (() => {
       if (t) {
         const n1 = $('#adm-senha-nova').value;
         if (n1.length < 8) throw new Error('A senha nova precisa ter no mínimo 8 caracteres.');
+        if (t.link) {
+          const j = await api({ action: 'senhaPorLink', link: t.link, senhaNova: n1, aplicativo: 'administracao', aparelhoId: aparelhoId() }), antes = S.sessao;
+          tirarLink();
+          if (antes) { encerrar(''); api({ action: 'sair', sessao: antes }).catch(() => { /* já encerrada */ }); }   // havia outro acesso aberto neste navegador
+          return entrou({ sessao: j.token, nome: j.usuario.nome });
+        }
         if (n1 !== $('#adm-senha-nova2').value) throw new Error('As duas senhas novas não são iguais.');
         if (n1 === t.atual) throw new Error('A senha nova não pode ser igual à provisória.');
         await api({ action: 'trocarSenha', sessao: t.token, senhaAtual: t.atual, senhaNova: n1 });
@@ -209,8 +219,28 @@ const Adm = (() => {
   /** "Cancelar" na criação da senha nova: encerra a sessão provisória no servidor e volta a pedir matrícula e senha. */
   function cancelarTroca() {
     const t = S.troca; S.troca = null; erroLogin('');
-    SENHAS.forEach(q => { $(q).value = ''; }); desenharTroca(); focarLogin();
-    if (t) api({ action: 'sair', sessao: t.token }).catch(() => { /* a sessão provisória não serve para nada sem a senha nova */ });
+    SENHAS.forEach(q => { $(q).value = ''; });
+    if (t && t.link) { tirarLink(); $('#adm-matricula').value = ''; if (S.sessao) return iniciarApp(); }   // desistiu do link: continua valendo até vencer
+    desenharTroca(); focarLogin();
+    if (t && t.token) api({ action: 'sair', sessao: t.token }).catch(() => { /* a sessão provisória não serve para nada sem a senha nova */ });
+  }
+  /* Link da gerência para criar a senha (administrativo/#senha=<código>): o código sai do endereço quando a senha é criada ou a pessoa desiste. */
+  const linkDaPagina = () => (/^#senha=(\w+)/.exec(location.hash) || [])[1] || '';
+  const tirarLink = () => { if (linkDaPagina()) history.replaceState(null, '', location.pathname + location.search); };
+  async function abrirLink() {
+    const link = linkDaPagina();
+    S.troca = null; mostrar('login'); erroLogin('');
+    const b = $('#adm-entrar-senha'); b.disabled = true; b.textContent = 'Conferindo o link…';
+    try {
+      const j = await api({ action: 'linkSenhaConferir', link });
+      S.troca = { link, matricula: j.matricula, nome: j.nome };
+      $('#adm-matricula').value = j.matricula;                  // o navegador guarda a senha nova com a matrícula certa
+    } catch (e) {
+      if (e.rede) erroLogin(e.message + ' Depois, recarregue a página.');
+      else if (S.sessao) { tirarLink(); b.disabled = false; alert(e.message); return iniciarApp(); }   // já estava dentro: o link ruim não derruba
+      else { tirarLink(); erroLogin(e.message + ' Se você já criou a senha por este link, é só entrar com a matrícula e ela.'); }
+    }
+    b.disabled = false; desenharTroca(); focarLogin();
   }
   function alternarSenha() {
     const ver = $('#adm-senha').type === 'password';
@@ -241,7 +271,9 @@ const Adm = (() => {
     $('#adm-ver-senha').onclick = alternarSenha;
     $('#adm-sair').onclick = sair;
     $('#adm-abas').addEventListener('click', e => { const b = e.target.closest('[data-aba]'); if (b) irPara(b.dataset.aba); });
-    if (S.sessao) iniciarApp();
+    window.addEventListener('hashchange', () => { if (linkDaPagina()) abrirLink(); });
+    if (linkDaPagina()) abrirLink();
+    else if (S.sessao) iniciarApp();
     else { const m = ls.get(LS_MSG); mostrar('login'); if (m) erroLogin(m); focarLogin(); }
   }
 

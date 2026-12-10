@@ -53,7 +53,7 @@ const PAINEL_GRAVAR = ['painelEncerrarTurno', 'painelPublicoSalvar', 'painelConv
   'painelVigConfigSalvar', 'painelConvLancar', 'painelConvFinLancar', 'painelConvFinImportar', 'painelConvExcluir', 'painelConvFinExcluir'];
 const PORTAL = ['admDados', 'admConvLancar', 'admConvExcluir', 'admConvFinLancar', 'admConvFinExcluir', 'admConvFinImportar', 'admRelDados', 'admRelLancar',
   'admHistorico', 'admVigDados', 'admVigLancar', 'admVigImportar', 'admPlantaoImportar'];
-const GERENCIA = ['usuariosListar', 'usuarioCriar', 'usuarioPermissoes', 'usuarioNovaSenha', 'usuarioAtivar', 'sessoesListar', 'sessaoEncerrar'];
+const GERENCIA = ['usuariosListar', 'usuarioCriar', 'usuarioPermissoes', 'usuarioNovaSenha', 'usuarioLinkSenha', 'usuarioAtivar', 'sessoesListar', 'sessaoEncerrar'];
 // corpo plausível de cada action (o ataque precisa passar da validação para provar que a recusa é de acesso)
 const corpo = (acao, extra = {}) => ({ action: acao, since: 0, doc: CPF, placa: PLACA, turnoId: 't-x', fim: '12:00', config: { ativo: true }, id: uuid(),
   nome: 'Intruso Ficticio Teste', tipo: 'cultura', item: { nome: 'Intrusa Ficticia' }, permissoes: ['campo', 'gerencia'], usuarioId: 'u-x', ativo: 0, sessaoId: 's-x', codigo: '123456', municipio: 'MANAUS', ...extra });
@@ -130,6 +130,15 @@ const corpo = (acao, extra = {}) => ({ action: acao, since: 0, doc: CPF, placa: 
   r = await post({ action: 'usuarioNovaSenha', key: FA.token, usuarioId: G.usuario.id }); ok(!r.ok && !r.senhaProvisoria, 'fiscal não gera senha nova para o gerente (tomar a conta)', r);
   r = await post({ action: 'usuarioCriar', key: PL.token, nome: 'Intruso Ficticio Teste', permissoes: ['gerencia'] }); ok(!r.ok, 'painel só de leitura não cria gerente', r);
   r = await post({ action: 'admDados', key: AD.token }); ok(!r.ok, 'portal: o token só vale em "sessao" (key é ignorada)', r);
+  r = await post({ action: 'usuarioLinkSenha', key: FA.token, usuarioId: G.usuario.id }); ok(!r.ok && !r.link, 'fiscal não gera link de senha para o gerente (tomar a conta)', r);
+  r = await post({ action: 'usuarioLinkSenha', key: G.token, usuarioId: FB.usuario.id });
+  const hashLink = crypto.createHash('sha256').update(r.link).digest('hex'), linksRuins = [undefined, '', null, 0, [], [r.link], {}, '0'.repeat(40), r.link.slice(0, -1), r.link + '0', r.link.toUpperCase() + ' ', hashLink, hashLink.slice(0, 40)];
+  for (const a of ['linkSenhaConferir', 'senhaPorLink']) {
+    const aceitos = [];
+    for (const link of linksRuins) { const x = await post({ action: a, link, senhaNova: 'Senha-Invasor-1', aplicativo: 'campo' }); if (x.ok || x.matricula || !/não vale mais/.test(x.erro)) aceitos.push([link, x]); }
+    ok(!aceitos.length, `${a}: link vazio, inventado, alterado ou o próprio hash da planilha é recusado com a mesma mensagem`, aceitos);
+  }
+  r = await post({ action: 'ping', key: FB.token }); ok(r.ok, 'as tentativas com link falso não derrubam a sessão do dono', r);
   r = await post({ action: 'trocarSenha', key: FA.token, senhaAtual: 'qualquer-coisa', senhaNova: 'Nova-Senha-123' }); ok(!r.ok, 'trocar senha exige a senha atual', r);
 
   console.log('  registros de outro fiscal (sync)');

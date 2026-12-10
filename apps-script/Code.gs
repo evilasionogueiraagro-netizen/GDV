@@ -159,7 +159,8 @@ const TABELAS = {
   // Usuarios: senhaHash = bcrypt (sal dentro do hash; senhaSal fica vazio, coluna do formato antigo) (a senha nunca é guardada); senhaProvisoria = 1: troca obrigatória no próximo acesso.
   // criadoPor/atualizadoPor = id do usuário ou "planilha" (menu da planilha).
   Usuarios: ['id', 'matricula', 'nome', 'senhaHash', 'senhaSal', 'senhaProvisoria', 'senhaAlteradaEm', 'ativo',
-             'criadoEm', 'criadoPor', 'atualizadoEm', 'atualizadoPor'],
+             'criadoEm', 'criadoPor', 'atualizadoEm', 'atualizadoPor',
+             'linkSenhaHash', 'linkSenhaExpiraEm', 'linkSenhaPor'],   // link para criar a senha (um por conta): só o SHA-256 do código, validade e quem gerou
   // Uma linha por permissão concedida (campo, painel, administracao, gerencia e os módulos do campo); ativa = sem revogadaEm. Conceder de novo = linha nova.
   PermissoesDosUsuarios: ['id', 'usuarioId', 'permissao', 'concedidaEm', 'concedidaPor', 'revogadaEm', 'revogadaPor'],
   // Sessões do login novo: só o SHA-256 do token (o token em si fica no aparelho). Não expiram: até sair ou ser encerrada.
@@ -215,7 +216,7 @@ const CAMPOS_NUMERICOS = ['pessoas', 'encerrado', 'cuidado', 'semPlaca', 'exclui
                           'ultimoAcesso', 'codigoExpira', 'ultimoUso', 'revogado', 'substitui',
                           'semEducacao', 'medidaFito', 'carga', 'partida', 'inspecaoFito', 'docConferido', 'pessoasEducacao', 'soPessoas',
                           'senhaProvisoria', 'senhaAlteradaEm', 'criadaEm', 'encerradaEm', 'concedidaEm', 'revogadaEm',
-                          'entrouEm', 'saiuEm'];   // lat/lon/precisao ficam como texto (como em Turnos)
+                          'entrouEm', 'saiuEm', 'linkSenhaExpiraEm'];   // lat/lon/precisao ficam como texto (como em Turnos)
 const LIMITES_TEXTO = { constatacao: 3000, enquadramento: 3000, documentos: 2000, produtos: 3000, motivoCancel: 300,
                         culturas: 45000, pragas: 45000, descricao: 3000, fotos: 20000, assinaturas: 1000, obs: 2000,
                         frutos: 30000, dados: 20000, publicoAlvo: 2000, programas: 2000, testemunhas: 1000, hospedeiros: 1000, laboratorio: 2000, citros: 20000, cargaPapel: 3000, autoDados: 10000 };   // demais colunas: 500

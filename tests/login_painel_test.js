@@ -140,18 +140,43 @@ const esperaReal = ms => new Promise(r => setTimeout(r, ms));
   const idMaria = uM.id;
 
   await p.click(`${trDe(matMaria)} [data-us=senha]`);
-  await p.waitForSelector('#pn-us-res:not([hidden]) #pn-us-senha-txt', { timeout: 15000 });
-  const senha2 = (await p.textContent('#pn-us-senha-txt')).trim();
-  ok(p.dialogos.some(d => /nova senha provis/i.test(d.msg)) && senha2 !== senhaMaria && /Nova senha provisória/.test(await p.textContent('#pn-us-res')), 'Nova senha: confirmação, e a senha nova aparece uma vez', senha2.length);
-  ok(!(await entrar(matMaria, senhaMaria, 'campo')).ok && (await entrar(matMaria, senha2, 'campo')).trocarSenha === 1, 'a senha antiga deixa de valer; a nova é provisória');
-  await p.click('#pn-us-fechar');
+  await p.waitForSelector('#pn-us-res:not([hidden]) #pn-us-link-txt', { timeout: 15000 });
+  const linkMaria = (await p.textContent('#pn-us-link-txt')).trim(), codMaria = linkMaria.split('#senha=')[1];
+  ok(linkMaria === new URL('../', PAINEL).href + '#senha=' + codMaria && /^[0-9a-f]{40}$/.test(codMaria), 'Nova senha: link do app de campo para quem é do campo', linkMaria);
+  const waL = decodeURIComponent(await p.getAttribute('#pn-us-whats', 'href'));
+  ok(waL.includes(linkMaria) && waL.includes(matMaria) && /só funciona uma vez/.test(waL) && !/provis/i.test(waL), 'mensagem do WhatsApp: link, matrícula e validade, sem senha', waL);
+  ok(await ate(p, () => { const r = document.querySelector('#pn-us-whats').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'a tela rola até o cartão do link (botão do WhatsApp à vista)');
+  await p.screenshot({ path: amb.saida('painel_link_senha.png') });
+  ok((await entrar(matMaria, senhaMaria, 'campo')).ok, 'a senha atual continua valendo até a pessoa criar a nova');
+  const senha2 = 'Senha-Da-Maria-2';
+  ok((await post({ action: 'senhaPorLink', link: codMaria, senhaNova: senha2, aplicativo: 'campo' })).ok && !(await entrar(matMaria, senhaMaria, 'campo')).ok, 'senha criada pelo link: a antiga deixa de valer');
+  await p.click('#pn-us-fechar'); ok(!(await p.content()).includes(codMaria), 'Fechar: o link some da tela');
+
+  // a própria pessoa cria a senha no painel (conta só de consulta), em um campo
+  const idVer = (await post({ action: 'usuariosListar', key: TOK })).usuarios.find(u => u.matricula === 'ver.teste').id;
+  const LV = await post({ action: 'usuarioLinkSenha', key: TOK, usuarioId: idVer });
+  const pLink = await abrir({ nome: 'link', url: PAINEL + '#senha=' + LV.link });
+  await pLink.waitForSelector('#pn-troca:not([hidden])', { timeout: 15000 });
+  ok(/ver\.teste/.test(await pLink.textContent('#pn-troca-txt')) && await pLink.isHidden('#pn-senha-nova2') && await pLink.isHidden('#pn-matricula'), 'link no painel: mostra a matrícula e pede só a senha nova');
+  await pLink.screenshot({ path: amb.saida('painel_criar_senha.png') });
+  await pLink.fill('#pn-senha-nova', 'curta'); await pLink.click('#pn-entrar-senha'); ok(/no mínimo 8/.test(await erroLogin(pLink)), 'senha curta: recusada na tela');
+  await pLink.fill('#pn-senha-nova', VSENHA); await pLink.click('#pn-entrar-senha'); await esperarDados(pLink);
+  ok(/^u\./.test(await token(pLink)) && !/senha=/.test(pLink.url()), 'salvou: já entra no painel e o código sai do endereço', pLink.url());
+  await pLink.evaluate(c => { location.hash = 'senha=' + c; }, LV.link);
+  ok(await ate(pLink, () => !document.querySelector('#pn-app').hidden && !/senha=/.test(location.hash)) && pLink.dialogos.some(d => /não vale mais/.test(d.msg)), 'link já usado com o painel aberto: avisa e continua logado');
+  const LV2 = await post({ action: 'usuarioLinkSenha', key: TOK, usuarioId: idVer });
+  await pLink.evaluate(c => { location.hash = 'senha=' + c; }, LV2.link); await pLink.waitForSelector('#pn-troca:not([hidden])', { timeout: 15000 });
+  await pLink.click('#pn-troca-voltar');
+  ok(await ate(pLink, () => !document.querySelector('#pn-app').hidden && !/senha=/.test(location.hash) && !!document.querySelector('#pn-conteudo .pn-kpi')) && (await post({ action: 'linkSenhaConferir', link: LV2.link })).ok,
+    'Cancelar com o painel aberto: volta ao painel e o link continua valendo');
+  await post({ action: 'sair', key: await token(pLink) }); await pLink.context().close();
 
   await p.click(`${trDe(matMaria)} [data-us=desativar]`);
   await p.waitForFunction(m => [...document.querySelectorAll('#pn-us-lista tbody tr')].some(t => t.textContent.includes(m) && /Desativado/.test(t.textContent)), matMaria, { timeout: 15000 });
   ok(p.dialogos.some(d => /Desativar Maria/.test(d.msg)) && !(await entrar(matMaria, senha2, 'campo')).ok, 'Desativar: confirmação, situação "Desativado" e a pessoa não entra mais');
   await p.click(`${trDe(matMaria)} [data-us=reativar]`);
   await p.waitForFunction(m => [...document.querySelectorAll('#pn-us-lista tbody tr')].some(t => t.textContent.includes(m) && /Ativo/.test(t.textContent)), matMaria, { timeout: 15000 });
-  ok((await entrar(matMaria, senha2, 'campo')).ok, 'Reativar: volta a entrar (com a senha provisória mais recente)');
+  ok((await entrar(matMaria, senha2, 'campo')).ok, 'Reativar: volta a entrar (com a senha mais recente)');
 
   console.log('6. Sessões (aparelhos) de um usuário');
   await post({ action: 'sair', key: VER.token });      // a sessão que o preparo abriu: sobram só as duas abaixo

@@ -10,6 +10,9 @@ main { max-width:560px; margin:0 auto; padding:14px; }
 .senha-campo { position:relative; display:block; } .senha-campo input { padding-right:52px; }
 .ver-senha { position:absolute; right:2px; top:50%; transform:translateY(-50%); width:44px; height:44px; padding:0; border:0; background:transparent; color:var(--ink2); display:inline-flex; align-items:center; justify-content:center; cursor:pointer; border-radius:var(--r-md); }
 .ver-senha:hover { color:var(--ink); } .ver-senha:focus-visible { outline:var(--foco-larg) solid var(--foco); outline-offset:-2px; }
+.senha-regras { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:12px; color:var(--mut); margin:6px 0 4px; }
+.senha-regras .ok { color:var(--ok); font-weight:600; }
+.senha-erro { color:var(--critico); font-size:13px; font-weight:600; margin:6px 0; }
 .card.aviso.erro { border-color:var(--critico); background:color-mix(in srgb, var(--critico) 10%, var(--sf)); }
 input,select,textarea { width:100%; }
 .duas { display:grid; grid-template-columns:1fr 1fr; gap:10px; } .duas[hidden]{display:none;}

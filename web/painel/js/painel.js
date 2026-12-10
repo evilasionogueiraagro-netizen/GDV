@@ -1680,7 +1680,9 @@ const Painel = (() => {
   function avisoLogin(msg) { const e = $('#pn-login-erro'); e.textContent = msg || ''; e.hidden = !msg; }
   function focarLogin() { const i = $('#pn-login').hidden ? null : $(S.troca ? '#pn-senha-nova' : '#pn-matricula'); if (i && !i.closest('[hidden]')) i.focus(); }
   const CAMPOS_SENHA = ['#pn-senha', '#pn-senha-nova', '#pn-senha-nova2'];
-  /** Cartão de matrícula e senha: normal ou, com senha provisória, o passo de criar a senha nova. */
+  const textoTroca = t => !t ? '' : t.link ? `Olá, ${t.nome}! A sua matrícula é ${t.matricula}. Escolha uma senha com no mínimo 8 caracteres.`
+    : 'Você entrou com uma senha provisória. Crie a sua senha para continuar (no mínimo 8 caracteres).';
+  /** Cartão de matrícula e senha: normal ou o passo de criar a senha nova (senha provisória ou link da gerência). */
   function desenharTroca() {
     const t = !!S.troca, tv = emTV();
     $('#pn-senha-campos').hidden = t; $('#pn-troca').hidden = !t; $('#pn-troca-voltar').hidden = !t; $('#pn-senha-txt').hidden = t;
@@ -1688,6 +1690,8 @@ const Painel = (() => {
     $('#pn-senha-txt').textContent = tv ? 'Entre com o usuário da TV: a matrícula e a senha que o gerente criou só para ela (permissão Painel).'
       : 'Use a matrícula e a senha que o gerente criou para você.';
     $('#pn-entrar-senha').textContent = t ? 'Salvar a senha e entrar' : 'Entrar';
+    $('#pn-troca-repete').hidden = !!(S.troca && S.troca.link);           // pelo link: um campo só, com "Mostrar a senha"
+    $('#pn-troca-txt').textContent = textoTroca(S.troca);
     CAMPOS_SENHA.forEach(q => { $(q).type = 'password'; });
     $('#pn-ver-senha').textContent = 'Mostrar a senha';
   }
@@ -1724,6 +1728,12 @@ const Painel = (() => {
       if (t) {                                                  // segundo passo: senha provisória → senha nova
         const n1 = $('#pn-senha-nova').value;
         if (n1.length < 8) throw new Error('A senha nova precisa ter no mínimo 8 caracteres.');
+        if (t.link) {
+          const j = await api({ action: 'senhaPorLink', link: t.link, senhaNova: n1, aplicativo: 'painel', aparelhoId: aparelhoId() }), antes = S.token;
+          tirarLink();
+          if (antes) { sair(); api({ action: 'sair', key: antes }).catch(() => { /* já encerrada */ }); }   // havia outro acesso aberto neste navegador
+          return guardarEntrada(j.token, nomeDeLogin(j), j.permissoes);
+        }
         if (n1 !== $('#pn-senha-nova2').value) throw new Error('As duas senhas novas não são iguais.');
         if (n1 === t.atual) throw new Error('A senha nova não pode ser igual à provisória.');
         const j = await api({ action: 'trocarSenha', key: t.token, senhaAtual: t.atual, senhaNova: n1 });
@@ -1742,8 +1752,30 @@ const Painel = (() => {
   function cancelarTroca() {
     const t = S.troca; S.troca = null; avisoLogin('');
     CAMPOS_SENHA.forEach(q => { $(q).value = ''; });
+    if (t && t.link) { tirarLink(); $('#pn-matricula').value = ''; if (S.token) return voltarAoPainel(); }   // desistiu do link: continua valendo até vencer
     desenharTroca(); focarLogin();
-    if (t) api({ action: 'sair', key: t.token }).catch(() => { /* a sessão provisória não serve para nada sem a senha nova */ });
+    if (t && t.token) api({ action: 'sair', key: t.token }).catch(() => { /* a sessão provisória não serve para nada sem a senha nova */ });
+  }
+  /* Link da gerência para criar a senha (painel/#senha=<código>): o código sai do endereço quando a senha é criada ou a pessoa desiste. */
+  const linkDaPagina = () => (/^#senha=(\w+)/.exec(location.hash) || [])[1] || '';
+  const tirarLink = () => { if (linkDaPagina()) history.replaceState(null, '', location.pathname + location.search); };
+  /** Já havia um acesso aberto: volta a ele sem redesenhar o que já estava na tela. */
+  function voltarAoPainel() { if (!S.dados) return iniciarApp(); mostrar('app'); agendar(); }
+  async function abrirLink() {
+    const link = linkDaPagina();
+    S.troca = null; avisoLogin('');
+    if (!S.dados) mostrar('login');                              // com o painel aberto, a tela só muda se o link valer
+    const b = $('#pn-entrar-senha'); b.disabled = true; b.textContent = 'Conferindo o link…';
+    try {
+      const j = await api({ action: 'linkSenhaConferir', link });
+      S.troca = { link, matricula: j.matricula, nome: j.nome }; clearTimeout(S.timer); mostrar('login');
+      $('#pn-matricula').value = j.matricula;                   // o navegador guarda a senha nova com a matrícula certa
+    } catch (e) {
+      if (e.rede) avisoLogin(e.message + ' Depois, recarregue a página.');
+      else if (S.token) { tirarLink(); b.disabled = false; alert(e.message); return voltarAoPainel(); }   // já estava dentro: o link ruim não derruba
+      else { tirarLink(); avisoLogin(e.message + ' Se você já criou a senha por este link, é só entrar com a matrícula e ela.'); }
+    }
+    b.disabled = false; desenharTroca(); focarLogin();
   }
   function alternarSenha() {
     const ver = $('#pn-senha').type === 'password';
@@ -1819,7 +1851,9 @@ const Painel = (() => {
   function iniciar() {
     ligarEventos(); desenharPresets();
     if (S.tv) S.tv.iniciar();
-    if (S.token) iniciarApp();
+    window.addEventListener('hashchange', () => { if (linkDaPagina()) abrirLink(); });
+    if (linkDaPagina()) abrirLink();
+    else if (S.token) iniciarApp();
     else {
       const msg = ls.get(LS_ENCERRADA);                                    // sessão encerrada antes de recarregar: mostra o motivo de novo
       S.encerrada = !!msg; mostrar('login');

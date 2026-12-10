@@ -43,11 +43,11 @@ try { var tvq = /[?&]tv=([01])/.exec(location.search), tvt = /[?&]tema=claro/.te
       <input id="pn-senha" name="senha" type="password" autocomplete="current-password" required>
     </div>
     <div id="pn-troca" hidden>
-      <p class="pn-sub">Você entrou com uma senha provisória. Crie a sua senha para continuar (no mínimo 8 caracteres).</p>
+      <p class="pn-sub" id="pn-troca-txt"></p>
       <label for="pn-senha-nova">Senha nova</label>
       <input id="pn-senha-nova" type="password" autocomplete="new-password" minlength="8">
-      <label for="pn-senha-nova2">Repita a senha nova</label>
-      <input id="pn-senha-nova2" type="password" autocomplete="new-password" minlength="8">
+      <div id="pn-troca-repete"><label for="pn-senha-nova2">Repita a senha nova</label>
+      <input id="pn-senha-nova2" type="password" autocomplete="new-password" minlength="8"></div>
     </div>
     <button type="button" class="pn-link" id="pn-ver-senha">Mostrar a senha</button>
     <button type="submit" class="pn-botao" id="pn-entrar-senha">Entrar</button>

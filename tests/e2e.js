@@ -137,7 +137,7 @@ const U = require('./lib/usuarios');
   await p6.fill('#eSenha', cm.senhaProvisoria); await p6.click('#fEntrar button:not([type=button])');
   await p6.waitForSelector('#fTrocarSenha', { timeout: 8000 });
   console.log('senha provisória -> troca obrigatória; módulos antes da troca:', await p6.locator('.modulo').count());
-  await p6.fill('#tAtual', cm.senhaProvisoria); await p6.fill('#tNova', U.SENHA); await p6.fill('#tRepete', U.SENHA); await p6.click('#fTrocarSenha button:not([type=button])');
+  await p6.fill('#tNova', U.SENHA); await p6.fill('#tRepete', U.SENHA); await p6.click('#fTrocarSenha button:not([type=button])');
   await p6.waitForSelector('.modulo', { timeout: 8000 }); console.log('após trocar a senha -> tela de módulos:', (await p6.locator('.modulo b').allTextContents()).join(' | '));
   await p6.click('.modulo[data-v=home]'); await p6.waitForSelector('#fTurno', { timeout: 8000 }); await p6.waitForSelector('#nFiscal1');
   console.log('após entrar -> Fiscal 1:', await p6.inputValue('#nFiscal1'), '| somente leitura:', await p6.getAttribute('#nFiscal1', 'readonly') !== null, '| formulário de entrada some:', await p6.locator('#fEntrar').count() === 0);

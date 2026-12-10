@@ -32,11 +32,11 @@
         <input id="adm-senha" name="senha" type="password" autocomplete="current-password" required>
       </div>
       <div id="adm-troca" hidden>
-        <p class="pn-sub">Você entrou com uma senha provisória. Crie a sua senha para continuar (no mínimo 8 caracteres).</p>
+        <p class="pn-sub" id="adm-troca-txt"></p>
         <label for="adm-senha-nova">Senha nova</label>
         <input id="adm-senha-nova" type="password" autocomplete="new-password" minlength="8">
-        <label for="adm-senha-nova2">Repita a senha nova</label>
-        <input id="adm-senha-nova2" type="password" autocomplete="new-password" minlength="8">
+        <div id="adm-troca-repete"><label for="adm-senha-nova2">Repita a senha nova</label>
+        <input id="adm-senha-nova2" type="password" autocomplete="new-password" minlength="8"></div>
       </div>
       <button type="button" class="pn-link" id="adm-ver-senha">Mostrar a senha</button>
       <button type="submit" class="pn-botao pn-btn pn-btn-prim" id="adm-entrar-senha">Entrar</button>

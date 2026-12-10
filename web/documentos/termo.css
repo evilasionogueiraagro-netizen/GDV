@@ -42,6 +42,20 @@ table.interna .c-mun { width: 40%; } table.interna .c-uf { width: 23%; }
 #enquadramentoTexto { height: 22mm; padding: 1.6mm 2.4mm; }   /* em branco: preenchido à mão */
 .pontilhado { border-bottom: 1pt dotted #000; height: 8mm; }
 
+/* modelo específico da BVA - AEROPORTO (caixinhas marcáveis e portarias) */
+#pagina.aeroporto #descricaoTexto { height: 66mm; line-height: 1.65; text-align: left; }
+#pagina.aeroporto #descricaoTexto p + p { margin-top: 2mm; }
+#pagina.aeroporto #enquadramentoTexto { height: 28mm; font-size: 8.6pt; line-height: 1.45; padding: 1.4mm 2.4mm; }
+.chk-box { display: inline-flex; align-items: center; justify-content: center; width: 3.4mm; height: 3.4mm; border: 0.7pt solid #000; margin: 0 1mm 0 1.4mm; vertical-align: -0.4mm; font-size: 8.2pt; font-weight: bold; line-height: 1; }
+.chk-item { display: inline-block; margin-right: 3mm; }
+.lin-val { display: inline-block; min-width: 18mm; border-bottom: 0.7pt dotted #000; padding: 0 1.2mm; text-align: center; font-weight: bold; }
+.lin-val.largo { min-width: 78mm; text-align: left; }
+.lin-val.curto { min-width: 14mm; }
+.aero-enq { display: flex; align-items: flex-start; gap: 1.5mm; margin-bottom: 1.8mm; }
+.aero-enq .chk-box { flex: 0 0 auto; margin: 0.4mm 0 0; }
+.aero-edu { margin-top: 2.6mm; padding-top: 1.8mm; border-top: 0.5pt dashed #888; }
+.aero-pes { margin-top: 2.2mm; }
+
 /* testemunhas, recebimento e servidor */
 #blocoFinal td { padding: 1.2mm 2mm; }
 #testemunhas { width: 52%; }

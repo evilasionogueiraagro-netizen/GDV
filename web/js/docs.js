@@ -160,16 +160,41 @@ const Docs = (() => {
     const partes = turno.numeroTF.split('-');             // TF-001-A-2026
     set('numeroTF', partes[1] + '-' + partes[2]);
     set('ano', partes[3] || ano);
-    set('unidade', turno.unidade || CONFIG.unidadePadrao);
-    const volante = /m[óo]vel|volante/i.test(turno.posto || ''), bva = (CONFIG.bvas || []).find(b => b.nome === turno.local) || {};
-    set('idNome', volante ? 'AÇÃO VOLANTE – ' + (turno.unidade || '') : turno.local);
-    set('idAtividade', 'FISCALIZAÇÃO / EDUCAÇÃO SANITÁRIA');
-    set('idEndereco', volante ? turno.local : (bva.endereco || ''));
-    set('idMunicipio', (volante ? turno.unidade : bva.municipio || turno.unidade || '').toUpperCase());
-    set('idUf', 'AMAZONAS');
-    set('idCoordenadas', textoCoordenadas(turno));
+    const volante = /m[óo]vel|volante/i.test(turno.posto || ''), bva = (CONFIG.bvas || []).find(b => b.nome === turno.local) || (CONFIG.bvasBase || []).find(b => b.nome === turno.local) || {};
+    const aero = !volante && bva.modeloTermo === 'aeroporto';
+    set('unidade', aero && bva.termoUnidade ? bva.termoUnidade : (turno.unidade || CONFIG.unidadePadrao));
+    set('idNome', aero ? (bva.termoNome || turno.local) : (volante ? 'AÇÃO VOLANTE – ' + (turno.unidade || '') : turno.local));
+    set('idAtividade', aero ? '' : 'FISCALIZAÇÃO / EDUCAÇÃO SANITÁRIA');
+    set('idEndereco', aero ? (bva.termoEndereco || bva.endereco || '') : (volante ? turno.local : (bva.endereco || '')));
+    set('idMunicipio', aero ? (bva.municipio || 'Manaus') : (volante ? turno.unidade : bva.municipio || turno.unidade || '').toUpperCase());
+    set('idUf', aero ? 'AM' : 'AMAZONAS');
+    set('idCoordenadas', aero && bva.coordFixa ? `${Number(bva.coordFixa.lat).toFixed(6)} / ${Number(bva.coordFixa.lng).toFixed(6)}` : textoCoordenadas(turno));
     set('servidorNome', fiscaisDoTurno(turno));
     const pessoas = veiculos.reduce((s, v) => s + (Number(v.pessoas) || 0), 0) + (Number(turno.pessoasEducacao) || 0);
+    if (aero) {
+      d.getElementById('pagina').classList.add('aeroporto');
+      const td = json(turno.termoDados, {}) || {};
+      const box = on => `<span class="chk-box">${on ? 'X' : ''}</span>`;
+      const ini = turno.inicio || '__:__';
+      const [hIni, mIni] = ini.includes(':') ? ini.split(':') : ['__', '__'];
+      const kgTxt = td.kg != null && String(td.kg).trim() !== '' ? esc(String(td.kg).trim()) : '&nbsp;';
+      const contTxt = td.contendo != null && String(td.contendo).trim() !== '' ? esc(String(td.contendo).trim()) : '&nbsp;';
+      const pesVal = td.pessoasAbordadas != null && String(td.pessoasAbordadas).trim() !== ''
+        ? esc(String(td.pessoasAbordadas).trim()) : (pessoas > 0 ? String(pessoas) : '&nbsp;');
+      const eduDet = td.educacaoTexto && String(td.educacaoTexto).trim() ? `: <strong>${esc(String(td.educacaoTexto).trim())}</strong>` : '';
+      const apreensao = td.constatacao === 'nao_constatei' ? '' :
+        `\n<p>aproximadamente <span class="lin-val">${kgTxt}</span> kg, contendo <span class="lin-val largo">${contTxt}</span> os mesmos foram apreendidos para posterior destruição.</p>`;
+      d.getElementById('descricaoTexto').innerHTML = `
+<p>Em <span class="lin-val curto">${esc(dia)}/${esc(mes)}/${esc(ano)}</span> às <span class="lin-val curto">${esc(hIni)}:${esc(mIni)}</span> hora(s) ao realizar fiscalização no(a)
+Terminal de Passageiros: <span class="chk-item">${box(td.constatacao === 'constatei')} CONSTATEI,</span> <span class="chk-item">${box(td.constatacao === 'nao_constatei')} NÃO CONSTATEI</span></p>
+<p><span class="chk-item">${box(!!td.mosca)} Mosca da Carambola,</span> <span class="chk-item">${box(!!td.moniliase)} Monilíase do Cacau e Cupuaçu,</span></p>${apreensao}
+<p class="aero-edu"><span class="chk-item">${box(!!td.educacao)} Educação Sanitária${eduDet}</span></p>
+<p class="aero-pes">Quantidade de pessoas abordadas: <span class="lin-val">${pesVal}</span></p>`;
+      d.getElementById('enquadramentoTexto').innerHTML = (CONFIG.termoAeroporto.portarias || [])
+        .map(p => `<div class="aero-enq">${box(!!td[p.campo])}<span>${esc(CONFIG.termoAeroporto.texto(p))}</span></div>`).join('\n');
+      imprimir(f, 'Termo ' + turno.numeroTF);
+      return;
+    }
     // TFs de barreira do turno (nº e medidas): os deste aparelho e, com internet, os da planilha (o do colega e o do turno lavrado sem
     // ligação com ele: turnoTFs). O Termo traz os nºs e a soma das medidas tomadas.
     const porNum = {};

@@ -19,7 +19,8 @@ const TABELAS = {
                                              // pessoas orientadas contadas no próprio turno
            'colegas',                        // fiscais que entraram no turno com o próprio login pelo código do dono (JSON [nomes]); só o servidor grava
            'registroAntigo', 'pdfs',         // turno digitado do papel (turnos-do-papel.gs): registroAntigo = 1, pdfs = JSON [ids] do Termo escaneado
-           'cancelado', 'canceladoEm'],      // turno aberto por engano e cancelado no app (sem TF): fica na planilha, fora de painel e relatórios
+           'cancelado', 'canceladoEm',       // turno aberto por engano e cancelado no app (sem TF): fica na planilha, fora de painel e relatórios
+           'termoDados'],                    // dados preenchidos do Termo de Fiscalização do turno (JSON; ex.: modelo próprio da BVA - AEROPORTO)
   Veiculos: ['id', 'turnoId', 'hora', 'placa', 'tipo', 'pessoas', 'obs',
              'excluido', 'criadoEm', 'atualizadoEm', 'srv_ts', 'usuario',
              // ufOrigem/ufDestino: "Origem e destino (opcional)" do formulário do veículo (sigla de CONFIG.ufs ou "Exterior"; vazio = não
@@ -218,7 +219,7 @@ const CAMPOS_NUMERICOS = ['pessoas', 'encerrado', 'cuidado', 'semPlaca', 'exclui
                           'entrouEm', 'saiuEm'];   // lat/lon/precisao ficam como texto (como em Turnos)
 const LIMITES_TEXTO = { constatacao: 3000, enquadramento: 3000, documentos: 2000, produtos: 3000, motivoCancel: 300,
                         culturas: 45000, pragas: 45000, descricao: 3000, fotos: 20000, assinaturas: 1000, obs: 2000,
-                        frutos: 30000, dados: 20000, publicoAlvo: 2000, programas: 2000, testemunhas: 1000, hospedeiros: 1000, laboratorio: 2000, citros: 20000, cargaPapel: 3000, autoDados: 10000 };   // demais colunas: 500
+                        frutos: 30000, dados: 20000, publicoAlvo: 2000, programas: 2000, testemunhas: 1000, hospedeiros: 1000, laboratorio: 2000, citros: 20000, cargaPapel: 3000, autoDados: 10000, termoDados: 3000 };   // demais colunas: 500
 // culturas/fotos/assinaturas são JSON: cortar o texto invalidaria o JSON (e apagaria as referências no aparelho). Os limites acima
 // cabem numa célula (50.000 caracteres) e o app limita a quantidade de culturas/fotos e o tamanho dos campos para nunca chegar neles.
 const MAX_LINHAS_POR_ENVIO = 2000;

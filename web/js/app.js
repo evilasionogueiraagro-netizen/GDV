@@ -106,7 +106,7 @@ const NAVS = {
   pce: [['modulos', 'inicio', 'Módulos'], ['pce', 'pessoa', 'Produtores'], ['pcetermos', 'formulario', 'Termos']],
   educacao: [['modulos', 'inicio', 'Módulos'], ['educacao', 'lista', 'Meus termos'], ['educacaonovo', 'mais', 'Novo termo']]
 };
-const VIEWS_VEICULOS = ['home', 'registrar', 'editar', 'lista', 'resumo', 'fechado', 'historico', 'turnopapel'];
+const VIEWS_VEICULOS = ['home', 'registrar', 'editar', 'lista', 'resumo', 'fechado', 'historico', 'turnopapel', 'termoaero'];
 /** Módulo (permissão) de cada tela: veiculos, tf ou pce; '' = livre (módulos, status). */
 const moduloDaView = v => VIEWS_VEICULOS.includes(v) ? 'veiculos' : /^tf/.test(v) ? 'tf' : /^pce/.test(v) ? 'pce' : /^escala/.test(v) ? 'escala' : /^educacao/.test(v) ? 'educacao' : '';
 const SEM_AUT = 'Sem autorização — fale com a gerência';
@@ -140,7 +140,7 @@ function go(view, arg, o) {
   else if (/^educacao/.test(view)) MODULO = 'educacao';
   else if (/^tf/.test(view) && MODULO === 'hub') MODULO = 'tf';          // TF aberto a partir do veículo continua no módulo de veículos (embutido)
   renderNav(view); GER++;
-  const r = ({ modulos, home, registrar, editar: registrar, lista, resumo, fechado, historico, config, turnopapel, tf: () => TFUI.lista(), tfnovo: () => TFUI.novo(EDIT), tfpronto: () => TFUI.pronto(EDIT),
+  const r = ({ modulos, home, registrar, editar: registrar, lista, resumo, fechado, historico, config, turnopapel, termoaero, tf: () => TFUI.lista(), tfnovo: () => TFUI.novo(EDIT), tfpronto: () => TFUI.pronto(EDIT),
     // PCE: produtores (busca e dados offline), cadastro com frutos, tela do produtor, fichas, nova visita e Termos
     pce: () => Campo.telaProdutores(), pcecampo: () => Campo.telaBaixar(), pceprodutor: () => PCECads.produtor(EDIT), pceprodform: () => PCECads.produtorForm(EDIT),
     pceficha: () => PCECads.ficha(EDIT), pcevisita: () => PCEVisita.visita(EDIT), pcevisitapronto: () => PCEVisita.visitaPronta(EDIT), pcelevver: () => PCEUI.verLev(EDIT),
@@ -857,6 +857,77 @@ async function fechado() {
     <button class="botao" data-go="home">${icone('mais')} Iniciar novo turno</button>
     <p class="dica">Os documentos deste turno também ficam no Histórico.</p>`);
 }
+/** Turno da BVA com modelo próprio de Termo (hoje: BVA - AEROPORTO). */
+function ehTermoAeroporto(t) {
+  if (!t || /m[óo]vel|volante/i.test(t.posto || '')) return false;
+  const bva = (CONFIG.bvas || []).find(b => b.nome === t.local) || (CONFIG.bvasBase || []).find(b => b.nome === t.local) || {};
+  return bva.modeloTermo === 'aeroporto';
+}
+/** Formulário de preenchimento do Termo de Fiscalização do Aeroporto (constatação, pragas, educação sanitária, pessoas abordadas e portarias). */
+async function termoaero() {
+  const mostrar = tela();
+  const t = await Store.obter('turnos', EDIT);
+  if (!mostrar.viva()) return;
+  if (!t) return go('historico');
+  const v = await veiculosDe(t.id);
+  if (!mostrar.viva()) return;
+  let td = {}; try { td = JSON.parse(t.termoDados || '{}') || {}; } catch (e) { td = {}; }
+  const pesPadrao = td.pessoasAbordadas != null && String(td.pessoasAbordadas) !== '' ? String(td.pessoasAbordadas) : String(pessoasDoTurno(t, v) || '');
+  const bva = (CONFIG.bvas || []).find(b => b.nome === t.local) || (CONFIG.bvasBase || []).find(b => b.nome === t.local) || {};
+  const coordTxt = bva.coordFixa ? `${Number(bva.coordFixa.lat).toFixed(6)} / ${Number(bva.coordFixa.lng).toFixed(6)}` : '';
+  mostrar(`<form id="fTermoAero" class="card">
+    <h3>Termo de Fiscalização — Aeroporto</h3>
+    <p class="dica" style="text-align:left"><b>${esc(t.numeroTF)}</b> · ${dBR(t.data)} · ${esc(t.inicio || '')} · Unidade: <b>${esc(bva.termoUnidade || 'MAO')}</b>${coordTxt ? `<br>Coordenadas fixas: <b>${esc(coordTxt)}</b>` : ''}</p>
+    <p style="margin-top:10px"><b>2 – Descrição da Ação (Terminal de Passageiros)</b></p>
+    <label class="chk"><input type="checkbox" id="taConstatei" ${td.constatacao === 'constatei' ? 'checked' : ''}> CONSTATEI</label>
+    <label class="chk"><input type="checkbox" id="taNaoConstatei" ${td.constatacao === 'nao_constatei' ? 'checked' : ''}> NÃO CONSTATEI</label>
+    <label class="chk"><input type="checkbox" id="taMosca" ${td.mosca ? 'checked' : ''}> Mosca da Carambola</label>
+    <label class="chk"><input type="checkbox" id="taMoniliase" ${td.moniliase ? 'checked' : ''}> Monilíase do Cacau e Cupuaçu</label>
+    <label>Aproximadamente (kg)<input id="taKg" inputmode="decimal" maxlength="20" autocomplete="off" placeholder="ex.: 5,5" value="${esc(td.kg || '')}"></label>
+    <label>Contendo<input id="taContendo" maxlength="300" autocomplete="off" placeholder="descrição dos frutos/produtos apreendidos" value="${esc(td.contendo || '')}"></label>
+    <label class="chk"><input type="checkbox" id="taEducacao" ${td.educacao ? 'checked' : ''}> Educação Sanitária</label>
+    <label>Detalhes da educação sanitária (opcional)<input id="taEduTexto" maxlength="400" autocomplete="off" placeholder="ex.: orientação a passageiros sobre pragas quarentenárias" value="${esc(td.educacaoTexto || '')}"></label>
+    <label>Quantidade de pessoas abordadas<input id="taPessoas" type="number" inputmode="numeric" min="0" max="100000" value="${esc(pesPadrao)}"></label>
+    <p style="margin-top:12px"><b>3 – Enquadramento Legal</b></p>
+    <label class="chk"><input type="checkbox" id="taEnqMosca" ${td.enqMosca ? 'checked' : ''}> PORTARIA SDA/MAPA nº 1.569/2026 e nº 1.675/2026 (Mosca-da-Carambola)</label>
+    <label class="chk"><input type="checkbox" id="taEnqMoniliase" ${td.enqMoniliase ? 'checked' : ''}> PORTARIA MAPA nº 703/2024 e nº 818/2025 (Monilíase)</label>
+    <button class="botao" type="submit">${icone('documento')} Salvar e gerar Termo (PDF)</button>
+    <button class="botao sec" type="button" id="taVoltar">Voltar</button>
+  </form>`);
+  // CONSTATEI e NÃO CONSTATEI são mutuamente exclusivos (mas podem ficar ambos desmarcados)
+  $('#taConstatei').onchange = () => { if ($('#taConstatei').checked) $('#taNaoConstatei').checked = false; };
+  $('#taNaoConstatei').onchange = () => { if ($('#taNaoConstatei').checked) $('#taConstatei').checked = false; };
+  // Marcar a praga sugere a respectiva portaria no enquadramento
+  $('#taMosca').onchange = () => { if ($('#taMosca').checked) $('#taEnqMosca').checked = true; };
+  $('#taMoniliase').onchange = () => { if ($('#taMoniliase').checked) $('#taEnqMoniliase').checked = true; };
+  $('#taVoltar').onclick = () => go('fechado', t.id);
+  $('#fTermoAero').onsubmit = async e => {
+    e.preventDefault();
+    const pesStr = $('#taPessoas').value.trim();
+    if (pesStr !== '' && (!(Number(pesStr) >= 0) || !/^\d+$/.test(pesStr))) return toast('Informe um número inteiro em pessoas abordadas.', true);
+    const dados = {
+      constatacao: $('#taConstatei').checked ? 'constatei' : $('#taNaoConstatei').checked ? 'nao_constatei' : '',
+      mosca: $('#taMosca').checked,
+      moniliase: $('#taMoniliase').checked,
+      kg: $('#taKg').value.trim(),
+      contendo: $('#taContendo').value.trim(),
+      educacao: $('#taEducacao').checked,
+      educacaoTexto: $('#taEduTexto').value.trim(),
+      pessoasAbordadas: pesStr,
+      enqMosca: $('#taEnqMosca').checked,
+      enqMoniliase: $('#taEnqMoniliase').checked
+    };
+    const atual = (await Store.obter('turnos', t.id)) || t;
+    const upd = { ...atual, termoDados: JSON.stringify(dados) };
+    if (!v.length && pesStr !== '') upd.pessoasEducacao = Number(pesStr);
+    await Store.salvar('turnos', upd);
+    Sync.sincronizar();
+    try {
+      toast('Preparando o documento…');
+      await Docs.termo(t.id);
+    } catch (err) { toast('Erro ao gerar documento: ' + err.message, true); }
+  };
+}
 /** Complemento dos avisos de pendência: no Android (Background Sync) o envio acontece sozinho; no iPhone, só com o app aberto. */
 const avisoEnvio = () => Sync.envioAutomatico() ? ' — será enviado automaticamente quando houver internet, mesmo com o app fechado'
   : ' — abra o app com internet para enviar (e mantenha-o aberto até aparecer “Sincronizado”)';
@@ -1030,6 +1101,7 @@ document.addEventListener('click', async e => {
     Sync.sincronizar(); toast('Excluído.'); lista();
   } else if (d.doc) {
     try {
+      if (d.doc === 'termo' && ehTermoAeroporto(await Store.obter('turnos', d.id))) return go('termoaero', d.id);
       toast('Preparando o documento…');
       await Docs[d.doc](d.id);
     } catch (err) { toast('Erro ao gerar documento: ' + err.message, true); }

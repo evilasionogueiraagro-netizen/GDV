@@ -14,7 +14,10 @@ const CONFIG = {
     // escala: regime da escala de plantão (REGIMES_ESCALA abaixo); a tela de escalas sugere o fim do período pelo início
     { nome: 'BVA - CEASA', placa: true, ficha: true, endereco: 'Av. Ministro Mário Andreazza, 913, Vila Buriti (próximo ao Mauazinho), CEP 69075-390', municipio: 'Manaus', escala: { regime: 'dias', dias: 8, troca: true } },
     { nome: 'BVA - JUNDIÁ', placa: false, ficha: false, endereco: 'BR-174, km 75', municipio: 'Presidente Figueiredo', escala: { regime: 'dias', dias: 10, troca: true } },
-    { nome: 'BVA - AEROPORTO', placa: false, ficha: false, endereco: 'Av. Santos Dumont, 1350 – Tarumã', municipio: 'Manaus', escala: { regime: '12x36' } }
+    { nome: 'BVA - AEROPORTO', placa: false, ficha: false, endereco: 'Av. Santos Dumont, 1350 – Tarumã', municipio: 'Manaus', escala: { regime: '12x36' },
+      modeloTermo: 'aeroporto', termoNome: 'Aeroporto Internacional Eduardo Gomes A.I.E.G - TPS',
+      termoEndereco: 'Aeroporto Internacional de Manaus', termoUnidade: 'MAO',
+      coordFixa: { lat: -3.031174, lng: -60.045847 } }
   ],
   // Regimes da escala de plantão por BVA. dias: período de N dias (fim = início + N − 1; o próximo começa no dia seguinte, ou no
   // próprio fim com troca: true — a equipe troca no último dia, como no Jundiá: 15/10 a 24/10, 24/10 a 02/11…); 12x36:
@@ -465,8 +468,9 @@ CONFIG.aplicarBvas = function (cadastro) {
   cadastro.forEach(c => {
     if (!c || !c.nome) return;
     const i = lista.findIndex(b => k(b.nome) === k(c.nome));
-    const esc = c.escalaRegime ? { regime: c.escalaRegime, dias: Number(c.escalaDias) || 0, troca: !!Number(c.escalaTroca) } : i >= 0 ? lista[i].escala : null;
-    const b = { nome: i >= 0 ? lista[i].nome : c.nome, placa: !!Number(c.placa), ficha: !!Number(c.ficha), endereco: c.endereco || '', municipio: c.municipio || '', escala: esc || { regime: 'ajustavel' } };
+    const base = i >= 0 ? lista[i] : null;
+    const esc = c.escalaRegime ? { regime: c.escalaRegime, dias: Number(c.escalaDias) || 0, troca: !!Number(c.escalaTroca) } : base ? base.escala : null;
+    const b = { ...(base || {}), nome: base ? base.nome : c.nome, placa: !!Number(c.placa), ficha: !!Number(c.ficha), endereco: c.endereco || '', municipio: c.municipio || '', escala: esc || { regime: 'ajustavel' } };
     if (Number(c.lat) && Number(c.lng)) { b.lat = Number(c.lat); b.lng = Number(c.lng); }   // ponto fixo da BVA (painel: mapa e distância)
     if (Number(c.ativo) === 0) { if (i >= 0) lista.splice(i, 1); return; }
     if (i >= 0) lista[i] = b; else novas.push(b);

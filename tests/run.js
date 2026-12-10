@@ -47,7 +47,7 @@ const PESO = {
   permissoes_campo_test: 8, permissoes_test: 5, placa_tf_test: 9, plantao_test: 2, proprio_test: 3,
   publico_test: 10, reincidencia_test: 1, relatorio_equipe_test: 3, relgdv_test: 27, responsivo_test: 2,
   rolagem_test: 1, rotinas_test: 8, sem_emoji_test: 1, semplaca_test: 8, server_painel_test: 1, sinal_test: 9,
-  tabatinga_test: 9, tf_alerta_test: 16, tf_anexos_test: 11, tf_barreira_turno_test: 5, tf_e2e: 10,
+  tabatinga_test: 9, termo_aeroporto_test: 6, tf_alerta_test: 16, tf_anexos_test: 11, tf_barreira_turno_test: 5, tf_e2e: 10,
   tf_modelos_test: 2, tf_paginas: 4, tf_papel_test: 3, tf_server_test: 1, tf_textos_test: 14,
   turno_cancelar_test: 4, turno_papel_test: 5, tv_test: 15, usuarios_server_test: 1, vigifito_test: 30
 };
@@ -109,7 +109,7 @@ function testesMudados() {
     if (/web\/painel\//.test(f)) add(['painel_test', 'login_painel_test', 'tv_test', 'nomes_painel_test']);
     if (/web\/administrativo\//.test(f)) add(['adm_test', 'convenio_test', 'convfin_test', 'vigifito_test']);
     if (/web\/dashboard\//.test(f)) add(['publico_test']);
-    if (/web\/documentos\//.test(f)) add(['pce_fichas_test', 'tf_paginas', 'auto_infracao_test', 'impressao_celular_test']);
+    if (/web\/documentos\//.test(f)) add(['pce_fichas_test', 'tf_paginas', 'auto_infracao_test', 'impressao_celular_test', 'termo_aeroporto_test']);
     if (/apps-script\/(Code|acessos|usuarios)/.test(f)) add(['usuarios_server_test', 'invasao_test', 'permissoes_test', 'server_painel_test']);
   }
   return todos.filter(t => sel.has(t));

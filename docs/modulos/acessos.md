@@ -14,7 +14,7 @@ Passo a passo para o gerente: [web/painel/manual.html](../../web/painel/manual.h
 ## Contas e sessões (`apps-script/usuarios.gs`)
 - Primeiro gerente: menu da planilha, só quando não há gerente ativo. As demais contas: a gerência, no painel (aba Usuários), com senha provisória.
 - Senha provisória: troca obrigatória no primeiro acesso, conferida no servidor. Senha com pelo menos 8 caracteres; só o hash com sal fica na planilha.
-- Senha esquecida: a gerência gera outra provisória (encerra as sessões da pessoa). Gerente: outro gerente ou e-GDV → Redefinir senha de gerente.
+- Senha esquecida: a gerência manda um link (`usuarioLinkSenha`: 24 h, um uso, um por conta; só o hash em `Usuarios`). A pessoa cria a senha e já entra (`senhaPorLink`, sem login); só então a senha antiga e as sessões caem. Gerente: outro gerente ou e-GDV → Redefinir senha de gerente (provisória).
 - Tentativas: 10 erros por matrícula ou 50 no total em 15 min bloqueiam a entrada por 15 min.
 - Sessão por aparelho, até sair, ser encerrada pela gerência ou a conta ser desativada. Toda chamada confere a conta na planilha.
 - Aparelho com vários logins: cada um vê o seu e o dos seus turnos (`Sync.visiveis`).
@@ -29,4 +29,4 @@ Passo a passo para o gerente: [web/painel/manual.html](../../web/painel/manual.h
 
 ## Registro
 - Criar conta, mudar permissão, gerar senha, encerrar sessão e desativar ficam em `HistoricoDeAlteracoes`, com quem fez.
-- As abas antigas (`Fiscais`, `Administrativo`, `AdmSessoes`, `Permissoes`) ficam só como histórico.
+- Abas antigas (`Fiscais`, `Administrativo`, `AdmSessoes`, `Permissoes`): só histórico.

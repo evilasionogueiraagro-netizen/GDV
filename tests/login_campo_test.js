@@ -114,8 +114,9 @@ const encerrarSessoes = usuario => U.revogar(usuario.id);
   ok(/^u\.[0-9a-f]{64}$/.test(await ls(p, 'gdv.key')), 'o token "u." fica onde ficava a credencial (gdv.key)');
   ok((await ls(p, 'gdv.nome')) === 'Ana Fiscal Campo' && JSON.parse(await ls(p, 'gdv.usuario')).matricula === ana.matricula, 'usuário (id, matrícula, nome) guardado');
   ok(await p.locator('.modulo').count() === 0 && await p.locator('#fEntrar').count() === 0, 'trocarSenha = 1: o app não libera os módulos, só a tela de trocar a senha');
+  ok(await p.locator('#tAtual').count() === 0, 'logo após entrar com senha provisória: não pede para redigitar a senha atual');
   await p.reload(); await p.waitForSelector('#fTrocarSenha');
-  ok(await p.locator('.modulo').count() === 0, 'fechar e abrir o app não pula a troca de senha');
+  ok(await p.locator('.modulo').count() === 0 && await p.locator('#tAtual').count() === 1, 'fechar e abrir o app não pula a troca de senha e pede a senha provisória atual');
   await sincronizar(p);
   ok(await p.locator('#fTrocarSenha').count() === 1, 'sincronizar com troca pendente não libera nada');
   const preencher = async (atual, nova, rep) => { await p.fill('#tAtual', atual); await p.fill('#tNova', nova); await p.fill('#tRepete', rep); await p.click('#fTrocarSenha button:not([type=button])'); };
@@ -235,7 +236,7 @@ const encerrarSessoes = usuario => U.revogar(usuario.id);
   await sincronizar(p);
   await p.waitForSelector('#fTrocarSenha', { timeout: 8000 }).catch(() => {});
   ok(await p.locator('#fTrocarSenha').count() === 1 && await ls(p, 'gdv.revogado') === 'senha', 'qualquer chamada que responda trocarSenha = 1 leva à tela de trocar a senha');
-  await p.click('[data-sair]'); await p.waitForSelector('#fEntrar', { timeout: 15000 }).catch(async e => { console.log('DBG', await toast(p), p.dialogos.join('|'), JSON.stringify(await p.evaluate(async () => (await Envio.pendentes()).total))); throw e; });
+  await p.click('[data-cancelar-troca]'); await p.waitForSelector('#fEntrar', { timeout: 15000 }).catch(async e => { console.log('DBG', await toast(p), p.dialogos.join('|'), JSON.stringify(await p.evaluate(async () => (await Envio.pendentes()).total))); throw e; });
   ok(!(await ls(p, 'gdv.key')), 'da tela de trocar a senha dá para sair e entrar com outra matrícula');
   await A.c.close();
 
@@ -263,6 +264,39 @@ const encerrarSessoes = usuario => U.revogar(usuario.id);
   await p.evaluate(() => Store.salvar('veiculos', { id: 'v-antigo-pend', turnoId: 'x', placa: 'ANT1G011', tipo: 'PA', pessoas: 1, criadoEm: Date.now(), atualizadoEm: Date.now(), pendente: 1 }));
   await entrar(p, cida.matricula, cida.senha); await p.waitForSelector('.modulo');
   ok((await p.evaluate(() => Store.todos('veiculos'))).some(v => v.id === 'v-antigo-pend'), 'o registro pendente da versão anterior continua no aparelho depois de entrar');
+  await A.c.close();
+
+  /* ================= 8. Criar a senha pelo link da gerência ================= */
+  console.log('8. Link da gerência para criar a senha');
+  const G = await U.gerente(), linkPara = async u => (await post({ action: 'usuarioLinkSenha', key: G.token, usuarioId: u.id })).link;
+  const abrirLink = (p, link) => p.evaluate(l => { location.hash = 'senha=' + l; }, link);
+  A = await aparelho(); p = A.p; await p.waitForSelector('#fEntrar');
+  await p.evaluate(() => localStorage.removeItem('gdv.semInstalar'));
+  const l1 = await linkPara(cida);
+  await semRede(A, true); await abrirLink(p, l1);
+  await p.waitForSelector('[data-link-senha=tentar]'); ok(/Sem internet/.test(await p.textContent('#linkSenha')), 'sem internet: avisa e oferece tentar de novo');
+  await semRede(A, false); await p.click('[data-link-senha=tentar]'); await p.waitForSelector('#fSenhaLink');
+  ok(await p.textContent('#lMat') === cida.matricula && await p.locator('#fSenhaLink input[type=password]').count() === 1, 'a tela mostra a matrícula e pede só a senha nova');
+  await p.reload(); await p.waitForSelector('#fSenhaLink'); ok(true, 'recarregar a página não perde o link');
+  await p.screenshot({ path: amb.saida('campo_criar_senha.png') });
+  await p.fill('#lNova', 'curta'); await p.click('#fSenhaLink button:not([type=button])');
+  ok(/pelo menos 8/.test(await p.textContent('#tErro')), 'senha curta: recusada na tela');
+  cida.senha = 'SenhaDoLink2026'; await p.fill('#lNova', cida.senha); await p.click('#fSenhaLink button:not([type=button])');
+  await p.waitForSelector('.modulo', { timeout: 12000 });
+  ok((await ls(p, 'gdv.nome')) === 'Cida Campo Lima' && !/senha=/.test(p.url()) && !(await ls(p, 'gdv.revogado')), 'salvou: já entra nos módulos, sem digitar matrícula nem senha de novo', p.url());
+  // com turno em andamento, o link da própria pessoa não perde o turno nem o pendente
+  const turnoL = await iniciarTurno(p, 88); estado.falharSync = true; await registrar(p, 'LNK1A11');
+  await abrirLink(p, await linkPara(cida)); await p.waitForSelector('#fSenhaLink');
+  cida.senha = 'OutraDoLink2026'; await p.fill('#lNova', cida.senha); await p.click('#fSenhaLink button:not([type=button])'); await p.waitForSelector('.modulo', { timeout: 12000 });
+  estado.falharSync = false; await sincronizar(p);
+  ok(await p.evaluate(() => Store.meta('turnoAtual')) === turnoL && !(await ls(p, 'gdv.revogado')), 'mesmo login com turno aberto: o turno continua em andamento');
+  veic = (await aba('Veiculos')).find(v => v.placa === 'LNK1A11'); ok(veic && veic.usuario === 'Cida Campo Lima', 'o registro que estava pendente sobe com o acesso novo', veic && veic.usuario);
+  // link de outra pessoa não derruba quem está trabalhando no aparelho
+  await abrirLink(p, await linkPara(beto)); await p.waitForSelector('#linkSenha [data-link-senha=fechar]');
+  ok(/outra pessoa/.test(await p.textContent('#linkSenha')) && await p.locator('#fSenhaLink').count() === 0, 'link de outra matrícula: avisa e não troca o acesso');
+  await p.click('[data-link-senha=fechar]'); await p.waitForSelector('.modulo'); ok((await ls(p, 'gdv.nome')) === 'Cida Campo Lima', 'continua no acesso de antes');
+  await abrirLink(p, l1); await p.waitForSelector('#linkSenha [data-link-senha=fechar]');
+  ok(/não vale mais/.test(await p.textContent('#linkSenha')), 'link já usado: explica e oferece continuar');
   await A.c.close();
 
   ok(erros.length === 0, 'sem erros de página nem de console', erros.slice(0, 3));

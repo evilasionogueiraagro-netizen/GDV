@@ -132,7 +132,7 @@ function go(view, arg, o) {
   if (VIEW === 'tfnovo' && view !== 'tfnovo' && typeof TFUI !== 'undefined') TFUI.saiu();   // saiu do formulário de TF sem gerar
   if (typeof Docs !== 'undefined' && !(o && o.manterRolagem)) Docs.limparImpressao();   // documento da última impressão (celular) sai da página
   VIEW = view; EDIT = arg || null;
-  if (view === 'modulos' || view === 'config') MODULO = 'hub';
+  if (view === 'modulos' || view === 'config' || view === 'senhalink') MODULO = 'hub';
   else if (view === 'tf') MODULO = 'tf';
   else if (VIEWS_VEICULOS.includes(view)) MODULO = 'veiculos';
   else if (/^pce/.test(view)) MODULO = 'pce';
@@ -140,7 +140,7 @@ function go(view, arg, o) {
   else if (/^educacao/.test(view)) MODULO = 'educacao';
   else if (/^tf/.test(view) && MODULO === 'hub') MODULO = 'tf';          // TF aberto a partir do veículo continua no módulo de veículos (embutido)
   renderNav(view); GER++;
-  const r = ({ modulos, home, registrar, editar: registrar, lista, resumo, fechado, historico, config, turnopapel, termoaero, tf: () => TFUI.lista(), tfnovo: () => TFUI.novo(EDIT), tfpronto: () => TFUI.pronto(EDIT),
+  const r = ({ modulos, senhalink: () => Login.telaLink(), home, registrar, editar: registrar, lista, resumo, fechado, historico, config, turnopapel, termoaero, tf: () => TFUI.lista(), tfnovo: () => TFUI.novo(EDIT), tfpronto: () => TFUI.pronto(EDIT),
     // PCE: produtores (busca e dados offline), cadastro com frutos, tela do produtor, fichas, nova visita e Termos
     pce: () => Campo.telaProdutores(), pcecampo: () => Campo.telaBaixar(), pceprodutor: () => PCECads.produtor(EDIT), pceprodform: () => PCECads.produtorForm(EDIT),
     pceficha: () => PCECads.ficha(EDIT), pcevisita: () => PCEVisita.visita(EDIT), pcevisitapronto: () => PCEVisita.visitaPronta(EDIT), pcelevver: () => PCEUI.verLev(EDIT),
@@ -190,7 +190,7 @@ async function modulos() {
     <a class="botao sec" href="manual.html">${icone('manual')} Manual do fiscal</a>`);
   EscalaUI.aviso().catch(() => {});                                   // escala de plantão nova ou alterada: aviso uma vez na tela inicial
 }
-const view = html => { $('#view').innerHTML = bannerInstalar() + html; };
+const view = html => { $('#view').innerHTML = (VIEW === 'senhalink' ? '' : bannerInstalar()) + html; };   // link de senha: a senha vem antes de instalar
 
 /* ---------- instalação: Adicionar à tela inicial (iOS / Android) ---------- */
 // Ordem em celulares: 1) instalar na tela inicial → 2) entrar com matrícula e senha → 3) iniciar turno.
@@ -1075,6 +1075,7 @@ async function config() {
     <p>Versão do app: <b>${esc(versaoCurta(Envio.versaoApp()))}</b> <span id="cVer"></span></p>
     <p class="dica">A sincronização é automática quando há internet (a cada 20 s com turno aberto; sem turno, a cada minuto). Para forçar agora, toque no selo no topo da tela.</p>
     <p><a href="manual.html">${icone('manual')} Manual do fiscal</a></p>
+    ${Sync.situacao() === 'ok' ? `<button class="botao sec" data-trocar-senha="1">${icone('chave')} Trocar senha</button>` : ''}
     ${Sync.ativado() ? '<button class="botao sec" data-sair="1">Sair</button>' : ''}</div>`);
   conferirVersao().catch(() => {});
   const e = Sync.estado();
@@ -1147,7 +1148,8 @@ if ('serviceWorker' in navigator) {
 (async () => {
   await Sync.prepararFundo();                                               // envio em segundo plano (credencial para o service worker)
   await Sync.carregarPermissoes();                                          // última permissão conhecida (sem internet também)
-  go('modulos');
+  go(Login.linkDaPagina() ? 'senhalink' : 'modulos');
+  window.addEventListener('hashchange', () => { if (Login.linkDaPagina()) go('senhalink'); });   // link tocado com o app já aberto
   await Sync.atualizarContagem();
   Sync.iniciar();
 })();

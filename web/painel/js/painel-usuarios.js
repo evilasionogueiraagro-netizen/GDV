@@ -1,9 +1,9 @@
 /* Painel gerencial do GDV — aba "Usuários" (só quem tem a permissão gerência): matrícula e senha para o app de campo, o painel gerencial e o portal.
    O gerente cria o usuário (matrícula opcional: vazia, o sistema gera GDV0001…; nome; permissões) e o sistema mostra a senha provisória
-   uma única vez (copiar a mensagem ou enviar pelo WhatsApp). Depois: editar permissões, nova senha provisória (encerra as sessões da
-   pessoa), desativar/reativar e ver e encerrar as sessões (aparelhos). A TV da sala é um usuário só com a permissão Painel.
+   uma única vez (copiar a mensagem ou enviar pelo WhatsApp). Depois: editar permissões, nova senha (link de 24 h e um uso para a própria
+   pessoa criar a senha; a atual e as sessões só caem quando ela cria), desativar/reativar e ver e encerrar as sessões (aparelhos). A TV da sala é um usuário só com a permissão Painel.
    A planilha guarda só o hash da senha: nada aqui lê uma senha, só a mostra no momento em que o servidor a gera.
-   Actions (apps-script/usuarios.gs): usuariosListar, usuarioCriar, usuarioPermissoes, usuarioNovaSenha, usuarioAtivar, sessoesListar e
+   Actions (apps-script/usuarios.gs): usuariosListar, usuarioCriar, usuarioPermissoes, usuarioLinkSenha, usuarioAtivar, sessoesListar e
    sessaoEncerrar. As mensagens de erro do servidor aparecem como vieram. Usa a API do objeto global Painel (js/painel.js).
    Não depende do período nem dos filtros e não aparece no Modo TV. */
 (() => {
@@ -44,10 +44,15 @@
     ta.remove(); return okc;
   }
 
-  /* ---------- mensagem com a senha provisória ---------- */
+  /* ---------- mensagem com a senha provisória (conta nova) ou com o link para criar a senha ---------- */
   /** Texto pronto para mandar à pessoa (WhatsApp, SMS, e-mail): só os endereços das telas que ela pode abrir. */
   function mensagem(g) {
     const p = g.permissoes || [], tudo = p.indexOf('gerencia') >= 0;
+    if (g.link) {
+      return `Olá, ${primeiroNome(g.nome)}! Para criar a sua senha nova do e-GDV (ADAF), toque no link:\n\n${g.link}\n\n` +
+        `Sua matrícula: *${g.matricula}*\n\nO link vale até ${dataHora(g.expiraEm)} e só funciona uma vez. Não encaminhe esta mensagem. ` +
+        'Se houver registros por enviar no app, abra-o com internet antes de criar a senha.';
+    }
     const campo = tudo || p.some(x => ['campo', 'fiscalizacaoDeTransito', 'termoDeBarreira', 'pce', 'digitarDoPapel', 'educacaoSanitaria'].indexOf(x) >= 0);
     const links = [campo && `App de campo: ${APP_URL}`, (tudo || p.indexOf('painel') >= 0) && `Painel gerencial${tudo ? '' : ' (consulta)'}: ${APP_URL}painel/`,
       (tudo || p.indexOf('administracao') >= 0) && `Portal do Administrativo: ${APP_URL}administrativo/`].filter(Boolean);
@@ -56,17 +61,28 @@
       'No primeiro acesso o sistema pede para você criar a sua própria senha (no mínimo 8 caracteres). Não compartilhe a senha.' +
       (links.length ? '\n\n' + links.join('\n') : '');
   }
+  /** Endereço para criar a senha, no aplicativo que a pessoa usa: gerência no painel, fiscal no app de campo. O código vai depois do # (não chega ao servidor da página). */
+  function enderecoLink(codigo, p) {
+    const tem = x => p.indexOf(x) >= 0;
+    const app = tem('gerencia') ? 'painel/' : tem('campo') ? '' : tem('painel') ? 'painel/' : 'administrativo/';
+    return new URL('../' + app, location.href.split(/[?#]/)[0]).href + '#senha=' + codigo;
+  }
   const linkWhats = g => 'https://wa.me/?text=' + encodeURIComponent(mensagem(g));
 
   function desenharResultado() {
     const box = q('#pn-us-res'), g = E.senha; if (!box) return;
     if (!g) { box.hidden = true; box.innerHTML = ''; return; }
     box.hidden = false;
-    box.innerHTML = `
-      <div class="pn-ac-para">${g.nova ? 'Nova senha provisória de' : 'Usuário criado:'} <b>${esc(g.nome)}</b> · matrícula <b id="pn-us-res-mat">${esc(g.matricula)}</b></div>
+    const corpo = g.link ? `
+      <div class="pn-ac-para">Link para <b>${esc(g.nome)}</b> criar a senha · matrícula <b id="pn-us-res-mat">${esc(g.matricula)}</b></div>
+      <div class="pn-us-link" id="pn-us-link-txt">${esc(g.link)}</div>
+      <div class="pn-ac-validade">Vale até <b>${esc(dataHora(g.expiraEm))}</b> e só funciona uma vez. Mande só para a própria pessoa: quem abrir o link entra na conta dela.
+        A senha atual continua valendo até ela criar a nova.</div>` : `
+      <div class="pn-ac-para">Usuário criado: <b>${esc(g.nome)}</b> · matrícula <b id="pn-us-res-mat">${esc(g.matricula)}</b></div>
       <div class="pn-ac-codigo" id="pn-us-senha-txt" aria-label="Senha provisória">${esc(g.senha)}</div>
       <div class="pn-ac-validade">Esta senha aparece <b>só agora</b>: envie à pessoa antes de fechar. No primeiro acesso ela é obrigada a criar a própria senha.
-        Se perder esta, gere outra em "Nova senha" na lista.</div>
+        Se perder esta, use "Nova senha" na lista.</div>`;
+    box.innerHTML = corpo + `
       <div class="pn-ac-acoes">
         <button type="button" class="pn-btn pn-btn-prim" data-us="copiar" id="pn-us-copiar">Copiar mensagem</button>
         <a class="pn-btn pn-ac-whats" id="pn-us-whats" href="${esc(linkWhats(g))}" target="_blank" rel="noopener">Enviar pelo WhatsApp</a>
@@ -145,18 +161,17 @@
     const j = await agir('form', corpo, 'Criando…');
     if (!j) return;
     const u = j.usuario || {};
-    E.senha = { nome: u.nome || nome, matricula: u.matricula || matricula, senha: j.senhaProvisoria, permissoes, nova: false };
+    E.senha = { nome: u.nome || nome, matricula: u.matricula || matricula, senha: j.senhaProvisoria, permissoes };
     limparFormulario(); setMsg('form', `Usuário ${E.senha.nome} criado (matrícula ${E.senha.matricula}).`, 'ok');
     desenharResultado(); carregar();
     const r = q('#pn-us-res'); if (r && r.scrollIntoView) r.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
+  /** Sem confirmação: gerar o link não muda nada na conta até a pessoa criar a senha. */
   async function novaSenha(u) {
-    if (!confirm(`Gerar uma nova senha provisória para ${u.nome} (matrícula ${u.matricula})?\n\nA senha atual deixa de valer e todas as sessões abertas dessa pessoa são encerradas. Na próxima entrada ela precisa criar uma senha nova.`)) return;
-    const j = await agir('geral', { action: 'usuarioNovaSenha', usuarioId: u.id }, 'Gerando…');
+    const j = await agir('geral', { action: 'usuarioLinkSenha', usuarioId: u.id }, 'Gerando…');
     if (!j) return;
-    E.senha = { nome: u.nome, matricula: u.matricula, senha: j.senhaProvisoria, permissoes: permissoesDe(u), nova: true };
-    setMsg('geral', `Nova senha provisória de ${u.nome} gerada.`, 'ok'); desenharResultado(); carregar();
-    if (E.sessoes && E.sessoes.usuario.id === u.id) verSessoes(u);
+    E.senha = { nome: u.nome, matricula: u.matricula, link: enderecoLink(j.link, permissoesDe(u)), expiraEm: j.expiraEm };
+    setMsg('geral', `Link para ${u.nome} criar a senha gerado.`, 'ok'); desenharResultado();
     const r = q('#pn-us-res'); if (r && r.scrollIntoView) r.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
   async function ativar(u, ativo) {
@@ -294,7 +309,7 @@
       else if (tipo === 'fechar-sessoes') { E.sessoes = null; desenharSessoes(); }
       else if (tipo === 'copiar' && E.senha) {
         const okc = await copiar(mensagem(E.senha));
-        avisoSenha(okc ? 'Mensagem copiada. Cole no WhatsApp, SMS ou e-mail.' : 'Não foi possível copiar. Selecione a senha e copie à mão.', okc ? 'ok' : 'erro');
+        avisoSenha(okc ? 'Mensagem copiada. Cole no WhatsApp, SMS ou e-mail.' : `Não foi possível copiar. Selecione ${E.senha && E.senha.link ? 'o link' : 'a senha'} e copie à mão.`, okc ? 'ok' : 'erro');
         if (okc) b.textContent = 'Copiada';
       }
       else if (tipo === 'permissoes' && u) {

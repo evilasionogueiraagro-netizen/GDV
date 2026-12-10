@@ -173,6 +173,8 @@ const Docs = (() => {
     const pessoas = veiculos.reduce((s, v) => s + (Number(v.pessoas) || 0), 0) + (Number(turno.pessoasEducacao) || 0);
     if (aero) {
       d.getElementById('pagina').classList.add('aeroporto');
+      const tdNome = d.querySelector('#identificacao .c-nome'), tdEmp = d.getElementById('idEmpresa');
+      if (tdNome && tdEmp && tdEmp.parentNode) { tdNome.rowSpan = 2; tdEmp.parentNode.remove(); }
       const td = json(turno.termoDados, {}) || {};
       const box = on => `<span class="chk-box">${on ? 'X' : ''}</span>`;
       const ini = turno.inicio || '__:__';
@@ -181,15 +183,18 @@ const Docs = (() => {
       const contTxt = td.contendo != null && String(td.contendo).trim() !== '' ? esc(String(td.contendo).trim()) : '&nbsp;';
       const pesVal = td.pessoasAbordadas != null && String(td.pessoasAbordadas).trim() !== ''
         ? esc(String(td.pessoasAbordadas).trim()) : (pessoas > 0 ? String(pessoas) : '&nbsp;');
-      const eduDet = td.educacaoTexto && String(td.educacaoTexto).trim() ? `: <strong>${esc(String(td.educacaoTexto).trim())}</strong>` : '';
+      const eduTxt = td.educacaoTexto && String(td.educacaoTexto).trim() ? esc(String(td.educacaoTexto).trim()) : '';
+      const eduBloco = eduTxt
+        ? `<p class="aero-edu"><span class="chk-item">${box(!!td.educacao)} Educação Sanitária: <strong>${eduTxt}</strong></span></p>`
+        : `<p class="aero-edu aero-flex"><span class="chk-item">${box(!!td.educacao)} Educação Sanitária:</span><span class="lin-flex"></span></p><div class="aero-pont"></div>`;
       const apreensao = td.constatacao === 'nao_constatei' ? '' :
         `\n<p>aproximadamente <span class="lin-val">${kgTxt}</span> kg, contendo <span class="lin-val largo">${contTxt}</span> os mesmos foram apreendidos para posterior destruição.</p>`;
       d.getElementById('descricaoTexto').innerHTML = `
-<p>Em <span class="lin-val curto">${esc(dia)}/${esc(mes)}/${esc(ano)}</span> às <span class="lin-val curto">${esc(hIni)}:${esc(mIni)}</span> hora(s) ao realizar fiscalização no(a)
-Terminal de Passageiros: <span class="chk-item">${box(td.constatacao === 'constatei')} CONSTATEI,</span> <span class="chk-item">${box(td.constatacao === 'nao_constatei')} NÃO CONSTATEI</span></p>
+<p>Em <span class="lin-val curto">${esc(dia)}/${esc(mes)}/${esc(ano)}</span> às <span class="lin-val curto">${esc(hIni)}:${esc(mIni)}</span> hora(s) ao realizar fiscalização no(a) Terminal de Passageiros:</p>
+<p><span class="chk-item">${box(td.constatacao === 'constatei')} CONSTATEI,</span> <span class="chk-item">${box(td.constatacao === 'nao_constatei')} NÃO CONSTATEI</span></p>
 <p><span class="chk-item">${box(!!td.mosca)} Mosca da Carambola,</span> <span class="chk-item">${box(!!td.moniliase)} Monilíase do Cacau e Cupuaçu,</span></p>${apreensao}
-<p class="aero-edu"><span class="chk-item">${box(!!td.educacao)} Educação Sanitária${eduDet}</span></p>
-<p class="aero-pes">Quantidade de pessoas abordadas: <span class="lin-val">${pesVal}</span></p>`;
+${eduBloco}
+<p class="aero-pes aero-flex"><span>Quantidade de pessoas abordadas:</span><span class="lin-flex">${pesVal}</span></p>`;
       d.getElementById('enquadramentoTexto').innerHTML = (CONFIG.termoAeroporto.portarias || [])
         .map(p => `<div class="aero-enq">${box(!!td[p.campo])}<span>${esc(CONFIG.termoAeroporto.texto(p))}</span></div>`).join('\n');
       imprimir(f, 'Termo ' + turno.numeroTF);

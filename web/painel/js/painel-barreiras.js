@@ -80,14 +80,16 @@
   /** Indicadores do módulo (aba e modo TV). Cada item: {chave, rotulo, valor, detalhe, status}. */
   function indicadores(d) {
     const turnos = d.turnos, veiculos = d.veiculos, abertos = d.emAndamento;
-    const min = horasDe(turnos), pessoas = veiculos.reduce((s, v) => s + v.pessoas, 0) + turnos.reduce((s, t) => s + (Number(t.pessoasEducacao) || 0), 0);   // + BVA sem veículos
+    const min = horasDe(turnos), pessoas = veiculos.reduce((s, v) => s + v.pessoas, 0)
+      + turnos.reduce((s, t) => s + (Number(t.pessoasEducacao) || 0), 0)
+      + (d.termosEducacao || []).reduce((s, r) => s + (Number(r.pessoas) || 0), 0);   // + turno antigo / Aeroporto + Termos de Educação Sanitária
     const encerrados = turnos.filter(t => t.encerrado), ruins = abertos.filter(t => t.situacao !== 'ok');
     const longas = abertos.filter(t => t.situacao === 'longa').length;
     return [
       { chave: 'turnos', rotulo: 'Turnos de barreira', valor: turnos.length, detalhe: `${fmt.int(encerrados.length)} encerrado(s) · ${fmt.int(turnos.length - encerrados.length)} aberto(s)` },
       { chave: 'horas', rotulo: 'Horas de barreira', valor: Math.round(min / 60), detalhe: turnos.length ? `média de ${fmt.duracao(min / turnos.length)} por turno${limitadosTxt(turnos)}` : null },
       { chave: 'veiculos', rotulo: 'Veículos abordados', valor: veiculos.length, detalhe: turnos.length ? `${fmt.num(veiculos.length / turnos.length, 1)} por turno` : null },
-      { chave: 'pessoas', rotulo: 'Pessoas impactadas', valor: pessoas, detalhe: veiculos.length ? `${fmt.num(pessoas / veiculos.length, 1)} por veículo` : 'informadas pelo fiscal' },
+      { chave: 'pessoas', rotulo: 'Pessoas impactadas', valor: pessoas, detalhe: (veiculos.length ? `${fmt.num(pessoas / veiculos.length, 1)} por veículo` : 'informadas pelo fiscal') + ' · ver origem', titulo: 'Clique para ver a origem de cada quantidade por documento', aoClicar: () => P.dialogoOrigemPessoas(d) },
       { chave: 'vph', rotulo: 'Veículos por hora de barreira', valor: min ? fmt.num(veiculos.length / (min / 60), 1) : '—', detalhe: 'veículos ÷ horas de turno' + limitadosTxt(turnos) },
       { chave: 'andamento', rotulo: 'Em andamento agora', valor: abertos.length, status: longas ? 'critico' : ruins.length ? 'serio' : abertos.length ? 'bom' : null,
         detalhe: abertos.length ? (ruins.length ? `${ruins.length} com alerta (sem sinal ou > 12 h)` : 'todas com sinal') : 'nenhuma barreira aberta' }

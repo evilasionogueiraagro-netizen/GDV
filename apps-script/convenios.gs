@@ -579,12 +579,12 @@ function convApurar_(cfg, de, ate) {
   const out = { ok: true, convenio: cfg.id, de: de, ate: ate, apuradoEm: Date.now(), etapas: {} };
   const etapas = function (ap) { return cfg.etapas.filter(function (e) { return e.apuracao === ap; }); };
   const munNorm = function (s) { return normPub_(s).replace(/ (am|amazonas)$/, ''); };
-  let turnos = null, veicPorTurno = null, tfs = null;
+  let turnos = null, veicPorTurno = null, tfs = null, termosEdu = null;
   // turnos, veículos e TFs do MESMO motor do VIGIFITO e do Relatório GDV (motorBarreira_): os números nunca divergem
   const carregarBarreira = function () {
     if (turnos) return;
     const M = motorBarreira_(de, ate);
-    turnos = M.turnos; tfs = M.tfs; veicPorTurno = {};
+    turnos = M.turnos; tfs = M.tfs; termosEdu = M.termosEducacao || []; veicPorTurno = {};
     turnos.forEach(function (t) { veicPorTurno[t.id] = t.veiculos; });
   };
 
@@ -650,14 +650,22 @@ function convApurar_(cfg, de, ate) {
       return null;
     };
     const sel = {}, M = {}, MES = {};
-    const z = function () { return { turnos: 0, veiculos: 0, tfs: 0, apreensoes: 0, rechacos: 0 }; };
+    const z = function () { return { turnos: 0, veiculos: 0, tfs: 0, apreensoes: 0, rechacos: 0, educacao: 0 }; };
     turnos.forEach(function (t) {
       if (!volante(t)) return;
       const mun = munDo(t); if (!mun) return;
       sel[t.id] = { mun: mun, mes: mesDe(t.data) };
       const m = M[mun] = M[mun] || { municipio: mun, total: z(), meses: {} }, g = MES[mesDe(t.data)] = MES[mesDe(t.data)] || z();
       const mm = m.meses[mesDe(t.data)] = m.meses[mesDe(t.data)] || z();
-      [m.total, mm, g].forEach(function (x) { x.turnos++; x.veiculos += veicPorTurno[t.id] || 0; });
+      [m.total, mm, g].forEach(function (x) { x.turnos++; x.veiculos += veicPorTurno[t.id] || 0; x.educacao += t.educacao || 0; });
+    });
+    termosEdu.forEach(function (r) {
+      const n = Number(r.pessoas) || 0; if (!n) return;
+      const mun = munDo({ unidade: r.municipio, local: r.local }); if (!mun) return;
+      const mes = mesDe(r.data);
+      const m = M[mun] = M[mun] || { municipio: mun, total: z(), meses: {} }, g = MES[mes] = MES[mes] || z();
+      const mm = m.meses[mes] = m.meses[mes] || z();
+      [m.total, mm, g].forEach(function (x) { x.educacao += n; });
     });
     tfs.forEach(function (tf) {
       const s = sel[tf.turnoId]; if (!s) return;
@@ -688,14 +696,21 @@ function convApurar_(cfg, de, ate) {
       return null;
     };
     const sel = {}, B = {}, MES = {};
-    const z = function () { return { turnos: 0, veiculos: 0, tfs: 0, apreensoes: 0, rechacos: 0 }; };
+    const z = function () { return { turnos: 0, veiculos: 0, tfs: 0, apreensoes: 0, rechacos: 0, educacao: 0 }; };
     bvas.forEach(function (b) { B[b] = { bva: b, total: z(), meses: {} }; });
     turnos.forEach(function (t) {
       if (t.tipo === 'volante') return;
       const b = qual(t.local, t.unidade); if (!b) return;
       const mes = mesDe(t.data); sel[t.id] = { b: b, mes: mes };
       const mm = B[b].meses[mes] = B[b].meses[mes] || z(), g = MES[mes] = MES[mes] || z();
-      [B[b].total, mm, g].forEach(function (x) { x.turnos++; x.veiculos += veicPorTurno[t.id] || 0; });
+      [B[b].total, mm, g].forEach(function (x) { x.turnos++; x.veiculos += veicPorTurno[t.id] || 0; x.educacao += t.educacao || 0; });
+    });
+    termosEdu.forEach(function (r) {
+      const n = Number(r.pessoas) || 0; if (!n) return;
+      const b = qual(r.local, r.unidade); if (!b) return;
+      const mes = mesDe(r.data);
+      const mm = B[b].meses[mes] = B[b].meses[mes] || z(), g = MES[mes] = MES[mes] || z();
+      [B[b].total, mm, g].forEach(function (x) { x.educacao += n; });
     });
     tfs.forEach(function (tf) {
       const s = sel[tf.turnoId], c = cad[tf.barreira] || {};

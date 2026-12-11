@@ -98,6 +98,11 @@ function vigApurar_(cfg, de, ate) {
       Object.keys(p.outras).forEach(function (g) { const o = x.outrasUnidades[g] = x.outrasUnidades[g] || {}; Object.keys(p.outras[g]).forEach(function (u) { o[u] = (o[u] || 0) + p.outras[g][u]; }); });
     });
   });
+  (M.termosEducacao || []).forEach(function (r) {
+    const n = Number(r.pessoas) || 0; if (!n) return;
+    const pid = fixaDe(r.local, r.unidade) || volanteDe({ unidade: r.municipio, local: r.local }) || VIG_OUTRAS.volante.id;
+    celulas(pid, r.data).forEach(function (x) { x.pessoas += n; x.educacao += n; });
+  });
   const cadB = {}; lerLeitura_('Barreiras').forEach(function (b) { if (b.id) cadB[b.id] = b; });
   M.tfs.forEach(function (f) {
     let pid = f.turnoId ? postoTurno[f.turnoId] : null;

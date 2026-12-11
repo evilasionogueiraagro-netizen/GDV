@@ -232,6 +232,13 @@ function publicoCalcular_(cfg, per) {
   // números por BVA (filtro do dashboard): a BVA fixa pelo nome; volantes num item só
   const porBva = {}, bvaDe = function (nome) { return porBva[nome] = porBva[nome] || { local: nome, veiculos: 0, pessoas: 0, tfs: 0, rechacos: 0, kgApreendidos: 0, kgRechacados: 0 }; };
   todosTurnos.forEach(function (t) { if (!t._per) return; const n = Number(t.pessoasEducacao) || 0; pessoas += n; bvaDe(t._bar.local).pessoas += n; });   // turno sem veículos: pessoas orientadas no turno
+  lerLeitura_('TermosEducacao').forEach(function (r) {
+    if (!r.id || r.excluido === 1 || r.cancelado === 1 || !noPer(r)) return;
+    const n = Number(r.pessoas) || 0; if (!n) return;
+    pessoas += n;
+    const nb = nomeBvaPub_(r.local);
+    bvaDe(nb || volante.local).pessoas += n;
+  });
   lerLeitura_('Veiculos').forEach(function (v) {
     const t = turnoPorId[v.turnoId];
     if (!v.id || v.excluido === 1 || !t || !t._per) return;

@@ -499,7 +499,6 @@ function novoTurno() {
     const campo = $('#nLocal'), un = $('#nUnidade');
     if (!campo.dataset.editado) campo.value = end || `Volante – ${gpsVolante.lat.toFixed(5)}, ${gpsVolante.lng.toFixed(5)}`;
     if (cidade && !un.dataset.editado) un.value = cidade.toUpperCase();          // volante: unidade = município onde a barreira está
-    soPessoasDoMunicipio();
     st.textContent = end ? 'Endereço obtido pela localização (pode editar).' : 'Sem endereço (sem internet?): ajuste o local e a unidade se quiser.';
   }
   function montarLocal() {
@@ -509,7 +508,6 @@ function novoTurno() {
          <p class="dica" id="nPlacaInfo"></p>`
       : `<label>Local / Posto (volante)<input id="nLocal" required autocomplete="off" placeholder="endereço do posto volante"></label>
          <div class="linha-acoes"><small id="nLocalSt"></small><button type="button" class="botao sec mini" id="nLocalGps">${icone('local')} Atualizar pela localização</button></div>
-         <label class="chk" id="nSoPesBox"><input type="checkbox" id="nSoPessoas"> Só educação sanitária: contar as pessoas orientadas (sem registrar veículos)</label>
          <p class="dica" id="nPlacaInfo"></p>`;
     $('#nLocal').addEventListener(fixa ? 'change' : 'input', () => { if (!fixa) $('#nLocal').dataset.editado = '1'; avisoPlaca(); unidadeDoLocal(); mostrarAbertos(); });
     // Unidade (Termo): na BVA fixa é a própria BVA escolhida (não edita); no volante, o município da barreira (vem da localização, editável)
@@ -518,18 +516,11 @@ function novoTurno() {
     if (!fixa) un.value = localStorage.getItem('gdv.unidadeVolante') || '';     // sem GPS/internet: o último município de volante (a localização substitui)
     $('#nUnidadeInfo').textContent = fixa ? '(a mesma da BVA)' : '(município da barreira volante)';
     unidadeDoLocal();
-    if (!fixa) { $('#nLocalGps').onclick = () => { delete $('#nLocal').dataset.editado; preencherEndereco(); }; soPessoasDoMunicipio(); preencherEndereco(); }
+    if (!fixa) { $('#nLocalGps').onclick = () => { delete $('#nLocal').dataset.editado; preencherEndereco(); }; preencherEndereco(); }
     avisoPlaca();
   }
   function unidadeDoLocal() { if ($('#nPosto').value === 'Fixa') $('#nUnidade').value = $('#nLocal').value; }
-  /** Volante num município de CONFIG.volantesSoPessoas (ex.: Tabatinga): marca "Só educação sanitária" e sugere o local do porto. */
-  function soPessoasDoMunicipio() {
-    const c = $('#nSoPessoas'), cfg = cfgSoPessoas($('#nUnidade').value); if (!c || !cfg || c.dataset.mexeu) return;
-    c.checked = true;
-    const campo = $('#nLocal'); if (cfg.local && campo && !campo.dataset.editado) { campo.value = cfg.local; const st = $('#nLocalSt'); if (st) st.textContent = 'Local sugerido para ' + $('#nUnidade').value + ' (pode editar).'; }
-  }
-  $('#nUnidade').addEventListener('input', e => { e.target.dataset.editado = '1'; soPessoasDoMunicipio(); });
-  $('#fTurno').addEventListener('change', e => { if (e.target && e.target.id === 'nSoPessoas') e.target.dataset.mexeu = '1'; });
+  $('#nUnidade').addEventListener('input', e => { e.target.dataset.editado = '1'; });
   $('#nPosto').onchange = () => { montarLocal(); mostrarAbertos(); }; montarLocal();
   // Turno já em andamento na BVA escolhida (aberto por outro login): entrar nele com um toque em vez de abrir outro
   let abertos = [];
@@ -569,7 +560,7 @@ function novoTurno() {
     if (curto) { toast(`Informe o nome completo (nome e sobrenome): "${curto}"`, true); return; }
     // o formulário é lido aqui, no toque: a tela pode ser redesenhada durante as esperas abaixo (rede, GPS) e o nº sairia vazio ("TF-NaN")
     const nTF = parseInt($('#nTF').value, 10), posto = $('#nPosto').value, local = $('#nLocal').value.trim(), unidade = $('#nUnidade').value.trim();
-    const semPlaca = placaObrigatoria() ? 0 : 1, soPessoas = posto === 'Móvel' && $('#nSoPessoas') && $('#nSoPessoas').checked ? 1 : 0, fiscal1 = $('#nFiscal1').value.trim();
+    const semPlaca = placaObrigatoria() ? 0 : 1, fiscal1 = $('#nFiscal1').value.trim();
     if (!(nTF >= 1 && nTF <= 99999)) { toast('Informe o nº do Termo de Fiscalização (só números).', true); $('#nTF').focus(); return; }
     if (!(await conferirEscala())) { toast('Você não está na escala de plantão desta BVA para hoje.', true); return; }
     const data = hojeISO(), inicio = agoraHM();                                  // horário = instante do clique
@@ -589,7 +580,7 @@ function novoTurno() {
     const t = await Store.salvar('turnos', {
       numeroTF: `TF-${pad(nTF, 3)}-${letra}-${data.slice(0, 4)}`,
       data, letra, posto, inicio, fim: '', ...camposLocal(gps, 'Ini'),
-      fiscal: nomes.join(' e '), local, unidade, semPlaca, encerrado: 0, soPessoas, pessoasEducacao: 0
+      fiscal: nomes.join(' e '), local, unidade, semPlaca, encerrado: 0, soPessoas: 0, pessoasEducacao: 0
     });
     ['local', 'unidade', 'posto'].forEach(k => localStorage.setItem('gdv.' + k, t[k]));
     if (t.posto === 'Móvel') localStorage.setItem('gdv.unidadeVolante', t.unidade);
@@ -1068,8 +1059,26 @@ async function conferirVersao() {
 async function config() {
   const mostrar = tela();
   const ult = await Store.meta('ultimaSync'), ret = await Sync.retidos();
+  let sv = Sync.dadosServidor();
+  if (!Sync.dadosServidorOk(sv)) {
+    const pce = await Store.meta('pceServidor'), edu = await Store.meta('educacaoServidor');
+    const ant = (pce && pce.nome && pce.cargo && pce.lotacao) ? pce : (edu && edu.nome && edu.cargo && edu.lotacao) ? edu : null;
+    if (ant) sv = { nome: ant.nome || sv.nome, cargo: ant.cargo || '', matricula: ant.matricula || sv.matricula, lotacao: ant.lotacao || '' };
+  }
   if (!mostrar.viva()) return;
-  const u = Sync.usuario();
+  const u = Sync.usuario(), P = CONFIG.PCE, OUTRO_CARGO = '__outro__';
+  const CARGOS = P.cargos.concat(['Coordenador de Trânsito e Barreira', 'Coordenador de Fiscalização Sanitária', 'Coordenador de Unidade']);
+  const optsCfg = (lista, atual, vazio) => `<option value="">${esc(vazio)}</option>` + lista.map(x => `<option ${x === atual ? 'selected' : ''}>${esc(x)}</option>`).join('') +
+    (atual && !lista.includes(atual) ? `<option selected>${esc(atual)}</option>` : '');
+  const naLista = !sv.cargo || CARGOS.includes(sv.cargo);
+  const cardServidor = Sync.ativado() ? `<form class="card" id="cfgServForm" autocomplete="off"><h3>${icone('pessoa')} Dados do servidor</h3>
+    <p class="dica" style="text-align:left">Preencha uma vez só: estes dados já vêm prontos no PCE, na Educação Sanitária e nos demais módulos. Você continua podendo alterar num documento específico quando precisar.</p>
+    <label>Nome do servidor *<input id="cfg-s-nome" value="${esc(sv.nome)}" placeholder="Nome completo"></label>
+    <label>Cargo *<select id="cfg-s-cargo">${optsCfg(CARGOS, naLista ? sv.cargo : '', 'Selecione')}<option value="${OUTRO_CARGO}" ${naLista ? '' : 'selected'}>Outro (digitar)</option></select>
+      <input id="cfg-s-cargo-outro" class="cargo-outro" placeholder="Digite o cargo" autocomplete="off" value="${naLista ? '' : esc(sv.cargo)}" ${naLista ? 'hidden' : ''}></label>
+    <label>Matrícula<input id="cfg-s-matricula" value="${esc(sv.matricula)}" autocapitalize="characters" autocomplete="off" maxlength="30"></label>
+    <label>Lotação (município) *<select id="cfg-s-lotacao">${optsCfg(P.municipios, sv.lotacao, 'Selecione')}</select></label>
+    <button class="botao" type="submit" id="cfg-s-salvar">${icone('salvar')} Salvar dados do servidor</button></form>` : '';
   view(`${avisoAtivacao()}<div class="card"><h3>Sincronização</h3>
     <p>Acesso: ${Sync.situacao() === 'ok' ? 'entrou' : 'precisa entrar'}</p>
     ${u ? `<p>Entrou como: <b>${esc(u.nome)}</b> (matrícula ${esc(u.matricula)})</p>` : Sync.nome() ? `<p>Fiscal vinculado: <b>${esc(Sync.nome())}</b></p>` : ''}<p id="cEst"></p>
@@ -1079,10 +1088,33 @@ async function config() {
     <p class="dica">A sincronização é automática quando há internet (a cada 20 s com turno aberto; sem turno, a cada minuto). Para forçar agora, toque no selo no topo da tela.</p>
     <p><a href="manual.html">${icone('manual')} Manual do fiscal</a></p>
     ${Sync.situacao() === 'ok' ? `<button class="botao sec" data-trocar-senha="1">${icone('chave')} Trocar senha</button>` : ''}
-    ${Sync.ativado() ? '<button class="botao sec" data-sair="1">Sair</button>' : ''}</div>`);
+    ${Sync.ativado() ? '<button class="botao sec" data-sair="1">Sair</button>' : ''}</div>${cardServidor}`);
   conferirVersao().catch(() => {});
   const e = Sync.estado();
   $('#cEst').textContent = (navigator.onLine ? 'Online' : 'Offline') + ' · pendentes de envio: ' + (e.pend || 0) + (e.pend ? avisoEnvio() : '') + (e.tipo === 'erro' ? ' · erro: ' + e.msg : '');
+  const fServ = $('#cfgServForm');
+  if (fServ) {
+    $('#cfg-s-cargo').onchange = () => {
+      const t = $('#cfg-s-cargo-outro');
+      t.hidden = $('#cfg-s-cargo').value !== OUTRO_CARGO;
+      if (!t.hidden) t.focus();
+    };
+    fServ.onsubmit = async ev => {
+      ev.preventDefault();
+      const cargo = $('#cfg-s-cargo').value === OUTRO_CARGO ? ($('#cfg-s-cargo-outro').value || '').trim().replace(/\s+/g, ' ') : $('#cfg-s-cargo').value;
+      const d = { nome: $('#cfg-s-nome').value.trim().replace(/\s+/g, ' '), cargo, matricula: $('#cfg-s-matricula').value.trim(), lotacao: $('#cfg-s-lotacao').value };
+      if (d.nome.split(' ').length < 2) return toast('Informe o nome completo (nome e sobrenome).', true);
+      if (!d.cargo) return toast('Escolha o cargo (ou "Outro" e digite).', true);
+      if (!d.lotacao) return toast('Escolha a lotação.', true);
+      Sync.salvarDadosServidor(d);
+      try {
+        const pce = (await Store.meta('pceServidor')) || {};
+        await Store.setMeta('pceServidor', pce.soDigitacao ? { ...d, soDigitacao: pce.soDigitacao } : d);
+        await Store.setMeta('educacaoServidor', d);
+      } catch (err) { /* sem banco */ }
+      toast('Dados do servidor salvos para todos os módulos.');
+    };
+  }
 }
 
 /* ---------- eventos globais ---------- */

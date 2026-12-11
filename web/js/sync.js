@@ -30,6 +30,32 @@ const Sync = (() => {
   const lerUsuario = () => { try { const u = JSON.parse(localStorage.getItem('gdv.usuario') || 'null'); return u && u.id ? u : null; } catch (e) { return null; } };
   /** Quem está com o acesso aberto (null: sem acesso). */
   const usuario = () => (ativado() ? lerUsuario() : null);
+  /** Dados do servidor logado (nome, cargo, matrícula, lotação) compartilhados por todos os módulos. Isolados por usuarioId no aparelho. */
+  function dadosServidor() {
+    const u = usuario() || lerUsuario();
+    let s = null;
+    try { s = JSON.parse(localStorage.getItem('gdv.servidor') || 'null'); } catch (e) { s = null; }
+    if (s && u && u.id && s.usuarioId && s.usuarioId !== u.id) s = null;
+    return {
+      nome: (s && s.nome) || (u && u.nome) || nome() || '',
+      cargo: (s && s.cargo) || '',
+      matricula: (s && s.matricula) || (u && u.matricula) || '',
+      lotacao: (s && s.lotacao) || ''
+    };
+  }
+  const dadosServidorOk = s => { const d = s || dadosServidor(); return !!(d && d.nome && d.cargo && d.lotacao); };
+  function salvarDadosServidor(d) {
+    const u = usuario() || lerUsuario() || {};
+    const limpo = {
+      usuarioId: u.id || '',
+      nome: String((d && d.nome) || '').trim().replace(/\s+/g, ' '),
+      cargo: String((d && d.cargo) || '').trim().replace(/\s+/g, ' '),
+      matricula: String((d && d.matricula) || '').trim(),
+      lotacao: String((d && d.lotacao) || '').trim()
+    };
+    try { localStorage.setItem('gdv.servidor', JSON.stringify(limpo)); } catch (e) { /* sem armazenamento */ }
+    return limpo;
+  }
   /** 'entrar' (sem acesso, ou recusado pelo servidor), 'senha' (trocar a senha provisória) ou 'ok'. */
   function situacao() {
     const r = localStorage.getItem('gdv.revogado');
@@ -651,7 +677,7 @@ const Sync = (() => {
     sincronizar();
   }
 
-  return { prepararFundo, envioAutomatico, encerramentosPendentes, emAndamento: () => rodando || !!corrida, prepararSaida, agendarEnvio, iniciar, sincronizar, testar, atualizarContagem, ativado, nome, usuario, situacao, entrar, trocarSenha, conferirLinkSenha, senhaPorLink, sair, retidos, pendentesMeus: Envio.pendentesMeus, marcarRevogado, consultar, convidarColega, parearTurno, turnosAbertos, entrarNoTurno, sairDoTurno, removerColega, podeTurnoNaBva, visiveis, turnoPapel, mesmoNome, recuperarTurnos, tfsDoTurno, escalaDados, escalaSalvar, escalaExcluir, escalaGerar, relEquipeLista, relEquipe, relEquipeSalvar, minhasEscalas, corrigirNumeroTurno, atualizarIndice, proximoNumero, emitirTF, lembrarUltimos, tfAndamento,
+  return { prepararFundo, envioAutomatico, encerramentosPendentes, emAndamento: () => rodando || !!corrida, prepararSaida, agendarEnvio, iniciar, sincronizar, testar, atualizarContagem, ativado, nome, usuario, dadosServidor, dadosServidorOk, salvarDadosServidor, situacao, entrar, trocarSenha, conferirLinkSenha, senhaPorLink, sair, retidos, pendentesMeus: Envio.pendentesMeus, marcarRevogado, consultar, convidarColega, parearTurno, turnosAbertos, entrarNoTurno, sairDoTurno, removerColega, podeTurnoNaBva, visiveis, turnoPapel, mesmoNome, recuperarTurnos, tfsDoTurno, escalaDados, escalaSalvar, escalaExcluir, escalaGerar, relEquipeLista, relEquipe, relEquipeSalvar, minhasEscalas, corrigirNumeroTurno, atualizarIndice, proximoNumero, emitirTF, lembrarUltimos, tfAndamento,
     permissoes, pode, carregarPermissoes, bloqueadosComPendentes, avisoSemPermissao, MODULOS,
     pceProximoNumero, pceEmitir, pceConsultar, pceBuscarTexto, pceTermosBuscar, pceRegistroObter, pceBaixarMunicipio, lembrarUltimosPce, pceDocNumero, pceDocRegistrar, lembrarUltimosDocPce, lembrarUltimosEducacao, educacaoProximoNumero, educacaoRegistrar, enviarArquivos, arquivosPendentes, unidadePce, onEstado: f => listeners.push(f), estado: () => estado, cfg };
 })();

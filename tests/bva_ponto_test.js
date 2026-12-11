@@ -1,3 +1,4 @@
+const { abrirAba } = require('./lib/painel-nav');
 const amb = require('./lib/amb');
 const U = require('./lib/usuarios');
 // Ponto fixo da BVA (Cadastro de BVAs no painel: lat/lng): o turno de BVA fixa aparece no ponto da BVA no mapa do painel, também sem GPS
@@ -46,12 +47,12 @@ const hoje = new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10);
   ok(T2['tp-movel'] && T2['tp-movel'].lat === -2.9 && T2['tp-movel'].d === null, 'volante: fica com o GPS do celular', T2['tp-movel']);
   await G.click('.pn-aba[data-aba=barreiras]'); await G.waitForSelector('.pn-alertas-caixa .pn-alerta', { timeout: 15000 });
   const al = (await G.textContent('.pn-alertas-caixa')).replace(/\s+/g, ' ');
-  ok(/1 turno\(s\) iniciado\(s\) a mais de 2 km da BVA \(no período\)/.test(al) && /BVA - CEASA \(1[01],\d km/.test(al), 'alerta: turno aberto a mais de 2 km da BVA, com a distância', al.slice(0, 600));
-  ok(/\d+ turno\(s\) de BVA fixa sem GPS no ponto da BVA/.test(al) && !/sem coordenada GPS/.test(al), 'alerta informativo do turno sem GPS no ponto da BVA (não conta como "sem coordenada")', al.slice(0, 600));
+  ok(/1 turno iniciado a mais de 2 km da BVA \(no período\)/.test(al) && /BVA - CEASA \(1[01],\d km/.test(al), 'alerta: turno aberto a mais de 2 km da BVA, com a distância', al.slice(0, 600));
+  ok(/\d+ turnos? de BVA fixa sem GPS no ponto da BVA/.test(al) && !/sem coordenada GPS/.test(al), 'alerta informativo do turno sem GPS no ponto da BVA (não conta como "sem coordenada")', al.slice(0, 600));
   await G.screenshot({ path: amb.saida('bva_ponto_painel.png'), fullPage: true });
 
   console.log('3) painel: campo no Cadastro de BVAs');
-  await G.click('#pn-bva-abrir'); await G.waitForSelector('#pn-bva-dlg[open] #pn-bva-tab');
+  await abrirAba(G, 'bvas'); await G.waitForSelector('#pn-bva-dlg[open] #pn-bva-tab');
   ok(/BVA - CEASA .*definido/.test((await G.innerText('#pn-bva-tab')).replace(/\s+/g, ' ')), 'lista: coluna "Ponto no mapa"');
   const i = await G.$$eval('#pn-bva-tab tbody tr', tr => tr.findIndex(x => /BVA - JUNDIÁ/.test(x.textContent)));
   await G.click(`[data-bva-ed="${i}"]`); await G.fill('#pn-bva-mun', 'Presidente Figueiredo'); await G.fill('#pn-bva-coord', '-2.05, -60.02'); await G.click('#pn-bva-salvar');

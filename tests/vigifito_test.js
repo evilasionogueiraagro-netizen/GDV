@@ -1,3 +1,4 @@
+const { abrirAba } = require('./lib/painel-nav');
 const amb = require('./lib/amb');
 const U = require('./lib/usuarios');
 const sincronizar = require('./lib/sincronizar');
@@ -230,7 +231,7 @@ function planilhaVig() {
   const p = await ctx.newPage(); const errosPag = [];
   p.on('pageerror', e => errosPag.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errosPag.push(m.text()); });
   await p.goto(amb.PAINEL); await p.waitForSelector('#pn-conteudo .pn-kpi', { timeout: 30000 });
-  await p.click('.pn-aba[data-aba=relatorios]');
+  await abrirAba(p, 'relatorios');
   const esperar = (cond, arg) => p.waitForFunction(([c, a]) => { const s = Painel.aba('relatorios').estado(); return !s.carregando && new Function('s', 'a', 'return ' + c)(s, a); }, [cond, arg], { timeout: 30000 });
   await esperar('s.rel === "vigifito" && s.VR && s.VR.tipo === "mensal"');
   ok((await p.$$eval('#pn-rg-rel option', os => os.map(o => o.textContent))).join('|') === 'PCE|VIGIFITO|Convênio|Consolidado (Relatório GDV)', 'central: tipos PCE, VIGIFITO, Convênio e Consolidado (sem Metas SUASA)');
@@ -340,7 +341,7 @@ function planilhaVig() {
   for (const [tema, esq] of [['claro', 'light'], ['escuro', 'dark']]) {
     const pc = await (await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: esq, timezoneId: 'America/Manaus', locale: 'pt-BR', serviceWorkers: 'block' })).newPage();
     await pc.addInitScript(([tok, url, ano]) => { localStorage.setItem('gdv.url', url); localStorage.setItem('gdv.painel.token', tok); localStorage.setItem('gdv.painel.nome', 'G'); localStorage.setItem('gdv.painel.relgdv', JSON.stringify({ rel: 'vigifito', vmodo: 'mensal', ano, mes: 1 })); }, [TOK, amb.API_URL, A]);
-    await pc.goto(amb.PAINEL); await pc.waitForSelector('#pn-conteudo .pn-kpi', { timeout: 30000 }); await pc.click('.pn-aba[data-aba=relatorios]');
+    await pc.goto(amb.PAINEL); await pc.waitForSelector('#pn-conteudo .pn-kpi', { timeout: 30000 }); await abrirAba(pc, 'relatorios');
     await pc.waitForFunction(() => { const s = Painel.aba('relatorios').estado(); return s.VR && !s.carregando; }, null, { timeout: 30000 });
     ok(await pc.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), `celular ${tema}: central sem rolagem horizontal`);
     await shot(pc, 'central_celular_' + tema, false);

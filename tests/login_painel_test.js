@@ -1,3 +1,4 @@
+const { abrirAba, listarAbas } = require('./lib/painel-nav');
 const amb = require('./lib/amb');
 const Login = require('./lib/login');
 // Painel, Modo TV e aba Usuários com o login por matrícula e senha (único acesso; não há mais código de acesso): tela de entrar (erro do
@@ -46,7 +47,7 @@ const esperaReal = ms => new Promise(r => setTimeout(r, ms));
   }
   const esperarDados = p => p.waitForSelector('#pn-conteudo .pn-kpi', { timeout: 20000 }).then(() => p.waitForFunction(() => !document.querySelector('#pn-conteudo').classList.contains('carregando')));
   const token = p => p.evaluate(() => localStorage.getItem('gdv.painel.token') || '');
-  const aba = async (p, id) => { await p.click(`.pn-aba[data-aba=${id}]`); await p.waitForFunction(i => document.querySelector(`.pn-aba[data-aba=${i}]`).getAttribute('aria-selected') === 'true' && !document.querySelector('#pn-conteudo').classList.contains('carregando'), id); };
+  const aba = async (p, id) => { await abrirAba(p, id); await p.waitForFunction(() => !document.querySelector('#pn-conteudo').classList.contains('carregando')); };
   const entrarNaTela = async (p, matricula, senha) => { await p.fill('#pn-matricula', matricula); await p.fill('#pn-senha', senha); await p.click('#pn-entrar-senha'); };
   const erroLogin = p => p.waitForSelector('#pn-login-erro:not([hidden])', { timeout: 15000 }).then(() => p.textContent('#pn-login-erro'));
   async function ate(p, fn, arg, ms = 15000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await p.evaluate(fn, arg)) return true; } catch (e) { /* navegando */ } await esperaReal(25); } return false; }
@@ -88,7 +89,7 @@ const esperaReal = ms => new Promise(r => setTimeout(r, ms));
   const TOK = await token(p);
   ok(/^u\.[0-9a-f]{64}$/.test(TOK), 'sessão nova guardada no aparelho (token "u." + 64 hex)');
   ok((await post({ action: 'entrar', matricula: 'ger.teste', senha: G.senhaProvisoria, aplicativo: 'painel' })).ok === false, 'a senha provisória não vale mais');
-  const abas = await p.$$eval('.pn-aba', a => a.map(x => x.dataset.aba));
+  const abas = await listarAbas(p);
   ok(abas.includes('usuarios') && abas.includes('publico') && !abas.includes('acessos'), 'gerente vê a aba Usuários (e o Dashboard público)', abas);
   await p.reload(); await esperarDados(p);
   ok(await p.isVisible('#pn-app'), 'recarregar mantém a sessão');
@@ -181,7 +182,7 @@ const esperaReal = ms => new Promise(r => setTimeout(r, ms));
   console.log('6. Sessões (aparelhos) de um usuário');
   await post({ action: 'sair', key: VER.token });      // a sessão que o preparo abriu: sobram só as duas abaixo
   const s1 = await entrar('ver.teste', VSENHA, 'painel', 'Celular-A'), s2 = await entrar('ver.teste', VSENHA, 'painel', 'TV-Sala-B');
-  await p.reload(); await p.waitForSelector('.pn-aba[data-aba=usuarios]', { timeout: 20000 }); await aba(p, 'usuarios'); await p.waitForSelector('#pn-us-lista table', { timeout: 20000 });
+  await p.reload(); await p.waitForSelector('.pn-pasta', { timeout: 20000 }); await aba(p, 'usuarios'); await p.waitForSelector('#pn-us-lista table', { timeout: 20000 });
   await p.waitForFunction(() => [...document.querySelectorAll('#pn-us-lista tbody tr')].some(t => t.textContent.includes('ver.teste') && /2 \(ver\)/.test(t.textContent)), null, { timeout: 15000 });
   ok(true, 'a lista mostra 2 sessões abertas de ver.teste');
   await p.click(`${trDe('ver.teste')} [data-us=sessoes]`);
@@ -198,7 +199,7 @@ const esperaReal = ms => new Promise(r => setTimeout(r, ms));
   console.log('7. Usuário só com "Painel gerencial: só consulta": painel só de leitura');
   const pv = await abrir({ nome: 'visitante' });
   await entrarNaTela(pv, 'ver.teste', VSENHA); await esperarDados(pv);
-  const abasV = await pv.$$eval('.pn-aba', a => a.map(x => x.dataset.aba));
+  const abasV = await listarAbas(pv);
   ok(!abasV.includes('usuarios') && !abasV.includes('publico') && abasV.includes('geral') && abasV.includes('barreiras'), 'só leitura: vê as abas de dados, não vê Usuários nem Dashboard público', abasV);
   ok(!(await pv.$('#pn-us')), 'o bloco Usuários nem existe na página');
   await aba(pv, 'convenios'); await pv.waitForSelector('#pn-conv-sel', { timeout: 20000 });

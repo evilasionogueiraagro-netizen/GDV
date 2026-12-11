@@ -1,3 +1,4 @@
+const { abrirAba } = require('./lib/painel-nav');
 const amb = require('./lib/amb');
 const U = require('./lib/usuarios');
 // Cadastro de BVAs (bvas.gs): a gerência cadastra BVAs novas no painel (aba Barreiras → "Cadastro de BVAs") e muda ou desativa as da
@@ -63,7 +64,7 @@ const linhas = async aba => { const d = await (await fetch(API + '/__tudo')).jso
   await cg.addInitScript(i => { if (!sessionStorage.getItem('__init')) { sessionStorage.setItem('__init', 1); localStorage.setItem('gdv.url', window.__GDV_API); localStorage.setItem('gdv.painel.token', i.t); localStorage.setItem('gdv.painel.nome', i.n); } }, { t: g.token, n: g.nome });
   const G = await cg.newPage(); G.on('pageerror', x => err.push('painel: ' + x.message));
   await G.goto(amb.PAINEL); await G.waitForSelector('#pn-conteudo .pn-kpi', { timeout: 30000 });
-  await G.click('.pn-aba[data-aba=barreiras]'); await G.waitForSelector('#pn-bva-abrir'); await G.click('#pn-bva-abrir'); await G.waitForSelector('#pn-bva-dlg[open] #pn-bva-tab');
+  await abrirAba(G, 'bvas'); await G.waitForSelector('#pn-bva-dlg[open] #pn-bva-tab');
   const tab = (await G.innerText('#pn-bva-tab')).replace(/\s+/g, ' ');
   ok(/BVA - HUMAITÁ Humaitá obrigatória sim Período ajustável sem ponto ativa/.test(tab) && /BVA - AEROPORTO .*desativada/.test(tab), 'painel: lista com as da base e as cadastradas', tab);
   ok(/BVA - JUNDIÁ .*10 dias/.test(tab) && /BVA - CEASA .*8 dias/.test(tab) && /Plantão de 12 h × 36 h/.test(tab), 'painel: regime da escala de cada BVA', tab);

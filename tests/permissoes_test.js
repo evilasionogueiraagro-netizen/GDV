@@ -1,3 +1,4 @@
+const { abrirAba } = require('./lib/painel-nav');
 const amb = require('./lib/amb');
 const U = require('./lib/usuarios');
 // Módulos liberados por conta (matrícula e senha; permissões em PermissoesDosUsuarios): servidor (Code.gs real via fakegas), tela de
@@ -175,7 +176,7 @@ const MODS = m => JSON.stringify(m);
   await p.goto(PAINEL);
   await p.fill('#pn-matricula', G.matricula); await p.fill('#pn-senha', G.senha); await p.click('#pn-entrar-senha');
   await p.waitForSelector('#pn-conteudo .pn-kpi', { timeout: 20000 });
-  await p.click('.pn-aba[data-aba=usuarios]'); await p.waitForSelector('#pn-us-lista table', { timeout: 15000 });
+  await abrirAba(p, 'usuarios'); await p.waitForSelector('#pn-us-lista table', { timeout: 15000 });
   const th = await p.$$eval('#pn-us-lista th', t => t.map(x => x.textContent));
   ok(th.includes('Permissões'), 'coluna "Permissões" na tabela de usuários', th);
   const linhaDe = nome => p.locator('#pn-us-lista tr', { hasText: nome });

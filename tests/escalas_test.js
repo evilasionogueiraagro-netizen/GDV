@@ -1,3 +1,4 @@
+const { abrirAba } = require('./lib/painel-nav');
 const amb = require('./lib/amb');
 const U = require('./lib/usuarios');
 const PORTAL = require('./lib/portal');
@@ -168,7 +169,7 @@ const linhas = async aba => { const d = await (await fetch(API + '/__tudo')).jso
   await cg.addInitScript(i => { if (!sessionStorage.getItem('__init')) { sessionStorage.setItem('__init', 1); localStorage.setItem('gdv.url', window.__GDV_API); localStorage.setItem('gdv.painel.token', i.t); localStorage.setItem('gdv.painel.nome', i.n); } }, { t: g.token, n: g.nome });
   const G = await cg.newPage(); G.on('pageerror', x => err.push('painel: ' + x.message)); G.on('dialog', d => d.accept());
   await G.goto(amb.PAINEL); await G.waitForSelector('#pn-conteudo .pn-kpi', { timeout: 30000 });
-  await G.click('.pn-aba[data-aba=escalas]'); await G.waitForSelector('#pn-esc-tab', { timeout: 15000 });
+  await abrirAba(G, 'escalas'); await G.waitForSelector('#pn-esc-tab', { timeout: 15000 });
   const tab = (await G.textContent('#pn-esc-tab')).replace(/\s+/g, ' ');
   ok(/BVA - JUNDIÁ/.test(tab) && /Ana Escalada Teste, Diego Duplo Teste/.test(tab) && /BVA - AEROPORTO/.test(tab) && /Bruno Escalado Teste/.test(tab), 'tabela por BVA com os nomes', tab.slice(0, 300));
   const hj = (await G.textContent('#pn-esc-hoje')).replace(/\s+/g, ' ');

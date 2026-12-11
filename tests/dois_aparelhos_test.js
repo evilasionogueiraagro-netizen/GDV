@@ -1,3 +1,4 @@
+const { abrirAba } = require('./lib/painel-nav');
 const amb = require('./lib/amb');
 const U = require('./lib/usuarios');
 // O mesmo login com a barreira aberta em dois aparelhos (o PC e o celular da BVA). App: o segundo aparelho já abre no turno em
@@ -102,7 +103,7 @@ const aba = async n => { const rows = await get('/__aba?nome=' + n); const cab =
     console.log('4) painel → Usuários: versão do app em cada aparelho');
     const rv = await post({ action: 'sync', key: F.token, since: 9e15, turnos: [], veiculos: [], aparelho: { id: 'aparelho-antigo-teste', versao: 'gdv-0000000', plataforma: 'android', standalone: 1, online: 1 } });
     ok(rv.ok, 'um terceiro aparelho do mesmo login manda sinal com uma versão antiga do app', rv.erro);
-    await p.click('.pn-aba[data-aba=usuarios]'); await p.waitForSelector('#pn-us-lista table', { timeout: 20000 });
+    await abrirAba(p, 'usuarios'); await p.waitForSelector('#pn-us-lista table', { timeout: 20000 });
     await p.click('#pn-us-lista button[data-us]').catch(() => {}); await p.keyboard.press('Escape').catch(() => {});
     const linha = await p.evaluate(n => { const tr = [...document.querySelectorAll('#pn-us-lista tbody tr')].find(x => x.textContent.includes(n)); return tr ? tr.textContent.replace(/\s+/g, ' ') : ''; }, F.nome);
     ok(/Atualizado/.test(linha) && /Desatualizado/.test(linha) && /v\. 0000000/.test(linha) && /Android/.test(linha), 'linha do usuário: aparelhos atualizados e o antigo como "Desatualizado" (versão e plataforma)', linha);

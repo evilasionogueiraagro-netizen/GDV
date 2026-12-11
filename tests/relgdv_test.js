@@ -1,3 +1,4 @@
+const { abrirAba } = require('./lib/painel-nav');
 const amb = require('./lib/amb');
 const U = require('./lib/usuarios');
 // Relatório GDV (painel → aba Relatórios; actions painelRelGdv, painelRelGdvSalvar e painelRelGdvApuracao do Code.gs real via fakegas):
@@ -155,8 +156,8 @@ const GRUPOS = [{ id: 'citros', colunas: [{ rotulo: 'HLB', pragas: ['HLB', 'Gree
   const esperarR = (p, tipo, mes) => esperarR0(p, tipo, mes).catch(async e => { await p.screenshot({ path: amb.saida('relgdv_debug.png'), fullPage: false }); console.log('DEBUG', await p.evaluate(() => { const s = Painel.aba('relatorios').estado(); return JSON.stringify({ tipo: s.tipo, R: !!s.R, Rt: s.R && s.R.tipo, c: !!document.querySelector('#pn-rg-corpo.carregando'), erro: (document.querySelector('#pn-rg .pn-erro') || {}).textContent, msg: (document.querySelector('[data-msg=rg]')||{}).textContent }); }), errosPag.slice(0, 3)); throw e; });
   const esperarR0 = (p, tipo, mes) => p.waitForFunction(([t, m]) => { const s = Painel.aba('relatorios') && Painel.aba('relatorios').estado(); return s && s.R && s.R.tipo === t && (t === 'anual' || s.R.mes === m) && !document.querySelector('#pn-rg-corpo.carregando'); }, [tipo, mes], { timeout: 30000 });
   const p = await abrir();
+  await abrirAba(p, 'relatorios');
   ok(await p.isVisible('.pn-aba[data-aba=relatorios]'), 'aba "Relatórios" no painel do administrador');
-  await p.click('.pn-aba[data-aba=relatorios]');
   await esperarR(p, 'mensal', 3);
   ok(await p.isHidden('.pn-filtros'), 'aba sem filtros de período (apura no servidor, independente do período carregado)');
   ok(/Relatório Técnico Parcial — março\/\d{4}/.test(await p.textContent('#pn-rg-titulo')), 'título "Relatório Técnico Parcial — março/ano"', await p.textContent('#pn-rg-titulo'));
@@ -207,7 +208,7 @@ const GRUPOS = [{ id: 'citros', colunas: [{ rotulo: 'HLB', pragas: ['HLB', 'Gree
     'lançamentos do portal na aba RelGdvLancamentos (um por mês e linha; quem lançou)', lancs.slice(1, 4));
   ok(/BANANA COMPRIDA/.test(lan('tab.cfo')[5]) && txts.length === 2 && txts[1][0] === `mensal|${A}|03` && /GESTOR DA GDV/.test(txts[1][4]), 'tabela de CFO (lista JSON) e textos (id mensal|ano|mês, salvos no painel)', txts[1]);
   await pa.context().close();
-  await p.reload(); await p.click('.pn-aba[data-aba=relatorios]'); await esperarR(p, 'mensal', 3);
+  await p.reload(); await abrirAba(p, 'relatorios'); await esperarR(p, 'mensal', 3);
   S = await est(p);
   ok(await p.textContent('.pn-rg-val[data-chave="pce.capacitacao"]') === '2' && /lançado pelo Administrativo em .* por Rita Relatorio Administrativa/.test(await p.getAttribute('.pn-rg-val[data-chave="pce.capacitacao"]', 'title')) &&
     await p.inputValue('[data-txt=introducao]') === 'Introdução do gestor: {municipiosLevantados} municípios em {periodo}.' && /BANANA/.test(await p.textContent('[data-tab="tab.cfo"][data-campo=produto]')),
@@ -301,7 +302,7 @@ print(json.dumps(out))`, arq); return o ? JSON.parse(o) : null; };
   console.log('5. Celular (390 px), claro e escuro');
   for (const [tema, esquema] of [['claro', 'light'], ['escuro', 'dark']]) {
     const pc = await abrir({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: esquema });
-    await pc.click('.pn-aba[data-aba=relatorios]'); await esperarR(pc, 'mensal', 3);
+    await abrirAba(pc, 'relatorios'); await esperarR(pc, 'mensal', 3);
     ok(await semRolagem(pc), `celular ${tema}: aba Relatórios sem rolagem horizontal (tabelas largas rolam por dentro)`);
     await shot(pc, `celular_${tema}`);
     await pc.context().close();

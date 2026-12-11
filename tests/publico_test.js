@@ -1,3 +1,4 @@
+const { abrirAba } = require('./lib/painel-nav');
 const amb = require('./lib/amb');
 const U = require('./lib/usuarios');
 // Dashboard público (web/dashboard/ + actions publicoDados / painelPublicoConfig / painelPublicoSalvar do Code.gs real via fakegas):
@@ -110,8 +111,8 @@ const PROIBIDOS = [CPF, CNPJ, CPF2, '529.982.247-25', '***.982', 'Fulano Secreto
   const sess = { 'gdv.painel.token': TOK, 'gdv.painel.nome': 'Gerente Público' };
   const pp = await abrir(amb.PAINEL, {}, sess);
   await pp.waitForSelector('#pn-conteudo .pn-kpi', { timeout: 20000 });
+  await abrirAba(pp, 'publico'); await pp.waitForSelector('#pn-pub-ativo', { timeout: 15000 });
   ok(await pp.isVisible('.pn-aba[data-aba=publico]'), 'aba "Dashboard público" no painel');
-  await pp.click('.pn-aba[data-aba=publico]'); await pp.waitForSelector('#pn-pub-ativo', { timeout: 15000 });
   ok(await pp.isHidden('.pn-filtros'), 'aba sem filtros de período');
   ok(!(await pp.isChecked('#pn-pub-ativo')) && !(await pp.isChecked('[data-bloco=aoVivo]')) && !(await pp.isChecked('[data-bloco=calor]')) && await pp.isChecked('[data-bloco=supressaoPequenos]'),
     'formulário com o padrão (desligado, aoVivo/calor desmarcados, supressão marcada)');
@@ -133,7 +134,7 @@ const PROIBIDOS = [CPF, CNPJ, CPF2, '529.982.247-25', '***.982', 'Fulano Secreto
   await pp.context().close();
   const ppc = await abrir(amb.PAINEL, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }, sess);
   await ppc.waitForSelector('#pn-conteudo .pn-kpi', { timeout: 20000 });
-  await ppc.click('.pn-aba[data-aba=publico]'); await ppc.waitForFunction(() => document.querySelector('#pn-pub-ativo') && /Publicado/.test((document.querySelector('#pn-pub-sit') || {}).textContent || ''), null, { timeout: 15000 });
+  await abrirAba(ppc, 'publico'); await ppc.waitForFunction(() => document.querySelector('#pn-pub-ativo') && /Publicado/.test((document.querySelector('#pn-pub-sit') || {}).textContent || ''), null, { timeout: 15000 });
   ok(await ppc.isChecked('#pn-pub-ativo') && !(await ppc.isChecked('[data-bloco=pessoas]')), 'celular: configuração salva aparece');
   ok(await semRolagem(ppc), 'painel 390 px sem rolagem horizontal na aba');
   await shot(ppc, 'painel_celular');

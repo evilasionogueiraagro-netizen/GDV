@@ -239,7 +239,7 @@ function auditoriaEdicaoPce_(nome, cols, antes, depois, autor, usuario, id, agor
 
 /** Cadastro do produtor (pessoa + propriedades) e quantos levantamentos/termos já existem para o CPF/CNPJ. */
 function pceConsultar_(req, usuario) {
-  const doc = digitos_(req.doc);
+  const doc = digitos_(String(req.doc || '').slice(0, 40));
   if (doc.length !== 11 && doc.length !== 14) throw new Error('Informe um CPF/CNPJ completo.');
   const pessoa = docValido_(doc) ? lerLeitura_('Pessoas').filter(function (p) { return p.id === doc; })[0] : null;   // documento padrão: sem cadastro
   const visitas = visitasPce_(), levsDe = indiceVisitasPorPropriedade_(visitas.filter(function (v) { return v.origem === 'levantamento'; }));
@@ -253,7 +253,7 @@ function pceConsultar_(req, usuario) {
     .map(function (r) { const o = {}; TABELAS.CadastrosPCE.forEach(function (c) { if (c !== 'srv_ts' && c !== 'usuario') o[c] = r[c]; }); o.pendente = 0; return o; });
   const achou = pessoa || propriedades.length || levantamentos || colheitas || cadastros.length;
   const c = aba_('Consultas');
-  c.getRange(c.getLastRow() + 1, 1, 1, 5).setValues([[Date.now(), usuario, doc.slice(0, 3) + '***' + doc.slice(-2), '', achou ? 'PCE: encontrado' : 'PCE: novo']]);
+  acrescentarLinhas_(c, [[Date.now(), usuario, doc.slice(0, 3) + '***' + doc.slice(-2), '', achou ? 'PCE: encontrado' : 'PCE: novo']]);
   return {
     ok: true,
     pessoa: pessoa ? { id: pessoa.id, tipo: pessoa.tipo, nome: pessoa.nome, rg: pessoa.rg, endereco: pessoa.endereco, municipio: pessoa.municipio,
@@ -290,7 +290,7 @@ function pceBuscarTexto_(req, usuario) {
   const todos = ordem.map(function (k) { return por[k]; })
     .sort(function (a, b) { return normPub_(a.nome || (a.propriedades[0] || {}).nome).localeCompare(normPub_(b.nome || (b.propriedades[0] || {}).nome)); });
   const c = aba_('Consultas');
-  c.getRange(c.getLastRow() + 1, 1, 1, 5).setValues([[Date.now(), usuario, '', '', ('PCE busca: ' + (d.length >= 3 && !pal.length ? '(número)' : t) + ' (' + todos.length + ')').slice(0, 480)]]);
+  acrescentarLinhas_(c, [[Date.now(), usuario, '', '', ('PCE busca: ' + (d.length >= 3 && !pal.length ? '(número)' : t) + ' (' + todos.length + ')').slice(0, 480)]]);
   return { ok: true, resultados: todos.slice(0, BUSCA_PCE_MAX), total: todos.length };
 }
 
@@ -369,7 +369,7 @@ function pceBaixarMunicipio_(req, usuario) {
     return { municipio: alvo[k], nProps: m.props, nPessoas: Object.keys(m.docs).length };
   });
   const c = aba_('Consultas');
-  c.getRange(c.getLastRow() + 1, 1, 1, 5).setValues([[Date.now(), usuario, '', '',
+  acrescentarLinhas_(c, [[Date.now(), usuario, '', '',
     ('PCE campo: ' + municipios.map(function (m) { return m.municipio + ' (' + m.nProps + ')'; }).join(', ')).slice(0, 480)]]);
   return { ok: true, agora: Date.now(), municipios: municipios, propriedades: props, pessoas: pessoas, cadastrosPce: cadastrosPce };
 }
@@ -461,7 +461,7 @@ function arquivoEnviar_(req, usuario) {
       const sh = aba_('Arquivos'), cols = TABELAS.Arquivos;
       const reg = { id: id, dono: dono, donoId: donoId, tipo: tipo, papel: papel, nome: nome, mime: mime, tamanho: bytes.length,
                     driveId: arq.getId(), url: arq.getUrl(), usuario: usuario, criadoEm: Date.now(), rotulo: rotulo };
-      sh.getRange(sh.getLastRow() + 1, 1, 1, cols.length).setValues([cols.map(function (c) { return reg[c]; })]);
+      inserir_('Arquivos', [reg]);
       gravado = true;
       return { ok: true, id: id, url: reg.url, driveId: reg.driveId, existente: false };
     } finally { lock.releaseLock(); }
@@ -874,8 +874,8 @@ function painelPceLaudo(token, req) {
       if (o.excluido === 1) break;
       const agora = Date.now();
       lab.atualizadoEm = agora; lab.por = admin;
-      t.sh.getRange(i + 2, il + 1).setValue(JSON.stringify(lab));
-      t.sh.getRange(i + 2, is + 1).setValue(agora);                       // o aparelho do servidor recebe o resultado no próximo sync (atualizadoEm do termo não muda)
+      gravarCelula_(t.sh, i + 2, il + 1, JSON.stringify(lab));
+      gravarCelula_(t.sh, i + 2, is + 1, agora);                       // o aparelho do servidor recebe o resultado no próximo sync (atualizadoEm do termo não muda)
       return { ok: true, id: id, numeroTxt: o.numeroTxt, laboratorio: lab };
     }
     throw new Error('Termo de colheita não encontrado.');

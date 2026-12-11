@@ -67,7 +67,7 @@ function painelEncerrarTurno(token, turnoId, fim) {
     }
     const novo = { encerrado: 1, fim: fim, atualizadoEm: agora, srv_ts: agora, encerradoPor: quem, encerradoEm: agora };
     const linha = cols.map(function (c, i) { return c in novo ? novo[c] : t.valores[idx][i]; });
-    t.sh.getRange(idx + 2, 1, 1, cols.length).setValues([linha]);
+    gravarLinhas_(t.sh, idx + 2, 1, [linha]);
     return { ok: true, turno: { id: id, data: o.data, inicio: o.inicio, fim: fim, encerrado: 1, inicioTs: ini, fimTs: fimTs,
                                 encerradoPor: quem, encerradoEm: agora, atualizadoEm: agora, srv_ts: agora } };
   } finally {

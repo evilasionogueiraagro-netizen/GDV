@@ -127,9 +127,9 @@ function relGdvLancar_(s, req) {
       if (i < 0) return;
       if (String(t.valores[i][iV]) === String(o.valor) && String(t.valores[i][iL]) === String(o.lista)) return;   // sem mudança: não troca quem/quando
       hist.push([o.id, t.valores[i][iL] || t.valores[i][iV], o.lista || o.valor]);
-      t.sh.getRange(i + 2, 1, 1, cols.length).setValues([linha]); gravados++;
+      gravarLinhas_(t.sh, i + 2, 1, [linha]); gravados++;
     });
-    if (novas.length) t.sh.getRange(t.sh.getLastRow() + 1, 1, novas.length, cols.length).setValues(novas);
+    if (novas.length) acrescentarLinhas_(t.sh, novas);
     admHistLote_(s, 'gravar', 'RelGdvLancamentos', hist);
     return { ok: true, ano: ano, gravados: gravados, usuario: s.nome, atualizadoEm: agora };
   } finally { lock.releaseLock(); }

@@ -120,15 +120,11 @@ const U = require('./lib/usuarios');
   await p3.click('#fTurno button[type=submit]'); await p3.waitForSelector('.contador', { timeout: 20000 });
   console.log('GPS negado -> turno iniciou | toast:', (await p3.textContent('#toast')).slice(0, 60));
   // ---------- entrar com matrícula e senha (tela real, servidor real) ----------
-  const URLGS = /sync: \{ url: '([^']+)'/.exec(require('fs').readFileSync(require('path').join(amb.RAIZ, 'web/js/config.js'), 'utf8'))[1];   // endereço oficial do config.js
-  const rota = async pg => pg.route(URLGS, async route => {
-    const r = await fetch(amb.API + '/', { method: 'POST', body: route.request().postData() });
-    await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: await r.text() });
-  });
   const nomeF = 'Maria das Graças Souza';
   const cm = await U.criar(nomeF);
   const c6 = await b.newContext({ permissions: ['geolocation'], geolocation: { latitude: -3.1, longitude: -60.0, accuracy: 10 } });
-  const p6 = await c6.newPage(); p6.on('dialog', d => d.accept()); await rota(p6);
+  await c6.addInitScript(() => { try { localStorage.setItem('gdv.url', window.__GDV_API); } catch (e) {} });
+  const p6 = await c6.newPage(); p6.on('dialog', d => d.accept());
   await p6.goto(amb.APP); await p6.waitForSelector('#fEntrar');
   console.log('sem acesso -> formulário de turno?', await p6.locator('#fTurno').count(), '| campo do código de ativação?', await p6.locator('#fAtivar, #aCod').count());
   await p6.fill('#eMat', cm.usuario.matricula); await p6.fill('#eSenha', 'senha-errada-1'); await p6.click('#fEntrar button:not([type=button])');
@@ -160,15 +156,17 @@ const U = require('./lib/usuarios');
   assert.ok(await p6.evaluate(async () => !!(await Store.obter('veiculos', 'v-pendente-rev'))), 'revogado: o registro pendente continua no aparelho');
   assert.ok(await p6.locator('#fAtivar, #aCod').count() === 0, 'sem campo de código de ativação');
   // bloqueio por tentativas
-  const c8 = await b.newContext(); const p8 = await c8.newPage(); await rota(p8);
+  const c8 = await b.newContext();
+  await c8.addInitScript(() => { try { localStorage.setItem('gdv.url', window.__GDV_API); } catch (e) {} });
+  const p8 = await c8.newPage();
   await p8.goto(amb.APP); await p8.waitForSelector('#fEntrar');
   const cb = await U.criar('Carlos Eduardo Lima');
   for (let i = 0; i < 10; i++) {
     await p8.fill('#eMat', cb.usuario.matricula); await p8.fill('#eSenha', 'errada-numero-' + i);
-    await Promise.all([p8.waitForResponse(r => r.url() === URLGS && r.request().method() === 'POST'), p8.click('#fEntrar button:not([type=button])')]);
+    await Promise.all([p8.waitForResponse(r => r.url() === amb.API_URL && r.request().method() === 'POST'), p8.click('#fEntrar button:not([type=button])')]);
   }
   await p8.fill('#eMat', cb.usuario.matricula); await p8.fill('#eSenha', cb.senhaProvisoria);
-  await Promise.all([p8.waitForResponse(r => r.url() === URLGS && r.request().method() === 'POST'), p8.click('#fEntrar button:not([type=button])')]);
+  await Promise.all([p8.waitForResponse(r => r.url() === amb.API_URL && r.request().method() === 'POST'), p8.click('#fEntrar button:not([type=button])')]);
   await p8.waitForFunction(() => /Muitas tentativas/.test(document.querySelector('#toast')?.textContent || ''), null, { timeout: 5000 });
   console.log('após 10 erros, senha CERTA ->', await p8.textContent('#toast'));
   assert.ok(/Muitas tentativas/.test(await p8.textContent('#toast')), 'depois de 10 erros nem a senha certa entra');

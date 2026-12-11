@@ -17,38 +17,95 @@ const texto = (p, sel) => p.evaluate(s => (document.querySelector(s) || {}).text
     frutos: [{ cultura: 'Laranja', area: 1, quantidade: 50 }] });
   await A.sync(pA);
 
-  console.log('2) Produtores: aparelho na hora, planilha sozinha, sem botão');
+  console.log('2) Produtores: aparelho na hora, planilha só no botão Buscar / Enter, com filtros recolhidos');
   const pB = await A.aparelho(b, 'Pessoa Ficticia Busca Beta');
   await A.identificar(pB);
+  ok(await pB.locator('#campoFiltros:not([open])').count() === 1 && await pB.locator('#campoBuscar').count() === 1,
+    'filtros começam recolhidos e há botão Buscar explícito');
+  // menos de 3 letras sem filtro: recusa sem chamar servidor
+  await pB.fill('#campoQ', 'ab');
+  await pB.click('#campoBuscar');
+  await pB.waitForFunction(() => /3 letras/.test(document.querySelector('#campoSrv').textContent), null, { timeout: 5000 });
+  ok(true, 'menos de 3 letras sem filtro: orienta sem consultar a planilha');
+  // digitar não dispara chamada automática à planilha
   await pB.fill('#campoQ', 'sitio busca');
-  await pB.waitForSelector('#campoSrv [data-campo=trazer]', { timeout: 15000 });
+  await pB.waitForTimeout(350);
+  ok(await pB.locator('#campoSrv [data-campo=trazer]').count() === 0 && !/Na planilha/.test(await texto(pB, '#campoSrv')),
+    'digitar filtra só o aparelho, sem disparar chamada automática à planilha');
   ok(/Nenhum produtor encontrado neste aparelho/.test(await texto(pB, '#campoRes')) && await pB.locator('#campoRes .tf-novo').count() === 0,
     'com internet, "nada no aparelho" é texto discreto (sem aviso amarelo)', await texto(pB, '#campoRes'));
-  ok(/Na planilha/.test(await texto(pB, '#campoSrv')) && /Fulano Ficticio Teste/i.test(await texto(pB, '#campoSrv')) && await pB.locator('#campo-servidor, #nt-planilha').count() === 0,
-    'a planilha responde sozinha, sem o botão "Procurar no servidor"', await texto(pB, '#campoSrv'));
+  // clicar em Buscar traz da planilha
+  await pB.click('#campoBuscar');
+  await pB.waitForSelector('#campoSrv [data-campo=trazer]', { timeout: 15000 });
+  ok(/Na planilha/.test(await texto(pB, '#campoSrv')) && /Fulano Ficticio Teste/i.test(await texto(pB, '#campoSrv')),
+    'botão Buscar consulta a planilha e mostra o produtor', await texto(pB, '#campoSrv'));
+  // alterar filtro limpa os resultados remotos até novo clique em Buscar
+  await pB.click('#campoFiltros summary');
+  await pB.selectOption('#campoProg', 'citros');
+  ok(!/Na planilha/.test(await texto(pB, '#campoSrv')) && (await texto(pB, '#campoFiltrosQtd')).trim() === '1',
+    'mudar filtro limpa resultado remoto e atualiza contagem do selo de filtros');
+  await pB.fill('#campoQ', '');
+  await pB.selectOption('#campoMun', 'Manaus');
+  await pB.selectOption('#campoSit', 'sem_visita');
+  await pB.click('#campoBuscar');
+  await pB.waitForSelector('#campoSrv [data-campo=trazer]', { timeout: 15000 });
+  ok(/Fulano Ficticio Teste/i.test(await texto(pB, '#campoSrv')),
+    'busca só por filtros (município + programa citros + sem visita) acha o produtor na planilha');
   await pB.click('#campoSrv [data-campo=trazer]'); await pB.waitForSelector('#pce-produtor');
   ok(/Sitio Busca Ficticio/i.test(await texto(pB, '#view')), 'tocar no resultado da planilha traz o cadastro e abre o produtor');
-  await pB.click('nav [data-v=pce]'); await pB.waitForSelector('#campoQ'); await pB.fill('#campoQ', 'sitio busca');
+  await pB.click('nav [data-v=pce]'); await pB.waitForSelector('#campoQ');
+  await pB.fill('#campoQ', 'sitio busca');
+  await pB.press('#campoQ', 'Enter');
   await pB.waitForFunction(() => /Nada além do que já está neste aparelho/.test(document.querySelector('#campoSrv').textContent), null, { timeout: 15000 });
   ok(await pB.locator('#campoRes [data-campo=abrir]').count() === 1 && await pB.locator('#campoSrv [data-campo=trazer]').count() === 0,
-    'já no aparelho: aparece uma vez só (a planilha não repete)');
+    'Enter dispara busca e produtor já no aparelho aparece uma vez só (a planilha não repete)');
   await pB.fill('#campoQ', 'ninguem ficticio zzz');
+  await pB.click('#campoBuscar');
   await pB.waitForFunction(() => /Nenhum produtor encontrado na planilha/.test(document.querySelector('#campoSrv').textContent), null, { timeout: 15000 });
   ok(true, 'sem resultado em nenhum dos dois: a planilha diz que não achou');
 
-  console.log('3) Novo termo: a mesma busca');
+  console.log('3) Novo termo: a mesma busca (botão Buscar / Enter)');
   await pB.evaluate(() => go('pcenovotermo')); await pB.waitForSelector('#ntQ');
   await pB.fill('#ntQ', 'sitio busca');
+  await pB.click('#ntBuscar');
   await pB.waitForFunction(() => /Nada além do que já está neste aparelho/.test(document.querySelector('#ntSrv').textContent), null, { timeout: 15000 });
-  ok(await pB.locator('#ntLocal [data-campo=abrir]').count() === 1 && await pB.locator('#nt-planilha').count() === 0, 'Novo termo: aparelho + planilha automática, sem botão');
+  ok(await pB.locator('#ntLocal [data-campo=abrir]').count() === 1 && await pB.locator('#ntBuscar').count() === 1, 'Novo termo: aparelho imediato + planilha sob demanda');
 
   console.log('4) sem internet: avisa que olhou só o aparelho');
   await pB.ctx.setOffline(true); await pB.evaluate(() => window.dispatchEvent(new Event('offline')));
-  await pB.click('nav [data-v=pce]'); await pB.waitForSelector('#campoQ'); await pB.fill('#campoQ', 'outro ficticio');
+  await pB.click('nav [data-v=pce]'); await pB.waitForSelector('#campoQ');
+  await pB.fill('#campoQ', 'outro ficticio');
+  await pB.click('#campoBuscar');
   await pB.waitForSelector('#campo-sem-internet');
   ok(/olhou só este aparelho/.test(await texto(pB, '#campo-sem-internet')) && /Baixe os dados do município/.test(await texto(pB, '#campoRes .tf-novo')),
     'sem internet: aviso amarelo no aparelho e aviso de que a planilha não foi consultada');
   await pB.ctx.setOffline(false); await pB.evaluate(() => window.dispatchEvent(new Event('online')));
+
+  console.log('4b) paginação na planilha: 25 por página e botão Carregar mais');
+  const genCpf = i => {
+    const base = String(100000000 + i * 137).slice(0, 9).split('').map(Number);
+    const dv = (arr, p) => { let s = 0; for (let k = 0; k < arr.length; k++) s += arr[k] * (p - k); const r = (s * 10) % 11; return r === 10 ? 0 : r; };
+    base.push(dv(base, 10)); base.push(dv(base, 11)); return base.join('');
+  };
+  const lotePes = [], loteProps = [], tLote = Date.now();
+  for (let i = 1; i <= 27; i++) {
+    const doc = genCpf(i);
+    lotePes.push({ id: doc, tipo: 'PF', nome: `Produtor Pagina ${String(i).padStart(2, '0')}`, municipio: 'Autazes', uf: 'AM', criadoEm: tLote, atualizadoEm: tLote });
+    loteProps.push({ id: `PAG-${i}`, codigo: `PAG-${i}`, nome: `Sitio Pagina ${String(i).padStart(2, '0')}`, doc, municipio: 'Autazes', criadoEm: tLote, atualizadoEm: tLote });
+  }
+  const rLote = await fetch(amb.API, { method: 'POST', body: JSON.stringify({ action: 'sync', key: (await pA.conta).token, since: 9e15, pessoas: lotePes, propriedades: loteProps }) }).then(r => r.json());
+  ok(rLote.ok, 'semeados 27 produtores em Autazes para testar paginação');
+  await pB.click('nav [data-v=pce]'); await pB.waitForSelector('#campoQ');
+  await pB.click('#campoFiltros summary');
+  await pB.selectOption('#campoMun', 'Autazes');
+  await pB.click('#campoBuscar');
+  await pB.waitForSelector('#campoSrv [data-campo-mais="srv"]', { timeout: 15000 });
+  ok(await pB.locator('#campoSrv [data-campo=trazer]').count() === 25 && /mostrando 25 de 27/i.test(await texto(pB, '#campoSrv [data-campo-mais="srv"]')),
+    'página 1 mostra 25 produtores e botão "Carregar mais (mostrando 25 de 27)"');
+  await pB.click('#campoSrv [data-campo-mais="srv"]');
+  await pB.waitForFunction(() => document.querySelectorAll('#campoSrv [data-campo=trazer]').length === 27, null, { timeout: 15000 });
+  ok(await pB.locator('#campoSrv [data-campo-mais="srv"]').count() === 0,
+    'Carregar mais traz os 2 restantes (total 27) e oculta o botão');
 
   console.log('5) Relatório de atividades: nome, programa do Termo e Termo que não subiu');
   await pA.evaluate(() => go('pcetermos')); await pA.waitForSelector('#mon-ir-rel');

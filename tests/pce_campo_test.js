@@ -67,13 +67,24 @@ const EU = [-2.63, -56.74];
   ok(!r.ok && r.semPermissao === 'pce' && /Sem autorização para o módulo PCE/.test(r.erro), 'fiscal sem o módulo PCE: servidor recusa (' + r.erro + ')');
   r = await post({ action: 'pceBaixarMunicipio', key: fC.token, municipios: [] }); ok(!r.ok && /município/.test(r.erro), 'sem município: recusado');
 
-  console.log('1b) servidor: pceBuscarTexto (busca por texto para o Novo termo)');
+  console.log('1b) servidor: pceBuscarTexto (busca por texto, filtros e paginação)');
   r = await post({ action: 'pceBuscarTexto', key: fC.token, q: 'ana manauara' });
-  ok(r.ok && r.resultados.length === 1 && r.resultados[0].doc === '71428793860', 'busca por nome sem acento/maiúsculas acha o produtor: ' + JSON.stringify(r.resultados || r.erro));
+  ok(r.ok && r.resultados.length === 1 && r.resultados[0].doc === '71428793860' && r.limite === 25 && r.pular === 0 && r.temMais === false, 'busca por nome sem acento/maiúsculas acha o produtor: ' + JSON.stringify(r.resultados || r.erro));
   ok(r.ok && !/endereco|telefone|"lat"|frutos/.test(JSON.stringify(r)), 'a busca devolve só a identificação (sem endereço, telefone, coordenada ou frutos)');
   r = await post({ action: 'pceBuscarTexto', key: fC.token, q: 'silva', municipio: 'parintins' });
   ok(r.ok && r.resultados.length > 0 && r.resultados.every(x => x.propriedades.length && x.propriedades.every(p => /parintins/i.test(p.municipio))), 'filtro por município: só propriedades de Parintins');
-  r = await post({ action: 'pceBuscarTexto', key: fC.token, q: 'ab' }); ok(!r.ok && /3 letras/.test(r.erro), 'menos de 3 letras: recusado');
+  r = await post({ action: 'pceBuscarTexto', key: fC.token, municipio: 'parintins', limite: 2, pular: 0 });
+  ok(r.ok && r.resultados.length === 2 && r.total === 3 && r.temMais === true && r.limite === 2, 'busca só por filtro (sem texto) + paginação pág. 1: ' + JSON.stringify({ n: r.resultados && r.resultados.length, total: r.total, temMais: r.temMais }));
+  const consAntesP2 = (await get('/__aba?nome=Consultas')).length;
+  r = await post({ action: 'pceBuscarTexto', key: fC.token, municipio: 'parintins', limite: 2, pular: 2 });
+  ok(r.ok && r.resultados.length === 1 && r.total === 3 && r.temMais === false && (await get('/__aba?nome=Consultas')).length === consAntesP2, 'paginação pág. 2 devolve o restante sem gravar nova linha em Consultas');
+  r = await post({ action: 'pceBuscarTexto', key: fC.token, municipio: 'parintins', limite: 999 });
+  ok(r.ok && r.limite === 50, 'teto de 50 imposto no servidor (pedido 999 -> 50)');
+  r = await post({ action: 'pceBuscarTexto', key: fC.token, situacao: 'sem_visita' });
+  ok(r.ok && r.resultados.length === 1 && r.resultados[0].doc === '39053344705', 'filtro situação sem_visita acha só Pedro Santos');
+  r = await post({ action: 'pceBuscarTexto', key: fC.token, servidor: 'outro servidor' });
+  ok(r.ok && r.resultados.length === 3 && !r.resultados.some(x => x.doc === '39053344705'), 'filtro por servidor encontra produtores com levantamento daquele servidor');
+  r = await post({ action: 'pceBuscarTexto', key: fC.token, q: 'ab' }); ok(!r.ok && /3 letras/.test(r.erro), 'menos de 3 letras sem filtro: recusado');
   r = await post({ action: 'pceBuscarTexto', key: fD.token, q: 'ana manauara' }); ok(!r.ok && r.semPermissao === 'pce', 'fiscal sem o módulo PCE: busca recusada');
   ok((await get('/__aba?nome=Consultas')).some(l => l[1] === fC.nome && /PCE busca: ana manauara \(1\)/.test(l[4])), 'busca registrada na aba Consultas (quem e o texto)');
 

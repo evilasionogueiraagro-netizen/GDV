@@ -184,8 +184,8 @@ const nv = s => Number(String(s).replace(/\./g, '').replace(',', '.').replace(/[
   ok(k['Detecções de pragas'] === String(E30.det), `detecções = ${E30.det}`, k['Detecções de pragas']);
   ok(k['Amostras / termos de colheita'] === `${E30.amostras} / ${E30.termos}`, 'amostras / termos', k['Amostras / termos de colheita']);
   const det = await p.$$eval('#pn-conteudo .pn-kpi .pn-kpi-det', x => x.map(e => e.textContent));
-  ok(det.some(t => /1 apreensões · 1 rechaços · 1 cancelado/.test(t)), 'detalhe do TF: apreensões, rechaços e cancelados', det[4]);
-  ok(det.some(t => /1 aberto\(s\) há mais de 12 h contado\(s\) com 12 h/.test(t)), 'horas de barreira: turno esquecido aberto conta só 12 h (avisado no detalhe)', det[1]);
+  ok(det.some(t => /1 apreens[ãa]o · 1 rechaço · 1 cancelado/.test(t)), 'detalhe do TF: apreensões, rechaços e cancelados', det[4]);
+  ok(det.some(t => /1 aberto há mais de 12 h contado com 12 h/.test(t)), 'horas de barreira: turno esquecido aberto conta só 12 h (avisado no detalhe)', det[1]);
   const propGeral = (det.find(t => /propriedade/.test(t)) || '').match(/(\d+) propriedade/);
   // CSV: texto que começa com = + - @ não vira fórmula; número continua número
   const csvInj = await p.evaluate(() => Painel.csvTexto([{ chave: 'a', rotulo: 'A' }], [{ a: '=HYPERLINK("http://x";"y")' }, { a: '+cmd|x' }, { a: '@SUM(1)' }, { a: '-2+3' }, { a: -3.5 }, { a: 'Normal' }]));
@@ -414,8 +414,9 @@ const nv = s => Number(String(s).replace(/\./g, '').replace(',', '.').replace(/[
   const sess = { 'gdv.painel.token': tok, 'gdv.painel.nome': 'Evilasio Admin' };
   const pc = await abrir({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }, sess); await esperarDados(pc);
   for (const id of ['geral', 'barreiras', 'tf', 'pce']) { await aba(pc, id); ok(await semRolagem(pc), `390 px sem rolagem horizontal: ${id}`); }
+  const pastasCel = await pc.$$eval('.pn-pasta', a => a.map(x => { const r = x.getBoundingClientRect(); return r.right <= innerWidth + 0.5 && r.left >= 0; }));
   const abasCel = await pc.$$eval('.pn-aba', a => a.map(x => { const r = x.getBoundingClientRect(); return r.right <= innerWidth + 0.5 && r.left >= 0; }));
-  ok(abasCel.length === 9 && abasCel.every(Boolean), '390 px: as nove abas inteiras na tela (sem aba cortada)', abasCel);
+  ok(pastasCel.length === 4 && pastasCel.every(Boolean) && abasCel.length === 3 && abasCel.every(Boolean), '390 px: as 4 pastas e as abas da pasta ativa inteiras na tela (sem corte)', { pastasCel, abasCel });
   await aba(pc, 'barreiras'); ok(await pc.evaluate(() => window.__pnBarMapa && !window.__pnBarMapa.map.dragging.enabled()), 'celular: um dedo rola a página (arraste do mapa só com dois dedos)');
   await aba(pc, 'geral'); await pc.screenshot({ path: amb.saida('painel_celular.png'), fullPage: true });
   // gestor com o aparelho em outro fuso (Brasília): "hoje" e horas continuam de Manaus

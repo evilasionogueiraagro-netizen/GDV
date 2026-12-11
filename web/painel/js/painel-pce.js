@@ -144,12 +144,12 @@
   }
 
   /* ---------- render ---------- */
-  // Seletor da aba: uma visão por vez. Culturas e Doenças e pragas = catálogo (painel-pce-catalogo.js), só com o módulo PCE.
-  const VISOES = [['indicadores', 'Indicadores e mapa'], ['culturas', 'Culturas'], ['pragas', 'Doenças e pragas']];
+  // Seletor da aba: uma visão por vez. Culturas e Doenças e pragas = catálogo (painel-pce-catalogo.js), só com o módulo PCE; Produtores = só gerência.
+  const VISOES = [['indicadores', 'Indicadores e mapa'], ['culturas', 'Culturas'], ['pragas', 'Doenças e pragas'], ['produtores', 'Produtores']];
   const LS_VISAO = 'pn.pce.visao';
   const lerVisao = () => { try { return localStorage.getItem(LS_VISAO) || ''; } catch (e) { return ''; } };
   function seletor(c) {
-    const vs = VISOES.filter(([v]) => v === 'indicadores' || (P.temPermissao('pce') && window.PainelPceCatalogo));
+    const vs = VISOES.filter(([v]) => v === 'indicadores' || (v === 'produtores' ? (P.gerencia && P.temPermissao('pce')) : (P.temPermissao('pce') && window.PainelPceCatalogo)));
     let atual = lerVisao(); if (!vs.some(([v]) => v === atual)) atual = 'indicadores';
     if (vs.length > 1) {
       const s = P.el('div', 'pn-pce-sub'); s.setAttribute('role', 'tablist'); s.setAttribute('aria-label', 'Visões do PCE');
@@ -161,6 +161,7 @@
   }
   function render(c, d, f) {
     const visao = seletor(c);
+    if (visao === 'produtores') { renderProdutores(c, f); return; }
     if (visao !== 'indicadores') { const corpo = P.el('div', 'pn-cat'); c.appendChild(corpo); window.PainelPceCatalogo.render(corpo, visao); return; }
     const p = P.paleta;
     const levs = d.levantamentos, termos = d.colheitas;
@@ -464,6 +465,181 @@
     document.title = nome; fr.contentDocument.title = nome;
     w.addEventListener('afterprint', () => { document.title = titulo; fr.remove(); });
     w.focus(); w.print();
+  }
+
+  /* ---------- Produtores (gerência: listar, filtrar e excluir logicamente) ---------- */
+  const ST_PROD = { lista: null, total: 0, q: '', mun: '', erro: '', aviso: '', carregando: false };
+  const fmtDoc = d => {
+    const s = String(d || '').replace(/\D/g, '');
+    if (s.length === 11) return s.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
+    if (s.length === 14) return s.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5');
+    return s || '—';
+  };
+
+  async function carregarProdutores(c, f, forcar) {
+    const mun = f && f.local && f.local.tipo === 'municipio' ? f.local.valor : '';
+    if (!forcar && ST_PROD.lista !== null && ST_PROD.mun === mun && !ST_PROD.carregando) return;
+    ST_PROD.carregando = true; ST_PROD.erro = ''; ST_PROD.mun = mun;
+    try {
+      const r = await P.chamar({ action: 'painelPceProdutores', q: ST_PROD.q, municipio: mun });
+      ST_PROD.lista = r.produtores || [];
+      ST_PROD.total = Number(r.total) || ST_PROD.lista.length;
+    } catch (e) {
+      if (!P.logado) return;
+      ST_PROD.erro = e.message || 'Erro ao carregar produtores.';
+      ST_PROD.lista = []; ST_PROD.total = 0;
+    } finally {
+      ST_PROD.carregando = false;
+      if (c.isConnected) renderProdutores(c, f, true);
+    }
+  }
+
+  function dialogoExcluirProdutor(prod, onOk) {
+    const velho = document.getElementById('pn-excluir-prod'); if (velho) velho.remove();
+    const dlg = P.el('dialog', 'pn-dlg'); dlg.id = 'pn-excluir-prod';
+    dlg.style.maxWidth = '680px';
+    const nProps = (prod.propriedades || []).length;
+    const itensVinc = (prod.vinculos && prod.vinculos.itens) || [];
+    const temVinc = itensVinc.length > 0;
+    const titulo = prod.semDoc ? 'Excluir propriedade sem documento' : 'Excluir produtor';
+    const ident = prod.semDoc
+      ? `<strong>${esc(prod.nome || 'Sem nome')}</strong> · <span class="pn-selo atencao">Sem documento</span>`
+      : `<strong>${esc(prod.nome || 'Sem nome')}</strong> · ${esc(fmtDoc(prod.doc))}`;
+    const alertaHtml = temVinc ? `
+      <div role="alert" style="border:1.5px solid var(--critico,#b91c1c);background:color-mix(in srgb,var(--critico,#b91c1c) 8%,var(--sf,#fff));border-radius:8px;padding:10px 12px;margin:10px 0">
+        <p style="margin:0 0 6px;font-weight:650;color:var(--critico,#b91c1c)">Atenção: há ${esc(fmt.int(itensVinc.length))} registro(s) ligado(s) (${esc(prod.vinculos.resumo)}).</p>
+        <div class="pn-tab" style="max-height:210px;overflow:auto"><div class="pn-tab-rolo"><table>
+          <thead><tr><th>Tipo</th><th>Número</th><th>Data</th><th>Servidor</th></tr></thead>
+          <tbody>${itensVinc.map(it => `<tr><td>${esc(it.tipo)}</td><td>${esc(it.numero || '—')}</td><td>${esc(it.data ? fmt.data(it.data) : '—')}</td><td>${esc(it.servidor || '—')}</td></tr>`).join('')}</tbody>
+        </table></div></div>
+        <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-weight:500">
+          <input type="checkbox" id="pn-ep-vinculos">
+          <span>Excluir também os registros ligados (marca como excluídos/cancelados para tirar dados de teste dos números do painel e relatórios; desmarcado, os registros continuam como estão e só o cadastro sai da busca).</span>
+        </label>
+      </div>` : '';
+    dlg.innerHTML = `<form method="dialog" class="pn-dlg-form" novalidate>
+      <h3>${esc(titulo)}</h3>
+      <p>${ident}</p>
+      <p class="pn-sub">Esta ação marca ${prod.semDoc ? 'a propriedade' : `o produtor${nProps ? ` e ${nProps} propriedade(s) dele` : ''}`} como excluído(a). Deixará de aparecer nas buscas e no "Baixar dados para o campo". Nada é apagado da planilha e tudo fica registrado no Histórico de Alterações.</p>
+      ${alertaHtml}
+      <p class="pn-dlg-erro" id="pn-ep-erro" role="alert"></p>
+      <div class="pn-dlg-botoes">
+        <button type="button" class="pn-btn" id="pn-ep-cancelar">Cancelar</button>
+        <button type="submit" class="pn-btn pn-btn-encerrar pn-btn-perigo" id="pn-ep-confirmar">Confirmar exclusão</button>
+      </div>
+    </form>`;
+    document.body.appendChild(dlg);
+    const q = id => dlg.querySelector('#' + id);
+    q('pn-ep-cancelar').onclick = () => dlg.close();
+    dlg.querySelector('form').addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const b = q('pn-ep-confirmar'); b.disabled = true; q('pn-ep-erro').textContent = '';
+      const excluirVinculos = !!(q('pn-ep-vinculos') && q('pn-ep-vinculos').checked);
+      const payload = {
+        action: 'painelPceExcluirProdutor',
+        doc: prod.doc || '',
+        propriedadeId: prod.propriedadeId || '',
+        confirmarComVinculos: temVinc,
+        excluirVinculos
+      };
+      try {
+        const res = await P.chamar(payload);
+        dlg.close();
+        if (onOk) onOk(res);
+      } catch (e) {
+        if (!P.logado) return;
+        q('pn-ep-erro').textContent = e.message || 'Não foi possível excluir.';
+        b.disabled = false;
+      }
+    });
+    dlg.addEventListener('close', () => dlg.remove());
+    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+  }
+
+  function renderProdutores(c, f, jaCarregado) {
+    // preserva o seletor de visões e substitui apenas o corpo abaixo dele
+    let corpo = c.querySelector('#pn-pce-produtores');
+    if (!corpo) { corpo = P.el('div', ''); corpo.id = 'pn-pce-produtores'; c.appendChild(corpo); }
+    corpo.innerHTML = '';
+    const mun = f && f.local && f.local.tipo === 'municipio' ? f.local.valor : '';
+    const sec = P.secao(corpo, 'Produtores cadastrados',
+      'Exclusão lógica (somente gerência): marca o produtor e as propriedades dele (ou propriedades sem documento) como excluídos, sem apagar linhas da planilha. Quando houver registros ligados, o painel exibe alerta e permite escolher se também exclui os vínculos.' + (mun ? ` Filtrado por município: ${mun}.` : ''));
+    const bar = P.el('form', 'pn-mon-acoes');
+    bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px';
+    bar.innerHTML = `<input type="search" id="pn-prod-busca" placeholder="Buscar por nome, CPF/CNPJ, propriedade, servidor ou 'sem documento'…" aria-label="Buscar produtor" value="${esc(ST_PROD.q)}" style="flex:1;min-width:220px;padding:8px 10px;border:1px solid var(--borda,#cbd5e1);border-radius:8px">
+      <button type="submit" class="pn-btn pn-btn-prim" id="pn-prod-buscar">Buscar</button>
+      ${ST_PROD.q ? '<button type="button" class="pn-btn" id="pn-prod-limpar">Limpar</button>' : ''}`;
+    sec.appendChild(bar);
+    bar.addEventListener('submit', ev => {
+      ev.preventDefault();
+      ST_PROD.q = bar.querySelector('#pn-prod-busca').value.trim();
+      ST_PROD.aviso = '';
+      carregarProdutores(c, f, true);
+    });
+    const bLimpar = bar.querySelector('#pn-prod-limpar');
+    if (bLimpar) bLimpar.onclick = () => { ST_PROD.q = ''; ST_PROD.aviso = ''; carregarProdutores(c, f, true); };
+
+    if (ST_PROD.aviso) {
+      const av = P.el('p', 'pn-sub', esc(ST_PROD.aviso));
+      av.style.color = 'var(--bom, #15803d)'; av.setAttribute('role', 'status');
+      sec.appendChild(av);
+    }
+    if (ST_PROD.erro) {
+      const er = P.el('p', 'pn-dlg-erro', esc(ST_PROD.erro));
+      er.setAttribute('role', 'alert');
+      sec.appendChild(er);
+    }
+    if (!jaCarregado && (ST_PROD.lista === null || ST_PROD.mun !== mun)) {
+      sec.appendChild(P.el('p', 'pn-sub', 'Carregando produtores…'));
+      carregarProdutores(c, f, true);
+      return;
+    }
+    if (ST_PROD.carregando) {
+      sec.appendChild(P.el('p', 'pn-sub', 'Buscando produtores…'));
+      return;
+    }
+    const prods = ST_PROD.lista || [];
+    const sub = P.el('p', 'pn-sub', `${fmt.int(ST_PROD.total)} cadastro(s) encontrado(s)` + (ST_PROD.total > prods.length ? ` (mostrando os primeiros ${prods.length})` : '') + '.');
+    sec.appendChild(sub);
+
+    const wrap = P.el('div', 'pn-tab');
+    const rolo = P.el('div', 'pn-tab-rolo');
+    const tbl = P.el('table', '');
+    tbl.innerHTML = `<thead><tr><th>Produtor / Propriedade</th><th>CPF / CNPJ</th><th>Município</th><th>Propriedades</th><th>Cadastrado por</th><th>Quando</th><th>Vínculos</th><th>Ação</th></tr></thead><tbody></tbody>`;
+    const tb = tbl.querySelector('tbody');
+    if (!prods.length) {
+      tb.innerHTML = '<tr><td colspan="8" class="pn-sub">Nenhum produtor ou propriedade ativa encontrada.</td></tr>';
+    } else {
+      prods.forEach(prod => {
+        const tr = P.el('tr', '');
+        const propsTxt = (prod.propriedades || []).map(p => p.nome || p.codigo || 'Sem nome').join(', ') || '—';
+        const temVinc = prod.vinculos && prod.vinculos.total > 0;
+        const vincHtml = temVinc ? selo('atencao', prod.vinculos.resumo) : '<span class="pn-sub">Nenhum</span>';
+        const docHtml = prod.semDoc ? selo('atencao', 'Sem documento') : esc(fmtDoc(prod.doc));
+        tr.innerHTML = `<td><strong>${esc(prod.nome || 'Sem nome')}</strong></td>
+          <td>${docHtml}</td>
+          <td>${esc(prod.municipio || '—')}</td>
+          <td>${esc(propsTxt)}</td>
+          <td>${esc(prod.usuario || '—')}</td>
+          <td>${esc(prod.criadoEm ? fmt.dataHora(prod.criadoEm) : '—')}</td>
+          <td>${vincHtml}</td>
+          <td></td>`;
+        const btn = P.el('button', 'pn-btn pn-btn-mini pn-btn-encerrar', prod.semDoc ? 'Excluir propriedade' : 'Excluir produtor');
+        btn.type = 'button';
+        btn.dataset.excluirProdutor = prod.doc || prod.propriedadeId;
+        if (temVinc) btn.title = 'Possui registros ligados: ' + prod.vinculos.resumo;
+        btn.onclick = () => dialogoExcluirProdutor(prod, res => {
+          const nv = res && res.vinculosExcluidos ? ` e ${res.vinculosExcluidos} registro(s) ligado(s)` : '';
+          ST_PROD.aviso = `"${prod.nome || fmtDoc(prod.doc)}" excluído(a)${nv} com sucesso.`;
+          carregarProdutores(c, f, true);
+        });
+        tr.lastElementChild.appendChild(btn);
+        tb.appendChild(tr);
+      });
+    }
+    rolo.appendChild(tbl);
+    wrap.appendChild(rolo);
+    sec.appendChild(wrap);
   }
 
   P.registrarAba({ id: 'pce', titulo: 'PCE', render, indicadores, calculos,

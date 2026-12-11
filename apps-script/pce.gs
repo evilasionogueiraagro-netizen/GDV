@@ -954,6 +954,7 @@ function vinculosProdutor_(doc, propIds) {
 /** Painel → PCE → Produtores: lista produtores ativos (e propriedades sem documento válido) com filtro opcional. Só gerência. */
 function painelPceProdutores(token, req) {
   adminDoToken_(token, true);
+  if (!USUARIO_ATUAL_ || !USUARIO_ATUAL_.modulos || !USUARIO_ATUAL_.modulos.pce) throw new Error('Sem autorização para o módulo PCE.');
   const q = String((req && req.q) || '').trim().slice(0, 80);
   const t = normPub_(q), d = digitos_(q), pal = t.split(' ').filter(Boolean);
   const mun = normPub_(String((req && req.municipio) || '').slice(0, 80));
@@ -1056,6 +1057,7 @@ function painelPceProdutores(token, req) {
  */
 function painelPceExcluirProdutor(token, req) {
   const admin = adminDoToken_(token, true);
+  if (!USUARIO_ATUAL_ || !USUARIO_ATUAL_.modulos || !USUARIO_ATUAL_.modulos.pce) throw new Error('Sem autorização para o módulo PCE.');
   const doc = digitos_(req && req.doc);
   const propIdReq = String((req && req.propriedadeId) || '').trim().slice(0, 64);
   const temDoc = !!(doc && docValido_(doc));

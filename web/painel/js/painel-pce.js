@@ -149,7 +149,7 @@
   const LS_VISAO = 'pn.pce.visao';
   const lerVisao = () => { try { return localStorage.getItem(LS_VISAO) || ''; } catch (e) { return ''; } };
   function seletor(c) {
-    const vs = VISOES.filter(([v]) => v === 'indicadores' || (v === 'produtores' ? P.gerencia : (P.temPermissao('pce') && window.PainelPceCatalogo)));
+    const vs = VISOES.filter(([v]) => v === 'indicadores' || (v === 'produtores' ? (P.gerencia && P.temPermissao('pce')) : (P.temPermissao('pce') && window.PainelPceCatalogo)));
     let atual = lerVisao(); if (!vs.some(([v]) => v === atual)) atual = 'indicadores';
     if (vs.length > 1) {
       const s = P.el('div', 'pn-pce-sub'); s.setAttribute('role', 'tablist'); s.setAttribute('aria-label', 'Visões do PCE');

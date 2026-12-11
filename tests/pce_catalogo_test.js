@@ -93,7 +93,7 @@ const pragasDe = (cat, culturaId) => {
     return { pg, cx };
   };
   let { pg: G, cx: cg } = await abrir(g);
-  ok((await G.$$eval('.pn-pce-sub [data-pce-visao]', l => l.map(x => x.textContent))).join() === 'Indicadores e mapa,Culturas,Doenças e pragas', 'seletor com as três visões');
+  ok((await G.$$eval('.pn-pce-sub [data-pce-visao]', l => l.map(x => x.textContent))).join() === 'Indicadores e mapa,Culturas,Doenças e pragas,Produtores', 'seletor com as quatro visões (incluindo Produtores para gerência + PCE)');
   await G.click('[data-pce-visao=culturas]'); await G.waitForSelector('.pn-cat-cabeca');
   ok(/Culturas/.test(await G.textContent('.pn-cat-cabeca h2')) && await G.isVisible('.pn-cat-cabeca .pn-btn-prim'), 'Culturas: título, linha e "+ Nova cultura" (gerência + PCE)');
   ok((await G.$$eval('.pn-cat-grupo', l => l.map(x => x.textContent))).slice(0, 2).join() === 'Citros,Bananeira', 'lista agrupada por família');

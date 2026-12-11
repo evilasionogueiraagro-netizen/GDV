@@ -296,8 +296,16 @@ const Sync = (() => {
     pessoa: pessoa ? limpo(pessoa) : undefined, propriedade: propriedade ? limpo(propriedade) : undefined }, 20000);
   /** Cadastro do produtor (pessoa + propriedades) e nº de levantamentos/termos, consultados no servidor. */
   const pceConsultar = doc => chamar({ action: 'pceConsultar', doc }, 15000);
-  /** Busca de produtor por texto na planilha (nome, propriedade, código ou parte do CPF/CNPJ), com município opcional. */
-  const pceBuscarTexto = (q, municipio) => chamar({ action: 'pceBuscarTexto', q, municipio: municipio || '' }, 20000);
+  /** Busca paginada de produtores na planilha (q, municipio, programa, situacao, servidor, pular, limite). Aceita objeto ou (q, municipio). */
+  const pceBuscarTexto = (qOuFiltros, municipio) => {
+    const body = (qOuFiltros && typeof qOuFiltros === 'object')
+      ? { action: 'pceBuscarTexto', q: qOuFiltros.q || '', municipio: qOuFiltros.municipio || '',
+          programa: qOuFiltros.programa || '', situacao: qOuFiltros.situacao || '',
+          servidor: qOuFiltros.servidor || '', pular: Number(qOuFiltros.pular) || 0,
+          limite: Number(qOuFiltros.limite) || 25 }
+      : { action: 'pceBuscarTexto', q: qOuFiltros || '', municipio: municipio || '' };
+    return chamar(body, 20000);
+  };
   /** Termos de Fiscalização ('termo') ou Cadastros ('cadastro') de TODOS os servidores, uma página por vez (filtros: q, municipio, de, ate, pular). Só online. */
   const pceTermosBuscar = (tipo, filtros) => chamar({ action: 'pceTermosBuscar', tipo, ...(filtros || {}) }, 20000);
   /** Um Termo/Cadastro completo (de qualquer servidor) com o produtor e a propriedade, para abrir, imprimir ou editar. */

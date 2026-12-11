@@ -262,36 +262,152 @@ function pceConsultar_(req, usuario) {
   };
 }
 
-const BUSCA_PCE_MAX = 20;                       // produtores devolvidos por busca de texto
+const BUSCA_PCE_PADRAO = 25;                    // produtores devolvidos por página
+const BUSCA_PCE_TETO = 50;                      // teto imposto pelo servidor
+const SITUACOES_BUSCA_PCE_ = ['com_visita', 'sem_visita', 'sem_visita_ano', 'com_cadastro', 'sem_cadastro'];
+const CULTURA_PROGRAMA_PCE_ = {
+  laranja: 'citros', limao: 'citros', tangerina: 'citros', pomelo: 'citros', citros: 'citros',
+  banana: 'banana', bananeira: 'banana',
+  cacau: 'moniliase', cupuacu: 'moniliase', herrania: 'moniliase', cacaui: 'moniliase', cupui: 'moniliase', macambo: 'moniliase',
+  mandioca: 'mandioca', soja: 'soja'
+};
+
+/** Programas inferidos dos frutos cadastrados na propriedade (para o filtro por programa achar quem ainda não tem ficha/termo). */
+function programasDosFrutos_(frutosRaw) {
+  const lista = lerJSONSeguro_(frutosRaw, []), out = {};
+  if (!Array.isArray(lista)) return out;
+  lista.forEach(function (f) {
+    if (!f || Number(f.excluido) === 1) return;
+    const mod = normPub_(f.modelo || '').replace(/ /g, '');
+    if (mod && PROGRAMAS_PCE.indexOf(mod) >= 0) { out[mod] = 1; return; }
+    const c = normPub_(f.cultura || '').replace(/ /g, '');
+    if (CULTURA_PROGRAMA_PCE_[c]) out[CULTURA_PROGRAMA_PCE_[c]] = 1;
+  });
+  return out;
+}
 
 /**
- * Busca de produtor por texto (nome do produtor, nome ou código da propriedade, ou parte do CPF/CNPJ), para gerar Termo de quem não está
- * no aparelho. Todas as palavras têm de aparecer (sem acento/maiúsculas); município opcional. Devolve só o que identifica o produtor e as
- * propriedades dele que casaram: o cadastro completo vem depois, pelo pceConsultar. Cada busca fica na aba Consultas (quem, quando, texto).
+ * Busca paginada de produtores na planilha com filtros (texto, município, programa, situação e servidor).
+ * Exige ao menos 1 filtro ou texto >= 3 letras/números (impede varredura irrestrita). Devolve projeção mínima
+ * (nome, documento e resumo das propriedades): o cadastro completo vem depois, pelo pceConsultar.
+ * Paginação: pular + limite (padrão 25, teto 50). Auditoria em Consultas registrada apenas na 1ª página (pular === 0).
  */
 function pceBuscarTexto_(req, usuario) {
   const q = String(req.q || '').trim().slice(0, 80), t = normPub_(q), d = digitos_(q), pal = t.split(' ').filter(Boolean);
-  if (t.length < 3 && d.length < 3) throw new Error('Digite pelo menos 3 letras ou números para buscar.');
   const mun = normPub_(String(req.municipio || '').slice(0, 80));
-  const casa = function (txt) { return pal.length > 0 && pal.every(function (w) { return txt.indexOf(w) >= 0; }); };
-  const nomes = {};
-  lerLeitura_('Pessoas').forEach(function (p) { const k = digitos_(p.id); if (k && docValido_(k)) nomes[k] = String(p.nome || ''); });
+  const progBruto = normPub_(String(req.programa || '').slice(0, 40)).replace(/ /g, '');
+  const prog = PROGRAMAS_PCE.indexOf(progBruto) >= 0 ? progBruto : '';
+  const sitBruto = String(req.situacao || '').trim().toLowerCase().slice(0, 40);
+  const sit = SITUACOES_BUSCA_PCE_.indexOf(sitBruto) >= 0 ? sitBruto : '';
+  const serv = normPub_(String(req.servidor || '').slice(0, 80)), servPal = serv.split(' ').filter(Boolean);
+  const temFiltro = !!(mun || prog || sit || servPal.length);
+  const temTexto = t.length >= 3 || d.length >= 3;
+  if (!temFiltro && !temTexto) throw new Error('Digite pelo menos 3 letras ou números, ou escolha um filtro para buscar.');
+  const pular = Math.max(0, Math.floor(Number(req.pular) || 0));
+  const limReq = Math.floor(Number(req.limite) || 0);
+  const limite = limReq > 0 ? Math.min(BUSCA_PCE_TETO, limReq) : BUSCA_PCE_PADRAO;
+  const casa = function (txt) { return !pal.length || pal.every(function (w) { return txt.indexOf(w) >= 0; }); };
+  const nomes = {}, pessoasUsr = {};
+  lerLeitura_('Pessoas').forEach(function (p) {
+    if (Number(p.excluido) === 1) return;
+    const k = digitos_(p.id);
+    if (k && docValido_(k)) { nomes[k] = String(p.nome || ''); if (p.usuario) pessoasUsr[k] = String(p.usuario); }
+  });
+  const precisaCruzamento = !!(prog || sit || servPal.length);
+  const progsPorDoc = {}, visitaPorDoc = {}, cadPorDoc = {}, servPorDoc = {};
+  const addProg = function (doc, v) {
+    const k = normPub_(v || '').replace(/ /g, '');
+    if (!doc || !k || PROGRAMAS_PCE.indexOf(k) < 0) return;
+    (progsPorDoc[doc] = progsPorDoc[doc] || {})[k] = 1;
+  };
+  const addServ = function (doc, v) {
+    const s = normPub_(v || '');
+    if (!doc || !s) return;
+    servPorDoc[doc] = servPorDoc[doc] ? (servPorDoc[doc] + ' ' + s) : s;
+  };
+  if (precisaCruzamento) {
+    Object.keys(pessoasUsr).forEach(function (doc) { addServ(doc, pessoasUsr[doc]); });
+    const anoAtual = String(new Date().getFullYear());
+    lerLeitura_('CadastrosPCE').forEach(function (r) {
+      if (!r.id || Number(r.excluido) === 1) return;
+      const doc = digitos_(r.doc); if (!doc || !docValido_(doc)) return;
+      cadPorDoc[doc] = 1;
+      addProg(doc, r.programa || 'moniliase');
+      addServ(doc, r.servidor); addServ(doc, r.usuario);
+    });
+    lerLeitura_('TermosPCE').forEach(function (r) {
+      if (!r.id || Number(r.excluido) === 1 || Number(r.cancelado) === 1) return;
+      const doc = digitos_(r.doc); if (!doc || !docValido_(doc)) return;
+      const v = visitaPorDoc[doc] || (visitaPorDoc[doc] = { tem: false, ano: false });
+      v.tem = true; if (String(r.data || '').slice(0, 4) === anoAtual) v.ano = true;
+      addProg(doc, r.programa); addProg(doc, r.programaVisita);
+      addServ(doc, r.servidor); addServ(doc, r.usuario);
+    });
+    lerLeitura_('Levantamentos').forEach(function (r) {
+      if (!r.id || Number(r.excluido) === 1) return;
+      const doc = digitos_(r.doc); if (!doc || !docValido_(doc)) return;
+      const v = visitaPorDoc[doc] || (visitaPorDoc[doc] = { tem: false, ano: false });
+      v.tem = true; if (String(r.data || '').slice(0, 4) === anoAtual) v.ano = true;
+      addServ(doc, r.servidor); addServ(doc, r.usuario);
+    });
+  }
   const por = {}, ordem = [];
   const item = function (doc) { if (!por[doc]) { por[doc] = { doc: doc, nome: nomes[doc] || '', propriedades: [] }; ordem.push(doc); } return por[doc]; };
   lerLeitura_('Propriedades').forEach(function (p) {
     const doc = digitos_(p.doc);
-    if (!p.id || !doc || !docValido_(doc) || p.excluido === 1 || (mun && normPub_(p.municipio) !== mun)) return;
-    const bate = casa(normPub_([p.nome, p.codigo, nomes[doc]].join(' '))) || (d.length >= 3 && (doc.indexOf(d) >= 0 || digitos_(p.codigo).indexOf(d) >= 0));
+    if (!p.id || !doc || !docValido_(doc) || Number(p.excluido) === 1) return;
+    if (precisaCruzamento) {
+      addServ(doc, p.usuario);
+      const pf = programasDosFrutos_(p.frutos);
+      Object.keys(pf).forEach(function (k) { addProg(doc, k); });
+    }
+    if (mun && normPub_(p.municipio) !== mun) return;
+    const bate = (!pal.length && d.length < 3)
+      || casa(normPub_([p.nome, p.codigo, nomes[doc]].join(' ')))
+      || (d.length >= 3 && (doc.indexOf(d) >= 0 || digitos_(p.codigo).indexOf(d) >= 0));
     if (bate) item(doc).propriedades.push({ id: p.id, nome: p.nome, codigo: p.codigo, municipio: p.municipio });
   });
   if (!mun) {                                                       // produtor sem propriedade cadastrada: só aparece na busca sem município
-    Object.keys(nomes).forEach(function (doc) { if (!por[doc] && (casa(normPub_(nomes[doc])) || (d.length >= 3 && doc.indexOf(d) >= 0))) item(doc); });
+    Object.keys(nomes).forEach(function (doc) {
+      if (por[doc]) return;
+      const bate = (!pal.length && d.length < 3) || casa(normPub_(nomes[doc])) || (d.length >= 3 && doc.indexOf(d) >= 0);
+      if (bate) item(doc);
+    });
   }
-  const todos = ordem.map(function (k) { return por[k]; })
-    .sort(function (a, b) { return normPub_(a.nome || (a.propriedades[0] || {}).nome).localeCompare(normPub_(b.nome || (b.propriedades[0] || {}).nome)); });
-  const c = aba_('Consultas');
-  acrescentarLinhas_(c, [[Date.now(), usuario, '', '', ('PCE busca: ' + (d.length >= 3 && !pal.length ? '(número)' : t) + ' (' + todos.length + ')').slice(0, 480)]]);
-  return { ok: true, resultados: todos.slice(0, BUSCA_PCE_MAX), total: todos.length };
+  const todos = ordem.map(function (k) { return por[k]; }).filter(function (x) {
+    const doc = x.doc;
+    if (prog && !(progsPorDoc[doc] && progsPorDoc[doc][prog])) return false;
+    if (sit) {
+      const v = visitaPorDoc[doc] || {};
+      if (sit === 'com_visita' && !v.tem) return false;
+      if (sit === 'sem_visita' && v.tem) return false;
+      if (sit === 'sem_visita_ano' && v.ano) return false;
+      if (sit === 'com_cadastro' && !cadPorDoc[doc]) return false;
+      if (sit === 'sem_cadastro' && cadPorDoc[doc]) return false;
+    }
+    if (servPal.length) {
+      const txt = servPorDoc[doc] || '';
+      if (!servPal.every(function (w) { return txt.indexOf(w) >= 0; })) return false;
+    }
+    return true;
+  }).sort(function (a, b) {
+    return normPub_(a.nome || (a.propriedades[0] || {}).nome).localeCompare(normPub_(b.nome || (b.propriedades[0] || {}).nome))
+      || String(a.doc).localeCompare(String(b.doc));
+  });
+  const pagina = todos.slice(pular, pular + limite);
+  const temMais = (pular + pagina.length) < todos.length;
+  if (pular === 0) {
+    const filtrosTxt = [];
+    if (mun) filtrosTxt.push('mun=' + mun);
+    if (prog) filtrosTxt.push('prog=' + prog);
+    if (sit) filtrosTxt.push('sit=' + sit);
+    if (serv) filtrosTxt.push('serv=' + serv);
+    const resumoQ = d.length >= 3 && !pal.length ? '(número)' : t;
+    const desc = [resumoQ, filtrosTxt.length ? '[' + filtrosTxt.join(', ') + ']' : ''].filter(Boolean).join(' ');
+    const c = aba_('Consultas');
+    acrescentarLinhas_(c, [[Date.now(), usuario, '', '', ('PCE busca: ' + desc + ' (' + todos.length + ')').slice(0, 480)]]);
+  }
+  return { ok: true, resultados: pagina, total: todos.length, pular: pular, limite: limite, temMais: temMais };
 }
 
 /* ---------- PCE em campo: dados do(s) município(s) para consultar sem internet ---------- */

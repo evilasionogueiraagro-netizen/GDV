@@ -176,6 +176,23 @@ nav button span { font-size:9.5px; } nav button.on { color:var(--link); font-wei
 .campo-muns input, .pce-enviar-lista input { width:auto; }
 .campo-lgpd { color:var(--atencao-txt) !important; }
 .campo-busca { border:1px dashed var(--grade); border-radius:10px; padding:0 10px 4px; margin-bottom:6px; background:var(--sf2); }
+.campo-novo-topo { margin:0 0 12px !important; }
+.campo-busca-form { margin-bottom:10px; }
+.campo-busca-rot { margin-top:4px; }
+.campo-rot { display:inline-flex; align-items:center; gap:6px; font-weight:500; }
+.campo-busca-linha { display:flex; align-items:stretch; gap:8px; margin-top:4px; }
+.campo-busca-linha input { flex:1; min-width:0; margin:0; }
+.campo-btn-buscar { width:auto !important; margin:0 !important; padding:10px 14px !important; white-space:nowrap; flex-shrink:0; font-size:15px !important; }
+.campo-filtros { margin:8px 0 4px; border:1px solid var(--grade); border-radius:8px; background:var(--sf2); }
+.campo-filtros-topo { list-style:none; cursor:pointer; padding:10px 12px; font-size:14px; font-weight:600; color:var(--ink2); display:flex; align-items:center; justify-content:space-between; }
+.campo-filtros-topo::-webkit-details-marker { display:none; }
+.campo-filtros-topo::after { content:"▾"; font-size:13px; color:var(--mut); }
+.campo-filtros[open] .campo-filtros-topo::after { content:"▴"; }
+.campo-filtros-badge { display:inline-flex; align-items:center; justify-content:center; min-width:20px; height:20px; padding:0 6px; margin-left:6px; border-radius:999px; background:var(--marca2); color:#fff; font-size:12px; font-weight:700; }
+.campo-filtros-corpo { padding:0 12px 12px; border-top:1px solid var(--grade); }
+.campo-filtros-corpo label { margin:8px 0 0; }
+.campo-limpar-filtros { margin-top:10px; }
+.campo-mais { margin:6px 0 8px !important; font-size:14px !important; padding:10px 12px !important; }
 .campo-res { list-style:none; margin:0 0 8px; padding:0; max-height:300px; overflow:auto; }
 .campo-res-item { display:block; width:100%; text-align:left; background:var(--sf); border:1px solid var(--grade); border-radius:8px; padding:8px 10px; margin:4px 0; font:inherit; cursor:pointer; color:var(--ink); }
 .campo-res-item small { display:block; color:var(--mut); font-size:12.5px; }

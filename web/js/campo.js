@@ -10,7 +10,21 @@ const Campo = (() => {
   const norm = s => semAcento(s).toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
   const digitos = v => String(v || '').replace(/\D/g, '');
   const INTERVALO_MS = 6 * 3600e3;                                       // atualização automática: no máximo 1x a cada 6 h
-  const MOSTRAR = 30;                                                   // produtores listados de uma vez
+  const PAGINA = 25;                                                    // produtores listados por página (local e planilha)
+  const SITUACOES_BUSCA = [
+    ['com_visita', 'Com visita registrada'],
+    ['sem_visita', 'Sem visita registrada'],
+    ['sem_visita_ano', 'Sem visita neste ano'],
+    ['com_cadastro', 'Com cadastro de imóvel'],
+    ['sem_cadastro', 'Sem cadastro de imóvel']
+  ];
+  const PROGRAMAS_BUSCA = Object.entries((P.cadastros && P.cadastros.rotulos) || { moniliase: 'Monilíase', citros: 'Citros', banana: 'Banana', mandioca: 'Mandioca', soja: 'Soja', propriedade: 'Propriedade' });
+  const CULTURA_MODELO = (() => {
+    const mapa = {};
+    Object.entries((P.fichas && P.fichas.culturaModelo) || {}).forEach(([k, v]) => { mapa[norm(k).replace(/ /g, '')] = v; });
+    return mapa;
+  })();
+  const lerJSON = (v, pad) => { if (Array.isArray(v)) return v; try { return JSON.parse(v) || pad; } catch (e) { return pad; } };
   const fmtDH = ms => { const d = new Date(Number(ms) || 0); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
   const fmtDoc = d => (d.length === 11 ? d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : d.length === 14 ? d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5') : d);
   const online = () => navigator.onLine && Sync.ativado();
@@ -176,113 +190,252 @@ const Campo = (() => {
       <small>${esc([fmtDoc(x.doc), x.props.map(p => p.nome || p.codigo).filter(Boolean).slice(0, 2).join(', ') || 'sem propriedade cadastrada', x.props[0] && x.props[0].municipio].filter(Boolean).join(' · '))}</small>
       ${x.pend ? `<small>${icone('sincronizar')} aguardando envio</small>` : ''}</button></li>`;
 
-  /** Busca na planilha (pceBuscarTexto) junto com a do aparelho, nas telas Produtores e Novo termo. Com internet, procura sozinha quando a
-   *  pessoa para de digitar e mostra só quem ainda não está no aparelho (abrir traz o cadastro completo pelo consultar). Sem internet, avisa
-   *  que só o aparelho foi consultado. Devolve atualizar(txt, municipio, docsDoAparelho), chamada a cada mudança da busca local. */
-  function buscaNaPlanilha(alvo) {
-    let tq = null, seq = 0;
-    const titulo = `<h4 class="pce-sub">Na planilha</h4>`;
-    const item = x => { const ps = x.propriedades || [];
-      return `<li><button type="button" class="campo-res-item" data-campo="trazer" data-cpf="${esc(digitos(x.doc))}"><b>${esc(x.nome || (ps[0] || {}).nome || 'Produtor sem nome')}</b>
-        <small>${esc([fmtDoc(digitos(x.doc)), ps.map(p => p.nome || p.codigo).filter(Boolean).slice(0, 2).join(', ') || 'sem propriedade cadastrada', (ps[0] || {}).municipio].filter(Boolean).join(' · '))}</small></button></li>`; };
-    return (txt, mun, docs) => {
-      clearTimeout(tq); const eu = ++seq;
-      if (norm(txt).length < 3 && digitos(txt).length < 3) { alvo.innerHTML = ''; return; }
-      if (!online()) { alvo.innerHTML = `<div class="tf-novo" id="campo-sem-internet">${icone('alerta')} Sem internet: a busca olhou só este aparelho. Com internet, ela procura também na planilha.</div>`; return; }
-      alvo.innerHTML = `${titulo}<p class="dica" style="text-align:left">Procurando na planilha…</p>`;
-      tq = setTimeout(async () => {
-        try {
-          const r = await Sync.pceBuscarTexto(txt, mun);
-          if (eu !== seq || !alvo.isConnected) return;
-          const l = (r.resultados || []).filter(x => !docs.has(digitos(x.doc)));
-          alvo.innerHTML = titulo + (l.length ? `<ul class="campo-res">${l.map(item).join('')}</ul>`
-              + (Number(r.total) > (r.resultados || []).length ? `<p class="dica" style="text-align:left">Mostrando ${(r.resultados || []).length} de ${Number(r.total)}. Escreva mais para afinar a busca.</p>` : '')
-            : `<p class="dica" style="text-align:left">${docs.size ? 'Nada além do que já está neste aparelho.' : 'Nenhum produtor encontrado na planilha. Cadastre como novo.'}</p>`);
-        } catch (e) {
-          if (eu !== seq || !alvo.isConnected) return;
-          alvo.innerHTML = `${titulo}<div class="tf-novo">${/a[cç][aã]o inv[aá]lida/i.test(e.message) ? 'A planilha ainda não tem esta busca: a gerência precisa atualizar o Code.gs.'
-            : (e.name === 'AbortError' || e.name === 'TypeError') ? 'Sem resposta da planilha. Confira a internet; a busca acima olhou só este aparelho.' : esc(e.message)}</div>`;
-        }
-      }, 800);                                                           // espera a pessoa parar de digitar: cada busca é uma chamada à planilha
+  /** Índices locais (programa, situação e servidor por CPF/CNPJ) para aplicar no aparelho os mesmos filtros da planilha. */
+  async function indicesLocais(todos) {
+    const progs = new Map(), visitas = new Map(), cads = new Set(), servs = new Map();
+    const anoAtual = String(new Date().getFullYear());
+    const addProg = (doc, v) => { const k = norm(v).replace(/ /g, '').toLowerCase(); if (!doc || !k) return; if (!progs.has(doc)) progs.set(doc, new Set()); progs.get(doc).add(k); };
+    const addServ = (doc, v) => { const s = norm(v); if (!doc || !s) return; servs.set(doc, servs.has(doc) ? (servs.get(doc) + ' ' + s) : s); };
+    const addVisita = (doc, data) => {
+      if (!doc) return;
+      const v = visitas.get(doc) || { tem: false, ano: false };
+      v.tem = true; if (String(data || '').slice(0, 4) === anoAtual) v.ano = true;
+      visitas.set(doc, v);
     };
+    todos.forEach(x => {
+      if (x.pessoa && x.pessoa.usuario) addServ(x.doc, x.pessoa.usuario);
+      x.props.forEach(p => {
+        if (p.usuario) addServ(x.doc, p.usuario);
+        lerJSON(p.frutos, []).forEach(f => {
+          if (!f || Number(f.excluido) === 1) return;
+          if (f.modelo) addProg(x.doc, f.modelo);
+          else { const m = CULTURA_MODELO[norm(f.cultura || '').replace(/ /g, '')]; if (m) addProg(x.doc, m); }
+        });
+        (p.cadastrosPce || []).forEach(c => { cads.add(x.doc); addProg(x.doc, c.programa || 'moniliase'); });
+        if (p.ultimoTermoPce) addVisita(x.doc, p.ultimoTermoPce.data);
+      });
+    });
+    (await Store.todos('cadastrosPce')).filter(r => !r.excluido).forEach(r => {
+      const doc = digitos(r.doc); if (!doc) return;
+      cads.add(doc); addProg(doc, r.programa || 'moniliase'); addServ(doc, r.servidor); addServ(doc, r.usuario);
+    });
+    (await Store.todos('termosPce')).filter(r => !r.excluido && !r.cancelado).forEach(r => {
+      const doc = digitos(r.doc); if (!doc) return;
+      addVisita(doc, r.data); addProg(doc, r.programa); addProg(doc, r.programaVisita); addServ(doc, r.servidor); addServ(doc, r.usuario);
+    });
+    (await Store.todos('levantamentos')).filter(r => !r.excluido).forEach(r => {
+      const doc = digitos(r.doc); if (!doc) return;
+      addVisita(doc, r.data); addServ(doc, r.servidor); addServ(doc, r.usuario);
+    });
+    return { progs, visitas, cads, servs };
+  }
+
+  /** Formulário de busca (texto + botão Buscar/Enter + bloco recolhível Filtros), compartilhado por Produtores e Novo Termo. */
+  function formBuscaHTML(pref) {
+    return `<form id="${pref}Form" class="campo-busca-form" autocomplete="off">
+      <label class="campo-busca-rot"><span class="campo-rot">${icone('busca')} Pesquisar</span>
+        <div class="campo-busca-linha">
+          <input id="${pref}Q" type="search" autocomplete="off" inputmode="search" maxlength="80" placeholder="Nome, CPF/CNPJ, propriedade ou código">
+          <button class="botao campo-btn-buscar" type="submit" id="${pref}Buscar">${icone('busca')} Buscar</button>
+        </div>
+      </label>
+      <details class="campo-filtros" id="${pref}Filtros">
+        <summary class="campo-filtros-topo"><span>Filtros <span class="campo-filtros-badge" id="${pref}FiltrosQtd" hidden></span></span></summary>
+        <div class="campo-filtros-corpo">
+          <label>Município<select id="${pref}Mun"><option value="">Todos os municípios</option>${P.municipios.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('')}</select></label>
+          <div class="duas">
+            <label>Programa<select id="${pref}Prog"><option value="">Todos</option>${PROGRAMAS_BUSCA.map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join('')}</select></label>
+            <label>Situação<select id="${pref}Sit"><option value="">Todas</option>${SITUACOES_BUSCA.map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join('')}</select></label>
+          </div>
+          <label>Servidor<input id="${pref}Serv" type="text" autocomplete="off" maxlength="80" placeholder="Nome ou login do servidor"></label>
+          <button class="mini campo-limpar-filtros" type="button" id="${pref}Limpar" hidden>Limpar filtros</button>
+        </div>
+      </details>
+    </form>`;
+  }
+
+  /** Liga a busca local (imediata, paginada de 25 em 25) e a busca na planilha (sob demanda no botão Buscar/Enter, paginada com Carregar mais). */
+  function ligarBusca({ pref, todos, idx, saidaLocal, saidaSrv, mostrarPadrao }) {
+    const form = $('#' + pref + 'Form'), q = $('#' + pref + 'Q'), selMun = $('#' + pref + 'Mun');
+    const selProg = $('#' + pref + 'Prog'), selSit = $('#' + pref + 'Sit'), inpServ = $('#' + pref + 'Serv');
+    const badge = $('#' + pref + 'FiltrosQtd'), btnLimpar = $('#' + pref + 'Limpar');
+    let tq = null, seqLocal = 0, seqSrv = 0, limiteLocal = PAGINA;
+    let docsLocais = new Set(), pularSrv = 0, totalSrv = 0, temMaisSrv = false, acumSrv = [], docsSrv = new Set();
+
+    const itemSrv = x => {
+      const ps = x.propriedades || [];
+      return `<li><button type="button" class="campo-res-item" data-campo="trazer" data-cpf="${esc(digitos(x.doc))}"><b>${esc(x.nome || (ps[0] || {}).nome || 'Produtor sem nome')}</b>
+        <small>${esc([fmtDoc(digitos(x.doc)), ps.map(p => p.nome || p.codigo).filter(Boolean).slice(0, 2).join(', ') || 'sem propriedade cadastrada', (ps[0] || {}).municipio].filter(Boolean).join(' · '))}</small></button></li>`;
+    };
+    const lerFiltros = () => ({
+      q: q.value.trim(), municipio: selMun.value, programa: selProg.value,
+      situacao: selSit.value, servidor: inpServ.value.trim()
+    });
+    const atualizarBadge = f => {
+      const n = [f.municipio, f.programa, f.situacao, f.servidor].filter(Boolean).length;
+      if (badge) { badge.hidden = !n; badge.textContent = String(n); }
+      if (btnLimpar) btnLimpar.hidden = !n;
+    };
+    const limparRemoto = () => {
+      seqSrv++; pularSrv = 0; totalSrv = 0; temMaisSrv = false; acumSrv = []; docsSrv = new Set();
+      saidaSrv.innerHTML = '';
+    };
+    const casaLocal = (x, f, pal, d) => {
+      const mun = norm(f.municipio);
+      if (mun && !x.props.some(p => norm(p.municipio) === mun)) return false;
+      if (f.programa) { const ps = idx.progs.get(x.doc); if (!ps || !ps.has(f.programa)) return false; }
+      if (f.situacao) {
+        const v = idx.visitas.get(x.doc) || {};
+        if (f.situacao === 'com_visita' && !v.tem) return false;
+        if (f.situacao === 'sem_visita' && v.tem) return false;
+        if (f.situacao === 'sem_visita_ano' && v.ano) return false;
+        if (f.situacao === 'com_cadastro' && !idx.cads.has(x.doc)) return false;
+        if (f.situacao === 'sem_cadastro' && idx.cads.has(x.doc)) return false;
+      }
+      if (f.servidor) {
+        const sp = norm(f.servidor).split(' ').filter(Boolean), st = idx.servs.get(x.doc) || '';
+        if (sp.length && !sp.every(w => st.includes(w))) return false;
+      }
+      if (pal.length || d.length >= 3) {
+        const casaTxt = txt => pal.length > 0 && pal.every(w => txt.includes(w));
+        const nomePes = (x.pessoa && x.pessoa.nome) || '';
+        const bateProp = x.props.some(p => casaTxt(norm([p.nome, p.codigo, nomePes].join(' ')))
+          || (d.length >= 3 && (x.doc.includes(d) || digitos(p.codigo).includes(d))));
+        const batePes = casaTxt(norm(nomePes)) || (d.length >= 3 && x.doc.includes(d));
+        if (!bateProp && !batePes) return false;
+      }
+      return true;
+    };
+    const desenharLocal = () => {
+      const eu = ++seqLocal, f = lerFiltros();
+      atualizarBadge(f);
+      const t = norm(f.q), d = digitos(f.q), pal = t.split(' ').filter(Boolean);
+      const temFiltro = !!(f.municipio || f.programa || f.situacao || f.servidor);
+      const temBusca = t.length >= 2 || d.length >= 3 || temFiltro;
+      let filtrados = [];
+      if (temBusca || mostrarPadrao) {
+        filtrados = todos.filter(x => casaLocal(x, f, (t.length >= 2 || d.length >= 3 || temFiltro) ? pal : [], d));
+      }
+      if (eu !== seqLocal || !saidaLocal.isConnected) return;
+      docsLocais = new Set(filtrados.map(x => x.doc));
+      const visiveis = filtrados.slice(0, limiteLocal);
+      let extra = '';
+      if (!temBusca && !mostrarPadrao) {
+        extra = '<p class="dica" style="text-align:left">Digite ou escolha um filtro para buscar.</p>';
+      } else if (!visiveis.length) {
+        extra = online()
+          ? '<p class="dica" style="text-align:left">Nenhum produtor encontrado neste aparelho. Toque em Buscar para procurar na planilha.</p>'
+          : '<div class="tf-novo">Nenhum produtor encontrado neste aparelho. Baixe os dados do município (abaixo) ou cadastre como novo.</div>';
+      } else if (filtrados.length > visiveis.length) {
+        extra = `<button type="button" class="botao sec campo-mais" data-campo-mais="local">Carregar mais (mostrando ${visiveis.length} de ${filtrados.length})</button>`;
+      }
+      saidaLocal.innerHTML = `${visiveis.length ? `<ul class="campo-res">${visiveis.map(linhaProdutor).join('')}</ul>` : ''}${extra}`;
+    };
+    const renderRemoto = carregando => {
+      const titulo = '<h4 class="pce-sub">Na planilha</h4>';
+      if (carregando && !acumSrv.length) {
+        saidaSrv.innerHTML = `${titulo}<p class="dica" style="text-align:left">Procurando na planilha…</p>`;
+        return;
+      }
+      const listaHTML = acumSrv.length ? `<ul class="campo-res">${acumSrv.map(itemSrv).join('')}</ul>` : '';
+      const maisHTML = temMaisSrv
+        ? `<button type="button" class="botao sec campo-mais" data-campo-mais="srv" ${carregando ? 'disabled' : ''}>${carregando ? 'Carregando…' : `Carregar mais (mostrando ${pularSrv} de ${totalSrv})`}</button>`
+        : '';
+      const vazioHTML = !acumSrv.length && !temMaisSrv
+        ? `<p class="dica" style="text-align:left">${docsLocais.size ? 'Nada além do que já está neste aparelho.' : 'Nenhum produtor encontrado na planilha. Cadastre como novo.'}</p>`
+        : '';
+      saidaSrv.innerHTML = titulo + listaHTML + vazioHTML + maisHTML;
+    };
+    const buscarRemoto = async reset => {
+      const f = lerFiltros(), t = norm(f.q), d = digitos(f.q);
+      const temFiltro = !!(f.municipio || f.programa || f.situacao || f.servidor);
+      const temTexto = t.length >= 3 || d.length >= 3;
+      if (!temFiltro && !temTexto) {
+        saidaSrv.innerHTML = '<div class="tf-novo">Informe pelo menos 3 letras ou números, ou escolha um filtro para buscar na planilha.</div>';
+        return;
+      }
+      if (!online()) {
+        saidaSrv.innerHTML = `<div class="tf-novo" id="campo-sem-internet">${icone('alerta')} Sem internet: a busca olhou só este aparelho. Com internet, toque em Buscar para procurar também na planilha.</div>`;
+        return;
+      }
+      if (reset) { pularSrv = 0; totalSrv = 0; temMaisSrv = false; acumSrv = []; docsSrv = new Set(); }
+      const eu = ++seqSrv;
+      renderRemoto(true);
+      try {
+        const r = await Sync.pceBuscarTexto({ ...f, pular: pularSrv, limite: PAGINA });
+        if (eu !== seqSrv || !saidaSrv.isConnected) return;
+        const novos = r.resultados || [];
+        novos.forEach(x => {
+          const doc = digitos(x.doc);
+          if (!doc || docsLocais.has(doc) || docsSrv.has(doc)) return;
+          docsSrv.add(doc); acumSrv.push(x);
+        });
+        pularSrv += novos.length;
+        totalSrv = Number(r.total) || pularSrv;
+        temMaisSrv = !!r.temMais;
+        renderRemoto(false);
+      } catch (e) {
+        if (eu !== seqSrv || !saidaSrv.isConnected) return;
+        saidaSrv.innerHTML = `<h4 class="pce-sub">Na planilha</h4><div class="tf-novo">${/a[cç][aã]o inv[aá]lida/i.test(e.message)
+          ? 'A planilha ainda não tem esta busca: a gerência precisa atualizar o Code.gs.'
+          : (e.name === 'AbortError' || e.name === 'TypeError')
+            ? 'Sem resposta da planilha. Confira a internet; a busca acima olhou só este aparelho.' : esc(e.message)}</div>`;
+      }
+    };
+    const aoMudar = () => { limiteLocal = PAGINA; limparRemoto(); desenharLocal(); };
+    q.oninput = () => { clearTimeout(tq); tq = setTimeout(aoMudar, 150); };
+    inpServ.oninput = () => { clearTimeout(tq); tq = setTimeout(aoMudar, 150); };
+    selMun.onchange = aoMudar;
+    selProg.onchange = aoMudar;
+    selSit.onchange = aoMudar;
+    if (btnLimpar) btnLimpar.onclick = () => { selMun.value = ''; selProg.value = ''; selSit.value = ''; inpServ.value = ''; aoMudar(); };
+    form.onsubmit = e => { e.preventDefault(); clearTimeout(tq); desenharLocal(); buscarRemoto(true); };
+    saidaLocal.addEventListener('click', e => {
+      if (e.target.closest('[data-campo-mais="local"]')) { limiteLocal += PAGINA; desenharLocal(); }
+    });
+    saidaSrv.addEventListener('click', e => {
+      if (e.target.closest('[data-campo-mais="srv"]')) buscarRemoto(false);
+    });
+    desenharLocal();
   }
 
   async function telaProdutores() {
     const mostrar = tela();
     const s = await PCEUI.exigirServidor('pce', null, true); if (!s || !mostrar.viva()) return;
     const todos = (await produtores()).sort((a, b) => norm(nomeDe(a)).localeCompare(norm(nomeDe(b)))), baixados = await resumo();
+    const idx = await indicesLocais(todos);
     const podeAnt = PCEUI.podeAntigo(), dig = PCEUI.soDigitador(s) && podeAnt;
     if (!mostrar.viva()) return;
     mostrar(`<div class="card pce-serv"><div><b>${esc(s.nome)}</b><small>${dig ? 'Digitação de registros do papel' : esc(s.cargo) + ' · ' + esc(s.lotacao)}${s.matricula ? ' · Mat. ' + esc(s.matricula) : ''}</small></div>
         <button class="mini" data-pce="servidor" id="pce-meusdados">${icone('pessoa')} Meus dados</button></div>
+      <button class="botao campo-novo-topo" type="button" data-campo="novo" id="campo-novo">${icone('mais')} Novo produtor</button>
       <div class="card"><h3>${icone('pessoa')} Produtores</h3>
-        <label>Município<select id="campoMun"><option value="">Todos os municípios</option>${P.municipios.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('')}</select></label>
-        <label>Buscar por CPF/CNPJ, nome do produtor, propriedade ou código<input id="campoQ" type="search" autocomplete="off" inputmode="search" placeholder="ex.: 529.982.247-25 ou Sítio Boa Vista"></label>
-        <div id="campoRes" aria-live="polite"></div><div id="campoSrv" aria-live="polite"></div>
-        <button class="botao" type="button" data-campo="novo" id="campo-novo">${icone('mais')} Novo produtor</button></div>
+        ${formBuscaHTML('campo')}
+        <div id="campoRes" aria-live="polite"></div><div id="campoSrv" aria-live="polite"></div></div>
       <div class="card" id="campo-offline"><h3>${icone('baixar')} Dados para trabalhar sem internet</h3>
         <p class="dica" style="text-align:left" id="pce-campo-res">${baixados ? 'No aparelho: ' + esc(baixados) : 'Nenhum município baixado neste aparelho.'}</p>
         <button class="botao sec" type="button" data-v="pcecampo" id="pce-campo">${icone('baixar')} Baixar dados para o campo</button></div>`);
-    const q = $('#campoQ'), saida = $('#campoRes'), selMun = $('#campoMun'), planilha = buscaNaPlanilha($('#campoSrv'));
-    let tq = null, seq = 0;
-    const desenhar = async () => {
-      const eu = ++seq, txt = q.value.trim(), d = digitos(txt);
-      const mun = norm(selMun.value), base = mun ? todos.filter(x => x.props.some(p => norm(p.municipio) === mun)) : todos;   // filtro por município: produtores com propriedade nele
-      let lista;
-      if (txt.length < 2 && d.length < 3) lista = base.slice(0, MOSTRAR);
-      else {
-        const docs = new Set((await buscar(txt, 80)).map(r => digitos(r.prop ? r.prop.doc : r.pessoa.id)));
-        lista = base.filter(x => docs.has(x.doc)).slice(0, MOSTRAR);
-      }
-      if (eu !== seq || !saida.isConnected) return;
-      const cheio = txt.length < 2 && d.length < 3;
-      let extra = '';
-      if (!lista.length) extra = online() ? `<p class="dica" style="text-align:left">Nenhum produtor encontrado neste aparelho.</p>`   // com internet, a planilha responde logo abaixo
-        : `<div class="tf-novo">Nenhum produtor encontrado neste aparelho. Baixe os dados do município (abaixo) ou cadastre como novo.</div>`;
-      else if (cheio && base.length > MOSTRAR) extra = `<p class="dica">Mostrando ${MOSTRAR} de ${base.length} produtores${mun ? ' neste município' : ' neste aparelho'}. Digite para buscar.</p>`;
-      saida.innerHTML = `${lista.length ? `<ul class="campo-res">${lista.map(linhaProdutor).join('')}</ul>` : ''}${extra}`;
-      planilha(txt, selMun.value, new Set(lista.map(x => x.doc)));
-    };
-    q.oninput = () => { clearTimeout(tq); tq = setTimeout(() => desenhar().catch(() => {}), 200); };
-    selMun.onchange = () => desenhar().catch(() => {});
-    await desenhar();
+    ligarBusca({ pref: 'campo', todos, idx, saidaLocal: $('#campoRes'), saidaSrv: $('#campoSrv'), mostrarPadrao: true });
   }
 
   /* ================= tela: baixar dados para o campo ================= */
   /* ================= tela: novo Termo (aba Termos) ================= */
-  // Procura o produtor ou a propriedade para gerar o Termo: no aparelho e, com internet, na planilha (buscaNaPlanilha). Sem internet,
-  // avisa que só o aparelho foi consultado. O que vem da planilha é só a identificação: o cadastro completo chega pelo consultar(doc).
+  // Procura o produtor ou a propriedade para gerar o Termo: no aparelho (imediato) e, com internet, na planilha (botão Buscar / Enter).
+  // O que vem da planilha é só a identificação: o cadastro completo chega pelo consultar(doc).
   async function telaNovoTermo() {
     const mostrar = tela();
     const s = await PCEUI.exigirServidor('pcenovotermo', null, true); if (!s || !mostrar.viva()) return;
     if (!Sync.pode('pce') || PCEUI.soDigitador(s)) { toast('O Termo de campo é gerado por quem tem o módulo PCE e os dados de servidor.', true); return go('pcetermos'); }
     const todos = (await produtores()).sort((a, b) => norm(nomeDe(a)).localeCompare(norm(nomeDe(b))));
+    const idx = await indicesLocais(todos);
     if (!mostrar.viva()) return;
     mostrar(`<div class="card" id="pce-novotermo"><h3>${icone('formulario')} Novo Termo de Fiscalização</h3>
         <p class="dica" style="text-align:left">Procure o produtor ou a propriedade. Ao abrir, escolha “Nova visita” ou “Termos de Fiscalização” na propriedade.</p>
-        <label>Município<select id="ntMun"><option value="">Todos os municípios</option>${P.municipios.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('')}</select></label>
-        <label>Buscar por CPF/CNPJ, nome do produtor, propriedade ou código<input id="ntQ" type="search" autocomplete="off" inputmode="search"></label>
+        ${formBuscaHTML('nt')}
         <h4 class="pce-sub">Neste aparelho</h4><div id="ntLocal" aria-live="polite"></div>
         <div id="ntSrv" aria-live="polite"></div></div>
       <button class="botao sec" type="button" data-v="pcetermos">${icone('voltar')} Voltar aos termos</button>`);
-    const q = $('#ntQ'), selMun = $('#ntMun'), local = $('#ntLocal'), planilha = buscaNaPlanilha($('#ntSrv'));
-    let tq = null, seq = 0;
-    const desenhar = async () => {
-      const eu = ++seq, txt = q.value.trim(), d = digitos(txt), mun = norm(selMun.value);
-      const base = mun ? todos.filter(x => x.props.some(p => norm(p.municipio) === mun)) : todos;
-      let lista = [];
-      if (txt.length >= 2 || d.length >= 3) {
-        const docs = new Set((await buscar(txt, 80)).map(r => digitos(r.prop ? r.prop.doc : r.pessoa.id)));
-        lista = base.filter(x => docs.has(x.doc)).slice(0, MOSTRAR);
-      }
-      if (eu !== seq || !local.isConnected) return;
-      local.innerHTML = lista.length ? `<ul class="campo-res">${lista.map(linhaProdutor).join('')}</ul>`
-        : `<p class="dica" style="text-align:left">${txt.length >= 2 || d.length >= 3 ? 'Nenhum produtor encontrado neste aparelho.' : 'Digite para buscar.'}</p>`;
-      planilha(txt, selMun.value, new Set(lista.map(x => x.doc)));
-    };
-    q.oninput = () => { clearTimeout(tq); tq = setTimeout(() => desenhar().catch(() => {}), 200); };
-    selMun.onchange = () => desenhar().catch(() => {});
-    await desenhar();
+    ligarBusca({ pref: 'nt', todos, idx, saidaLocal: $('#ntLocal'), saidaSrv: $('#ntSrv'), mostrarPadrao: false });
   }
 
   async function telaBaixar() {

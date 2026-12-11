@@ -10,7 +10,7 @@ body { overflow-x: hidden; }
 .pn-status .pn-ponto { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #6ee7b7; margin-right: 6px; vertical-align: 1px; }
 .pn-status.erro .pn-ponto { background: #ffb3a8; }
 .pn-usuario { display: flex; align-items: center; gap: 8px; font-size: 13px; flex: none; }
-#pn-nome, #adm-nome { max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .95; font-weight: 500; }
+#pn-nome, #adm-nome { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .95; font-weight: 500; }
 .pn-btn-topo { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.45); color: #fff; border-radius: 8px; padding: 6px 11px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .pn-btn-topo:hover { background: rgba(255,255,255,.16); }
 a.pn-btn-topo { text-decoration: none; font-size: 13px; }   /* link "Manual" com a cara dos botões do topo */
@@ -306,6 +306,8 @@ body.tv .pn-tfaviso { display: none !important; }
 /* Aba Usuários (js/painel-usuarios.js): criar usuário, senha provisória, permissões e sessões */
 .pn-ac-grade { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 10px; align-items: start; }
 @media (min-width: 900px) { .pn-ac-grade { grid-template-columns: minmax(0, 380px) minmax(0, 1fr); } }
+.pn-us-col-dir { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.pn-us-col-dir > [data-msg="geral"]:empty { display: none; }
 .pn-ac-res { border-left: 4px solid var(--marca2); transition: opacity .25s ease, transform .25s ease; }
 .pn-ac-para { color: var(--ink2); font-size: 14px; overflow-wrap: anywhere; }
 .pn-ac-para b { color: var(--ink); }
@@ -700,6 +702,9 @@ body.tv .pn-erro { font-size: 2.1vh; padding: 1.4vh; }
 
 /* ---------- Aba Relatórios (Relatório GDV mensal/anual) ---------- */
 .pn-rg-topo .pn-conv-sel label[hidden] { display: none; }
+.pn-rg-topo .pn-conv-nome { margin-top: 14px; }
+.pn-rg-avisos .pn-alertas { background: color-mix(in srgb, var(--atencao) 12%, var(--sf)); border: 1px solid color-mix(in srgb, var(--atencao) 35%, var(--grade)); border-left: 4px solid var(--atencao); border-radius: 10px; padding: 4px 14px; }
+.pn-rg-avisos .pn-alerta { border-bottom-color: color-mix(in srgb, var(--atencao) 25%, var(--grade)); }
 .pn-rg-grupo, .pn-rg-lista { margin-bottom: 12px; }
 .pn-rg-tab table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .pn-rg-tab th, .pn-rg-tab td { padding: 5px 6px; border-bottom: 1px solid var(--grade); text-align: left; vertical-align: middle; }

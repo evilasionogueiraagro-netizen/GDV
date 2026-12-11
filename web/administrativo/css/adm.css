@@ -1,6 +1,15 @@
 /* Portal do Administrativo: complementos ao visual do painel (../painel/css/painel.css: cartões, abas, tabelas) sobre o design system (../../css/design.css). */
 .adm-login { max-width: 440px; }
 .adm-login .pn-sub { margin: 0 0 12px; }
+#adm-nome { max-width: 280px; }
+#adm-abas { max-width: none; margin: 0; padding: 8px 16px; gap: 6px; background: var(--sf); border-bottom: 1px solid var(--grade); }
+#adm-abas .pn-aba { border: 0; border-radius: 8px; padding: 7px 12px; font-size: 13.5px; font-weight: 500; color: var(--ink2); }
+#adm-abas .pn-aba:hover { background: var(--sf2); color: var(--ink); }
+#adm-abas .pn-aba[aria-selected="true"] { background: var(--sel); color: var(--destaque); font-weight: 700; }
+@media (max-width: 560px) {
+  #adm-abas { padding: 6px 10px; gap: 4px; }
+  #adm-abas .pn-aba { padding: 6px 9px; font-size: 13px; }
+}
 .adm-filtro { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 10px; }
 .adm-filtro .pn-conv-campo { min-width: 200px; }
 .adm-intro { margin: 0; font-size: 14px; }

@@ -235,7 +235,9 @@
       { rotulo: 'Levantamentos', valor: R.resumo.levantamentos || 0, detalhe: `${F.int(R.resumo.deteccoes || 0)} detecção(ões)/suspeita(s)` },
       { rotulo: 'Termos de colheita', valor: R.lab.total.termos, detalhe: `${F.int(R.lab.total.amostras)} amostra(s) · ${F.int(R.lab.total.positivo)} positiva(s)`, status: R.lab.total.positivo ? 'critico' : null }
     ].concat(soPce ? [] : [{ rotulo: 'Veículos abordados', valor: Number(String(M.veiculos).replace(/\./g, '')) || 0, detalhe: `${M.tfs} TF(s) · ${M.pessoas} medida(s) de educação sanitária` }]));
-    P.alertas(P.secao(c, 'Avisos de consistência', 'Antes de gerar: linhas manuais vazias, amostras sem resultado, campos opcionais e unidades sem conversão.'), soPce ? R.avisos.filter(a => !/VIGIFITO|Liberações/.test(a.titulo)) : R.avisos, { vazio: 'Nenhum aviso. ✓', max: 6 });
+    const sAv = P.secao(c, 'Avisos de consistência', 'Antes de gerar: linhas manuais vazias, amostras sem resultado, campos opcionais e unidades sem conversão.');
+    sAv.classList.add('pn-rg-avisos');
+    P.alertas(sAv, soPce ? R.avisos.filter(a => !/VIGIFITO|Liberações/.test(a.titulo)) : R.avisos, { vazio: 'Nenhum aviso. ✓', max: 6 });
 
     const s1 = P.secao(c, 'Seção I — Levantamentos por grupo de pragas', 'Tabelas por município (propriedades distintas; detecções por praga; "–" = zero). O total fecha por construção (soma das linhas). Colunas † por município: lançadas no Portal do Administrativo.');
     R.grupos.forEach(G => {
@@ -339,7 +341,9 @@
       { rotulo: 'Postos', valor: R.postos.length, detalhe: `${R.fixas.length} fixo(s) · ${R.volantes.length} volante(s)` },
       { rotulo: 'Substituições do e-GDV', valor: R.substituicoes.length, detalhe: 'valores lançados no lugar do apurado', status: R.substituicoes.length ? 'atencao' : null }
     ]);
-    P.alertas(P.secao(c, 'Avisos de consistência', 'Postos não mapeados, valores fora do padrão (t muito acima da média do posto), unidades sem conversão, substituições e linhas manuais vazias.'), R.avisos, { vazio: 'Nenhum aviso. ✓', max: 8 });
+    const sAvVig = P.secao(c, 'Avisos de consistência', 'Postos não mapeados, valores fora do padrão (t muito acima da média do posto), unidades sem conversão, substituições e linhas manuais vazias.');
+    sAvVig.classList.add('pn-rg-avisos');
+    P.alertas(sAvVig, R.avisos, { vazio: 'Nenhum aviso. ✓', max: 8 });
     const s = P.secao(c, `Quadro por posto — ${R.rotulo}`, 'Sem marca: e-GDV. † lançado pelo Administrativo. ‡ lançado no lugar do e-GDV. "—" sem lançamento.');
     const cab = [{ r: 'Indicador' }, { r: 'Unid.' }].concat(R.grupos.map(g => ({ r: g.rotulo, num: true })));
     const k = P.el('div', 'pn-cartao'); k.id = 'pn-vig-quadro';

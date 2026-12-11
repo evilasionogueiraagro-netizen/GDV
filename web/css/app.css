@@ -423,3 +423,7 @@ nav button .ico { width:24px; height:24px; margin-bottom:2px; }
 .pp-prop > summary h3 { margin:0; } .pp-prop[open] > summary { margin-bottom:10px; }
 .pp-prop .pp-addfruto, .pp-prop .pp-delprop { margin-top:10px; }
 .pp-prop input[readonly] { background:var(--sf); color:var(--mut); }
+/* Bloco recolhível para editar os dados do servidor num documento específico sem mudar o padrão */
+.serv-doc-det { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--borda); border-radius: 10px; background: var(--sf2); }
+.serv-doc-det > summary { cursor: pointer; font-size: 13px; color: var(--ink2); }
+.serv-doc-det[open] > summary { margin-bottom: 10px; }

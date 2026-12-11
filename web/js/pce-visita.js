@@ -686,6 +686,16 @@ const PCEVisita = (() => {
     } else if (V.passo === 4) {
       V.acoes = cv('vi-', 'acoes'); V.local = g('vi-', 'local').trim(); V.data = g('vi-', 'data') || V.data; V.hora = g('vi-', 'hora') || V.hora;
       document.querySelectorAll('textarea[data-prog]').forEach(t => { V.const[t.dataset.prog] = t.value; });
+      if ($('#vi-s-nome')) {
+        V.serv = {
+          servidor: g('vi-s-', 'nome').trim().replace(/\s+/g, ' '),
+          cargo: U().cargoValor('vi-s-cargo'),
+          matricula: g('vi-s-', 'matricula').trim(),
+          lotacao: g('vi-s-', 'lotacao')
+        };
+        const res = $('#vi-serv-resumo');
+        if (res) res.textContent = `${V.serv.servidor} · ${V.serv.cargo}${V.serv.matricula ? ' · Mat. ' + V.serv.matricula : ''} · ${V.serv.lotacao}`;
+      }
     } else if (V.passo === 5) {
       V.naoAssina = !!($('#pce-naoassina') || {}).checked; V.t1nome = g('vi-', 't1nome'); V.t1doc = g('vi-', 't1doc'); V.t2nome = g('vi-', 't2nome'); V.t2doc = g('vi-', 't2doc');
     }
@@ -788,10 +798,17 @@ const PCEVisita = (() => {
     }).join('');
   }
   function passo4(pgs) {
+    const sv = V.serv || {};
     return `<div class="card"><h3>${icone('formulario')} Ação realizada</h3>
         <p class="mon-sub">Ações realizadas *</p>${cks('vi-', 'acoes', (TC.acoes || []).map(x => [x, x]), V.acoes)}
         <label>Local da fiscalização *<input id="vi-local" maxlength="200" value="${esc(V.local)}" autocomplete="off" placeholder="ex.: Propriedade Sítio Boa Vista, Ramal do Km 3"></label>
-        <div class="duas">${inp('vi-', 'data', 'Data', V.data, `type="date" max="${hojeISO()}"`)}${inp('vi-', 'hora', 'Hora', V.hora, 'type="time"')}</div></div>
+        <div class="duas">${inp('vi-', 'data', 'Data', V.data, `type="date" max="${hojeISO()}"`)}${inp('vi-', 'hora', 'Hora', V.hora, 'type="time"')}</div>
+        <details class="serv-doc-det" id="vi-serv-det"><summary>Servidor nesta visita: <b id="vi-serv-resumo">${esc(sv.servidor || '')} · ${esc(sv.cargo || '')}${sv.matricula ? ' · Mat. ' + esc(sv.matricula) : ''} · ${esc(sv.lotacao || '')}</b></summary>
+          <p class="dica" style="text-align:left">Já preenchido com seus dados salvos. Edite aqui só se precisar trocar nesta visita; para mudar o padrão, use a aba Status.</p>
+          <label>Nome do servidor *<input id="vi-s-nome" value="${esc(sv.servidor || '')}" placeholder="Nome completo"></label>
+          <label>Cargo *${U().cargoHTML('vi-s-cargo', sv.cargo || '')}</label>
+          <label>Matrícula<input id="vi-s-matricula" value="${esc(sv.matricula || '')}" autocapitalize="characters" autocomplete="off" maxlength="30"></label>
+          <label>Lotação (município) *<select id="vi-s-lotacao">${opts(P.municipios, sv.lotacao || '', 'Selecione')}</select></label></details></div>
       ${pgs.map(pg => `<div class="card pce-prog" data-prog="${esc(pg.programa)}"><h3>${icone('praga')} ${esc(pg.nome)}</h3>
         <p class="dica" style="text-align:left">${esc(listaE([...new Set(pg.itens.map(i => i.cultura))]))}</p>
         <div class="mon-sub">Situação constatada (sai nas caixas do Termo)</div>
@@ -860,6 +877,9 @@ const PCEVisita = (() => {
       if (!V.acoes.length) return 'Marque a ação realizada (ex.: Fiscalização).';
       if (!V.local) return 'Informe o local da fiscalização.';
       if (!/^\d{4}-\d{2}-\d{2}$/.test(V.data) || !/^\d{2}:\d{2}/.test(V.hora)) return 'Informe a data e a hora.';
+      if (!V.serv || String(V.serv.servidor || '').split(' ').length < 2) { const det = $('#vi-serv-det'); if (det) det.open = true; return 'Informe o nome completo do servidor.'; }
+      if (!V.serv.cargo) { const det = $('#vi-serv-det'); if (det) det.open = true; return 'Escolha o cargo do servidor (ou "Outro" e digite).'; }
+      if (!V.serv.lotacao) { const det = $('#vi-serv-det'); if (det) det.open = true; return 'Escolha a lotação do servidor.'; }
       return '';
     }
     if (n === 5) { if (V.naoAssina && !V.ass.produtorDoc) return 'Produtor não assina: tire a foto dele segurando o documento de identificação (ou desmarque a opção).'; return ''; }
@@ -916,7 +936,7 @@ const PCEVisita = (() => {
       local: [p.nome ? 'Propriedade ' + p.nome : '', p.endereco, p.municipio ? `${p.municipio}/${p.uf || 'AM'}` : ''].filter(Boolean).join(', '),
       const: {}, data: hojeISO(), hora: agoraHM(), ass: {}, assNovas: {}, naoAssina: false, t1nome: '', t1doc: '', t2nome: '', t2doc: '', termoIds: {}, colheitaIds: {},
       lat: '', lon: '', prec: '' };
-    const nova = Object.assign(base, { p, pe, nomeProdutor: (pe && pe.nome) || p.nome || '', serv: U().dadosServidor(s), vivo: true, salvando: false, dono: 'termosPce' });
+    const nova = Object.assign(base, { p, pe, nomeProdutor: (pe && pe.nome) || p.nome || '', serv: (retomar && retomar.serv && retomar.serv.servidor) ? retomar.serv : U().dadosServidor(s), vivo: true, salvando: false, dono: 'termosPce' });
     if (retomar && retomar.constAuto) {                               // rascunho de antes: o texto pronto saiu (as caixas do Termo o substituem); só fica o que o fiscal editou
       Object.keys(nova.const || {}).forEach(k => { if (!(nova.constEdit || {})[k]) nova.const[k] = ''; });
       delete nova.constAuto; delete nova.constEdit;

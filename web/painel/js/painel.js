@@ -449,9 +449,11 @@ const Painel = (() => {
       municipio: municipioNome(x.municipio) || x.municipio || '' }));
     const cadastrosPce = (r.cadastrosPce || []).filter(vivos).map(x => ({ ...x, servidor: nomeCanon(x.servidor), data: isoDe(x.data), lat: num(x.lat), lon: num(x.lon), numero: num(x.numero),
       totalPlantas: num(x.totalPlantas) || 0, municipio: municipioNome(x.municipio) || x.municipio || '' }));
+    const termosEducacao = (r.termosEducacao || []).filter(vivos).map(x => ({ ...x, servidor: nomeCanon(x.servidor), data: isoDe(x.data), pessoas: num(x.pessoas) || 0,
+      municipio: municipioNome(x.municipio) || x.municipio || '' }));
     if (r.auditoria) { auditoria.termosPce = auditoriaDoServidor(r.auditoria.termosPce || [], g => g); auditoria.cadastrosPce = auditoriaDoServidor(r.auditoria.cadastrosPce || [], g => g); }
     return { agora: num(r.agora) || tAgora, de, ate, barreiras, auditoria, turnosTodos: turnos, veiculosTodos: veiculos, tfsTodos, levantamentos, colheitasTodas, historicoPce, tfsAndamento,
-             termosPceTodos, cadastrosPce };
+             termosPceTodos, cadastrosPce, termosEducacao };
   }
 
   /**
@@ -498,6 +500,7 @@ const Painel = (() => {
     const colheitasTodas = N.colheitasTodas.filter(pceOk);
     const termosPceTodos = (N.termosPceTodos || []).filter(pceOk);
     const cadastrosPce = (N.cadastrosPce || []).filter(c => pceOk(c) || termosPceTodos.some(t => t.cadastroId === c.id));
+    const termosEducacao = (N.termosEducacao || []).filter(r => naFaixa(r) && temFiscal(r.servidor, r.usuario) && barreiraOk(r.local) && munOk(r.municipio));
     let historicoPce = N.historicoPce;
     if (faixa && faixa.de > (N.de || '')) {
       const lim = somaDias(faixa.de, -365);
@@ -507,7 +510,7 @@ const Painel = (() => {
     return { agora: N.agora, de: faixa ? faixa.de : N.de, ate: faixa ? faixa.ate : N.ate, barreiras: N.barreiras, auditoria: N.auditoria, turnos, emAndamento, veiculos,
              tfs: tfsTodos.filter(t => !t.cancelado), tfsCancelados: tfsTodos.filter(t => t.cancelado), tfsTodos,
              levantamentos, colheitas: colheitasTodas.filter(c => !c.cancelado), colheitasCanceladas: colheitasTodas.filter(c => c.cancelado), colheitasTodas,
-             termosPce: termosPceTodos.filter(t => !t.cancelado), termosPceTodos, cadastrosPce,
+             termosPce: termosPceTodos.filter(t => !t.cancelado), termosPceTodos, cadastrosPce, termosEducacao,
              historicoPce, municipios: MUN.map(m => m.nome),
              // TF em preenchimento: urgente, vale qualquer filtro; os sem turno aberto ganham marcador e cartão próprios
              tfsAndamento: N.tfsAndamento, tfsSemTurno: N.tfsAndamento.filter(a => !a.turno),
@@ -1478,7 +1481,7 @@ const Painel = (() => {
   /** Indicadores da Visão geral (também usados pelo modo TV). Cada item: {chave, rotulo, valor, detalhe, status}. */
   function indicadoresGerais(d) {
     const horas = d.turnos.reduce((s, t) => s + (t.duracaoContabilMin || 0), 0), nLim = d.turnos.filter(t => t.horasLimitadas).length;
-    const pessoas = d.turnos.reduce((s, t) => s + t.nPessoas, 0);
+    const pessoas = d.turnos.reduce((s, t) => s + t.nPessoas, 0) + (d.termosEducacao || []).reduce((s, r) => s + (Number(r.pessoas) || 0), 0);
     const proc = k => d.tfs.filter(t => t.procedimento === k).length;
     const comPraga = d.levantamentos.filter(l => l.detectou).length, det = d.levantamentos.reduce((s, l) => s + l.deteccoes, 0);
     const susp = d.levantamentos.reduce((s, l) => s + l.suspeitas, 0), neg = d.levantamentos.filter(l => l.negativo).length;

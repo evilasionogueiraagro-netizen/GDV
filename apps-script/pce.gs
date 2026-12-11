@@ -775,7 +775,8 @@ function dadosPainel_(admin, filtro) {
              totalPlantas: r.totalPlantas, noPeriodo: noPeriodo(r) ? 1 : 0, nDocumentos: contarFotos_(r.documentos), criadoEm: r.criadoEm, srv_ts: r.srv_ts, usuario: r.usuario };
   });
 
-  const total = turnos.length + veiculos.length + tfs.length + levantamentos.length + colheitas.length + historicoPce.length + termosPce.length + cadastrosPce.length;
+  const termosEducacao = termosEducacaoVivos_(de, ate);
+  const total = turnos.length + veiculos.length + tfs.length + levantamentos.length + colheitas.length + historicoPce.length + termosPce.length + cadastrosPce.length + termosEducacao.length;
   if (total > PAINEL_MAX_REGISTROS) throw new Error('O período escolhido tem registros demais (' + total + '). Escolha um período menor.');
 
   // Auditoria da numeração: cada barreira/ano (TF) e unidade/ano (Termo de Colheita) presente no período, sobre TODOS os registros do ano
@@ -809,6 +810,7 @@ function dadosPainel_(admin, filtro) {
     historicoPce: historicoPce,
     termosPce: termosPce,
     cadastrosPce: cadastrosPce,
+    termosEducacao: termosEducacao,
     barreiras: lerLeitura_('Barreiras').filter(function (b) { return b.id; })
       .map(function (b) { return { id: b.id, nome: b.nome, sufixo: b.sufixo, local: b.local, ativo: b.ativo === 1, bva: bvaDoCadastro_(b) }; }),
     auditoria: { tf: auditar('TF', todosTFs, tfsPer), pce: auditar('PCE', todasColheitas, colPer),

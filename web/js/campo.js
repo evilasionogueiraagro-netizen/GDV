@@ -213,11 +213,12 @@ const Campo = (() => {
     const todos = (await produtores()).sort((a, b) => norm(nomeDe(a)).localeCompare(norm(nomeDe(b)))), baixados = await resumo();
     const podeAnt = PCEUI.podeAntigo(), dig = PCEUI.soDigitador(s) && podeAnt;
     if (!mostrar.viva()) return;
-    mostrar(`<div class="card pce-serv"><div><b>${esc(s.nome)}</b><small>${dig ? 'Digitação de registros do papel' : esc(s.cargo) + ' · ' + esc(s.lotacao)}${s.matricula ? ' · Mat. ' + esc(s.matricula) : ''}</small></div>
-        <button class="mini" data-pce="servidor" id="pce-meusdados">${icone('pessoa')} Meus dados</button></div>
-      <div class="card"><h3>${icone('pessoa')} Produtores</h3>
+    mostrar(`<div class="tela-cab"><h2>${icone('pessoa')} Produtores</h2></div>
+      <div class="srv-banner pce-serv"><div>Servidor: <strong>${esc(s.nome)}</strong>${dig ? ' · Digitação do papel' : ' · ' + esc(s.cargo) + ' · ' + esc(s.lotacao)}${s.matricula ? ' · Mat. ' + esc(s.matricula) : ''}</div>
+        <button type="button" data-pce="servidor" id="pce-meusdados">Alterar em Status</button></div>
+      <div class="card">
         <label>Município<select id="campoMun"><option value="">Todos os municípios</option>${P.municipios.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('')}</select></label>
-        <label>Buscar por CPF/CNPJ, nome do produtor, propriedade ou código<input id="campoQ" type="search" autocomplete="off" inputmode="search" placeholder="ex.: 529.982.247-25 ou Sítio Boa Vista"></label>
+        <label>${icone('busca')} Buscar por CPF/CNPJ, nome do produtor, propriedade ou código<input id="campoQ" type="search" autocomplete="off" inputmode="search" placeholder="ex.: 529.982.247-25 ou Sítio Boa Vista"></label>
         <div id="campoRes" aria-live="polite"></div><div id="campoSrv" aria-live="polite"></div>
         <button class="botao" type="button" data-campo="novo" id="campo-novo">${icone('mais')} Novo produtor</button></div>
       <div class="card" id="campo-offline"><h3>${icone('baixar')} Dados para trabalhar sem internet</h3>

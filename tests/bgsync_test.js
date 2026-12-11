@@ -51,7 +51,7 @@ const gravarIDB = (pg, store, rec) => pg.evaluate(([s, r]) => new Promise((ok, n
     await p.click('#fVeic > button');
     await p.waitForFunction(pl => document.querySelector('#toast').textContent.includes(pl), placa, { timeout: 8000 }).catch(async e => { console.log('TOAST', await p.textContent('#toast'), await p.inputValue('#placa').catch(()=>'?'), await p.evaluate(() => VIEW), erros); throw e; });
     await p.waitForFunction(() => { const f = document.querySelector('#fVeic'); return f && !f.dataset.velho; }).catch(() => {}); };
-  const encerrar = async p => { await p.click('nav [data-v=resumo]'); await p.waitForSelector('#encerrar'); await p.click('#encerrar'); await p.waitForSelector('[data-doc=termo]'); };
+  const encerrar = async p => { await p.click('nav [data-v=home]'); await p.waitForSelector('[data-go=resumo]'); await p.click('[data-go=resumo]'); await p.waitForSelector('#encerrar'); await p.click('#encerrar'); await p.waitForSelector('[data-doc=termo]'); };
   const syncApp = p => sincronizar(p);
 
   /* ================= 1. Android: encerra offline, fecha o app, a rede volta, o SW envia ================= */

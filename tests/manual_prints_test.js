@@ -101,7 +101,7 @@ async function print(p, nome, alvo) {
 
     console.log('5) encerrar, termo do turno e histórico');
     await p.click('nav [data-v=home]'); await p.waitForTimeout(400);
-    await p.click('nav [data-v=resumo]'); await p.waitForSelector('#encerrar'); await print(p, '14-resumo');
+    await p.click('nav [data-v=home]'); await p.waitForSelector('[data-go=resumo]'); await p.click('[data-go=resumo]'); await p.waitForSelector('#encerrar'); await print(p, '14-resumo');
     await p.click('#encerrar'); await p.waitForSelector('[data-doc=termo]', { timeout: 15000 }); await print(p, '15-turno-encerrado');
     await p.click('nav [data-v=historico]'); await p.waitForSelector('#hOut [data-doc=termo]');
     await p.evaluate(() => document.querySelector('#hOut [data-doc=termo]').scrollIntoView({ block: 'center' })); await print(p, '16-historico');

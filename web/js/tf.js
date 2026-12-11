@@ -842,7 +842,7 @@ const TFUI = (() => {
     if (!mostrar.viva()) return;
     const nRem = todos.filter(t => removidos.has(t.id)).length;
     if (!nRem) verRemovidos = false;
-    view(`<button class="botao" data-tf="novo">${icone('mais')} Novo TF</button>${Sync.pode('antigo') && Sync.pode('tf') ? `<button class="botao sec" data-tf="novoantigo" id="tf-novoantigo">${icone('documento')} TF antigo (digitar do papel)</button>` : ''}<div class="card"><label>Pesquisar (nº, nome, CPF/CNPJ, placa)<input id="tfQ"></label>
+    view(`<div class="tela-cab"><h2>${icone('documento')} Meus TFs</h2></div><button class="botao" data-tf="novo">${icone('mais')} Novo TF</button>${Sync.pode('antigo') && Sync.pode('tf') ? `<button class="botao sec" data-tf="novoantigo" id="tf-novoantigo">${icone('documento')} TF antigo (digitar do papel)</button>` : ''}<div class="card"><label>${icone('busca')} Pesquisar (nº, nome, CPF/CNPJ, placa)<input id="tfQ"></label>
       ${nRem ? `<label class="chk"><input type="checkbox" id="tfVerRem" ${verRemovidos ? 'checked' : ''}> Mostrar os excluídos da lista (${nRem})</label>` : ''}</div><div id="tfItens"></div>`);
     const desenhar = () => {
       const q = $('#tfQ').value.trim().toUpperCase(), qd = digitos(q);
@@ -854,11 +854,11 @@ const TFUI = (() => {
         ${t.cancelado ? `<div class="info pend">${icone('proibido')} CANCELADO${t.motivoCancel ? ': ' + esc(t.motivoCancel) : ''}</div>` : ''}
         ${t.conflito ? '<div class="info pend">Número duplicado na planilha: confira com a coordenação.</div>' : ''}
         ${t.pendente ? `<div class="info pend">${icone('sincronizar')} ${t.provisorio ? 'número provisório, será conferido ao sincronizar' : 'aguardando envio'}</div>` : ''}
-        <div class="botoes"><button class="editar" data-tf="abrir" data-id="${esc(t.id)}">Abrir</button><button class="editar" data-tf="imprimir" data-id="${esc(t.id)}">Imprimir</button>
-        ${temAuto(t) ? `<button class="editar" data-tf="imprimirauto" data-id="${esc(t.id)}">Auto de infração</button>` : ''}
-        ${t.cancelado || doColega(t) ? '' : `<button class="excluir" data-tf="cancelar" data-id="${esc(t.id)}">Cancelar TF</button>`}
-        ${t.cancelado && !t.pendente ? (removidos.has(t.id) ? `<button class="editar" data-tf="restaurar" data-id="${esc(t.id)}">Voltar para a lista</button>`
-          : `<button class="excluir" data-tf="tirar" data-id="${esc(t.id)}">Excluir da lista</button>`) : ''}</div></div>`).join('') : '<div class="vazio">Nenhum TF neste aparelho.</div>';
+        <div class="botoes"><button class="editar prim-item" data-tf="abrir" data-id="${esc(t.id)}">${icone('documento')} Abrir</button><button class="editar" data-tf="imprimir" data-id="${esc(t.id)}">${icone('imprimir')} Imprimir</button>
+        ${temAuto(t) ? `<button class="editar" data-tf="imprimirauto" data-id="${esc(t.id)}">${icone('documento')} Auto</button>` : ''}
+        ${t.cancelado || doColega(t) ? '' : `<button class="excluir" data-tf="cancelar" data-id="${esc(t.id)}">${icone('fechar')} Cancelar</button>`}
+        ${t.cancelado && !t.pendente ? (removidos.has(t.id) ? `<button class="editar" data-tf="restaurar" data-id="${esc(t.id)}">Voltar</button>`
+          : `<button class="excluir" data-tf="tirar" data-id="${esc(t.id)}">${icone('lixeira')} Excluir</button>`) : ''}</div></div>`).join('') : '<div class="vazio">Nenhum TF neste aparelho.</div>';
     };
     desenhar(); $('#tfQ').oninput = desenhar;
     if ($('#tfVerRem')) $('#tfVerRem').onchange = e => { verRemovidos = e.target.checked; desenhar(); };

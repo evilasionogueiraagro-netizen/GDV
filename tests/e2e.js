@@ -47,8 +47,8 @@ const U = require('./lib/usuarios');
   await page.locator('[data-edit]').first().click(); await page.waitForSelector('#fVeic');
   await page.fill('#obs', 'carga de frutas'); await page.click('#fVeic > button'); await page.waitForSelector('.item');
   console.log('offline: 2 veículos ativos, pendentes ->', (await page.locator('.pend').count()));
-  // resumo
-  await page.click('nav [data-v=resumo]'); await page.waitForSelector('.total');
+  // resumo (dentro da aba Turno)
+  await page.click('nav [data-v=home]'); await page.waitForSelector('[data-go=resumo]'); await page.click('[data-go=resumo]'); await page.waitForSelector('.total');
   console.log('resumo total:', (await page.textContent('.total')).replace(/\s+/g, ' '));
   // ficha (turno aberto) e encerramento
   const docs = {};
@@ -66,7 +66,7 @@ const U = require('./lib/usuarios');
   // coordenadas NÃO podem aparecer em nenhuma tela do app
   const vazou = async pg => { const t = await pg.evaluate(() => document.body.innerText); return /-3\.1190|-60\.0217|📍 (Início|Encerramento|Local)|Local de início/.test(t); };
   const telas = {}; telas.encerrado = await vazou(page);
-  for (const v of ['home', 'registrar', 'lista', 'resumo', 'historico', 'config']) {
+  for (const v of ['home', 'registrar', 'lista', 'historico', 'config']) {
     if (v === 'config') { await page.click('nav [data-v=modulos]'); await page.waitForSelector('.modulo'); }
     await page.evaluate(() => { const f = document.querySelector('#fTurno'); if (f) f.dataset.velho = '1'; });
     await page.click(`nav [data-v=${v}]`);

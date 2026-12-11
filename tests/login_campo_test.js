@@ -169,7 +169,7 @@ const encerrarSessoes = usuario => U.revogar(usuario.id);
   estado.falharSync = true;
   await p.click('nav [data-v=modulos]'); await p.click('.modulo[data-v=home]');
   await registrar(p, 'LOG2B22');
-  await p.click('nav [data-v=resumo]'); await p.waitForSelector('#encerrar'); await p.click('#encerrar'); await p.waitForSelector('[data-doc=termo]');
+  await p.click('nav [data-v=home]'); await p.waitForSelector('[data-go=resumo]'); await p.click('[data-go=resumo]'); await p.waitForSelector('#encerrar'); await p.click('#encerrar'); await p.waitForSelector('[data-doc=termo]');
   ok(await p.evaluate(async () => (await Envio.pendentes()).total) >= 2, 'sem conseguir enviar: registro e encerramento ficam pendentes no aparelho');
   await abrirStatus(p); p.dialogos.length = 0;
   await semRede(A, true);

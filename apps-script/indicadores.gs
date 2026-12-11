@@ -99,7 +99,7 @@ function termosEducacaoVivos_(de, ate) {
     if (!r.id || r.excluido === 1 || r.cancelado === 1) return;
     const data = String(r.data || '').slice(0, 10);
     if (!noPer(data)) return;
-    out.push({ id: r.id, data: data, hora: r.hora || '', municipio: r.municipio || '', local: r.local || '', unidade: r.unidade || '',
+    out.push({ id: r.id, numeroTxt: r.numeroTxt || (r.numero ? String(r.numero) : ''), data: data, hora: r.hora || '', municipio: r.municipio || '', local: r.local || '', unidade: r.unidade || '',
                pessoas: Number(r.pessoas) || 0, servidor: r.servidor || '', usuario: r.usuario || '' });
   });
   return out;

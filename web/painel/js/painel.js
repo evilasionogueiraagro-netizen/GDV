@@ -844,9 +844,16 @@ const Painel = (() => {
     const g = el('div', 'pn-kpis');
     itens.forEach(k => {
       const v = typeof k.valor === 'number' ? fmt.compacto(k.valor) : (k.valor == null ? '—' : k.valor);
-      const d = el('div', 'pn-kpi' + (k.status ? ' pn-st-' + k.status : ''));
+      const clic = typeof k.aoClicar === 'function' && !emTV();
+      const d = el('div', 'pn-kpi' + (k.status ? ' pn-st-' + k.status : '') + (clic ? ' pn-kpi-clicavel' : ''));
+      if (k.chave) d.dataset.kpi = k.chave;
       d.innerHTML = `<div class="pn-kpi-rot">${esc(k.rotulo)}</div><div class="pn-kpi-val">${esc(v)}</div>${k.detalhe ? `<div class="pn-kpi-det">${esc(k.detalhe)}</div>` : ''}`;
       if (k.titulo) d.title = k.titulo;
+      if (clic) {
+        d.setAttribute('role', 'button'); d.tabIndex = 0;
+        d.addEventListener('click', () => k.aoClicar());
+        d.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); k.aoClicar(); } });
+      }
       g.appendChild(d);
     });
     container.appendChild(g); return g;
@@ -1478,6 +1485,50 @@ const Painel = (() => {
     return A;
   }
 
+  /** Lista de documentos que compõem o total de pessoas impactadas (turnos + termos de educação sanitária vivos). */
+  function origemPessoas(d) {
+    const itens = [];
+    (d.turnos || []).forEach(t => {
+      const p = Number(t.nPessoas) || 0;
+      if (!p) return;
+      const doc = t.numeroTF ? 'TF ' + t.numeroTF : (t.letra ? 'Turno ' + t.letra : 'Turno');
+      itens.push({ tipo: 'Turno', documento: doc, data: t.data || '', local: t.local || t.posto || t.unidade || '—',
+                   servidor: t.fiscal || t.usuario || '—', pessoas: p });
+    });
+    (d.termosEducacao || []).forEach(r => {
+      const p = Number(r.pessoas) || 0;
+      if (!p) return;
+      const doc = r.numeroTxt ? 'Termo Edu ' + r.numeroTxt : 'Termo de Educação';
+      const loc = [r.local, r.municipio].filter(Boolean).join(' · ') || r.unidade || '—';
+      itens.push({ tipo: 'Termo de Educação', documento: doc, data: r.data || '', local: loc,
+                   servidor: r.servidor || r.usuario || '—', pessoas: p });
+    });
+    return itens.sort((a, b) => String(b.data).localeCompare(String(a.data)) || String(a.documento).localeCompare(String(b.documento)));
+  }
+
+  /** Modal com a origem de cada quantidade de pessoas impactadas (soma bate com o indicador). */
+  function dialogoOrigemPessoas(d) {
+    const velho = document.getElementById('pn-origem-pessoas'); if (velho) velho.remove();
+    const itens = origemPessoas(d);
+    const total = itens.reduce((s, x) => s + x.pessoas, 0);
+    const dlg = el('dialog', 'pn-dlg pn-dlg-origem'); dlg.id = 'pn-origem-pessoas';
+    const linhas = itens.map(x => `<tr><td>${esc(x.documento)}</td><td>${esc(x.data ? fmt.data(x.data) : '—')}</td><td>${esc(x.local)}</td><td>${esc(x.servidor)}</td><td class="num">${esc(fmt.int(x.pessoas))}</td></tr>`).join('')
+      || '<tr><td colspan="5" class="pn-sub">Nenhum documento com pessoas registradas no período.</td></tr>';
+    dlg.innerHTML = `<form method="dialog" class="pn-dlg-form" novalidate>
+      <h3>Origem de pessoas impactadas</h3>
+      <p class="pn-sub">Total: <strong>${esc(fmt.int(total))}</strong> pessoa(s) em ${esc(fmt.int(itens.length))} documento(s) (turnos de barreira e Termos de Educação Sanitária).</p>
+      <div class="pn-tab"><div class="pn-tab-rolo"><table>
+        <thead><tr><th>Documento</th><th>Data</th><th>Local</th><th>Servidor</th><th class="num">Pessoas</th></tr></thead>
+        <tbody>${linhas}</tbody>
+        ${itens.length ? `<tfoot><tr><th colspan="4">Total</th><th class="num">${esc(fmt.int(total))}</th></tr></tfoot>` : ''}
+      </table></div></div>
+      <div class="pn-dlg-botoes"><button type="submit" class="pn-btn pn-btn-prim" id="pn-op-fechar">Fechar</button></div>
+    </form>`;
+    document.body.appendChild(dlg);
+    dlg.addEventListener('close', () => dlg.remove());
+    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+  }
+
   /** Indicadores da Visão geral (também usados pelo modo TV). Cada item: {chave, rotulo, valor, detalhe, status}. */
   function indicadoresGerais(d) {
     const horas = d.turnos.reduce((s, t) => s + (t.duracaoContabilMin || 0), 0), nLim = d.turnos.filter(t => t.horasLimitadas).length;
@@ -1492,7 +1543,7 @@ const Painel = (() => {
       { chave: 'andamento', rotulo: 'Barreiras em andamento agora', valor: vivos.length, detalhe: vivos.length ? (ruins ? `${ruins} com alerta (sem sinal ou > 12 h)` : 'todas com sinal') : 'nenhuma aberta', status: ruins ? 'serio' : (vivos.length ? 'bom' : null) },
       { chave: 'horas', rotulo: 'Horas de barreira', valor: Math.round(horas / 60), detalhe: `${fmt.int(d.turnos.length)} turno(s)${nLim ? ` · ${nLim} aberto(s) há mais de 12 h contado(s) com 12 h` : ''}` },
       { chave: 'veiculos', rotulo: 'Veículos abordados', valor: d.veiculos.length, detalhe: horas ? `${fmt.num(d.veiculos.length / (horas / 60), 1)} por hora de barreira` : null },
-      { chave: 'pessoas', rotulo: 'Pessoas impactadas', valor: pessoas, detalhe: 'educação sanitária, informadas pelo fiscal' },
+      { chave: 'pessoas', rotulo: 'Pessoas impactadas', valor: pessoas, detalhe: 'educação sanitária · ver origem por documento', titulo: 'Clique para ver a origem de cada quantidade por documento', aoClicar: () => dialogoOrigemPessoas(d) },
       { chave: 'tfs', rotulo: 'TFs lavrados', valor: d.tfs.length, detalhe: `${fmt.int(proc('apreensao'))} apreensões · ${fmt.int(proc('rechaco'))} rechaços${d.tfsCancelados.length ? ` · ${d.tfsCancelados.length} cancelado(s)` : ''}`, apreensoes: proc('apreensao') },
       { chave: 'levantamentos', rotulo: 'Levantamentos PCE', valor: d.levantamentos.length, detalhe: `${fmt.int(prop)} propriedade(s)` },
       { chave: 'deteccoes', rotulo: 'Detecções de pragas', valor: det, detalhe: d.levantamentos.length ? `${fmt.pct(comPraga / d.levantamentos.length)} dos levantamentos${susp ? ` · ${fmt.int(susp)} suspeita(s)` : ''} · ${fmt.int(neg)} negativo(s)` : null, status: det ? 'critico' : null,
@@ -1872,7 +1923,7 @@ const Painel = (() => {
     agora, recarregar: () => carregar(), DIAS_SEMANA, PROC, somaDias, diasEntre, isoDia,
     TIPOS: (typeof CONFIG !== 'undefined' && CONFIG.tipos) || {},
     // usados pelo modo TV (js/painel-tv.js): mesmos dados e cálculos das abas, sem duplicar regras
-    linhasSinal, textoSemSinal, indicadoresGerais, NIVEIS, ORDEM_NIVEL, ORDEM_SITUACAO, diaManaus, horaManaus, temaEscuro, carregarGeo, ls,
+    linhasSinal, textoSemSinal, indicadoresGerais, origemPessoas, dialogoOrigemPessoas, NIVEIS, ORDEM_NIVEL, ORDEM_SITUACAO, diaManaus, horaManaus, temaEscuro, carregarGeo, ls,
     // TF em preenchimento (apreensão em andamento): estado do marcador, ordem nas listas, rótulo e ganchos de teste
     pinoDe, ordemVivo, rotuloTF, tfApreensao, textoTF,
     alertaTF: () => ({ ativos: S.todos ? S.todos.tfsAndamento.map(a => ({ id: a.id, titulo: a.titulo, onde: a.onde, turnoId: a.turno ? a.turno.id : '' })) : [],

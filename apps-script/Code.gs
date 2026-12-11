@@ -55,7 +55,7 @@ const TABELAS = {
         'autoNumero', 'autoNumeroTxt', 'autoNumeroOrigem', 'autoDados', 'autoConflito',
         'embarcacao'],                                // nome da embarcação fiscalizada (TF no volante: porto/rio); vazio nos demais
   Pessoas: ['id', 'tipo', 'nome', 'rg', 'endereco', 'municipio', 'uf', 'telefone', 'criadoEm', 'atualizadoEm', 'srv_ts', 'usuario',
-            'email', 'tipoPessoa'],                                                                                                              // id = CPF/CNPJ (só dígitos)
+            'email', 'tipoPessoa', 'excluido'],                                                                                                  // id = CPF/CNPJ (só dígitos)
   Placas: ['id', 'doc', 'nome', 'criadoEm', 'atualizadoEm', 'srv_ts', 'usuario'],                                                    // id = placa
   Barreiras: ['id', 'nome', 'sufixo', 'local', 'ativo'],                                                                            // cadastro feito direto na planilha
   Numeracao: ['id', 'barreira', 'ano', 'ultimo', 'atualizadoEm'],                                                                    // ponto de partida definido pelo administrador (id = barreira|ano)
@@ -85,7 +85,7 @@ const TABELAS = {
                  // excluido, em, por}]. O app salva pelo sync; o servidor normaliza (pce-frutos.gs) e mescla por id: fruto nunca some por reenvio
                  // desatualizado (remover = excluido 1). Fonte única da tabela de cultura das fichas.
                  'frutos',
-                 'situacaoFundiariaOutra', 'areaTotal', 'areaAgricola', 'localidade', 'obs'],   // sempre depois de frutos: coluna nova só entra no fim
+                 'situacaoFundiariaOutra', 'areaTotal', 'areaAgricola', 'localidade', 'obs', 'excluido'],   // sempre depois de frutos: coluna nova só entra no fim
   // Cadastro de imóvel do PCE (1x por propriedade e programa: monilíase e citros). Numeração por programa + unidade + ano ("001-2026-AUTAZES").
   // dados = JSON com os campos do programa (monilíase: culturas/plantas, informações fitossanitárias, levantamento de detecção…; citros: o bloco
   // "Cultura do citros" do levantamento + levantamentoId, codigoPropriedade, endereco, telefone, empresa, culturasAvaliadas); totalPlantas = soma das plantas.
@@ -263,6 +263,8 @@ function atender_(e) {
     if (req.action === 'painelConvFinExcluir') return json_(painelConvExcluir(req.key, 'ConvFinanceiro', req.id));
     if (req.action === 'painelConvRelSalvar') return json_(painelConvRelSalvar(req.key, req));
     if (req.action === 'painelPceLaudo') return json_(painelPceLaudo(req.key, req));
+    if (req.action === 'painelPceProdutores') return json_(painelPceProdutores(req.key, req));
+    if (req.action === 'painelPceExcluirProdutor') return json_(painelPceExcluirProdutor(req.key, req));
     if (req.action === 'painelRelGdv') return json_(painelRelGdv(req.key, req));
     if (req.action === 'painelRelGdvSalvar') return json_(painelRelGdvSalvar(req.key, req));
     if (req.action === 'painelRelGdvApuracao') return json_(painelRelGdvApuracao(req.key, req));

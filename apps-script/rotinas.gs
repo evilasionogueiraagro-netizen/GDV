@@ -459,6 +459,7 @@ function agregarRelatorio_(d, de, ate, agora) {
     else if (String(t.encerradoPor || '').indexOf('Automático') === 0) enc.automatico++;
     else if (t.encerradoPor) enc.gerencia++;
   });
+  (d.termosEducacao || []).filter(noPer).forEach(function (r) { tot.pessoas += Number(r.pessoas) || 0; });
   const tfsVal = d.tfs.filter(function (r) { return r.cancelado !== 1; });
   const proc = { liberacao: 0, apreensao: 0, rechaco: 0, outro: 0 };
   tfsVal.forEach(function (r) { proc[proc.hasOwnProperty(r.procedimento) ? r.procedimento : 'outro']++; });

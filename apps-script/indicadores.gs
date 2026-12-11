@@ -87,5 +87,20 @@ function motorBarreira_(de, ate) {
     });
     tfs.push(o);
   });
-  return { turnos: turnos, tfs: tfs };
+  const termosEducacao = termosEducacaoVivos_(de, ate);
+  return { turnos: turnos, tfs: tfs, termosEducacao: termosEducacao };
+}
+
+/** Termos de Educação Sanitária válidos (não cancelados e não excluídos) no período [de, ate]. */
+function termosEducacaoVivos_(de, ate) {
+  const noPer = function (d) { d = String(d || '').slice(0, 10); return (!de || d >= de) && (!ate || d <= ate); };
+  const out = [];
+  lerLeitura_('TermosEducacao').forEach(function (r) {
+    if (!r.id || r.excluido === 1 || r.cancelado === 1) return;
+    const data = String(r.data || '').slice(0, 10);
+    if (!noPer(data)) return;
+    out.push({ id: r.id, numeroTxt: r.numeroTxt || (r.numero ? String(r.numero) : ''), data: data, hora: r.hora || '', municipio: r.municipio || '', local: r.local || '', unidade: r.unidade || '',
+               pessoas: Number(r.pessoas) || 0, servidor: r.servidor || '', usuario: r.usuario || '' });
+  });
+  return out;
 }

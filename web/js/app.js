@@ -499,7 +499,6 @@ function novoTurno() {
     const campo = $('#nLocal'), un = $('#nUnidade');
     if (!campo.dataset.editado) campo.value = end || `Volante – ${gpsVolante.lat.toFixed(5)}, ${gpsVolante.lng.toFixed(5)}`;
     if (cidade && !un.dataset.editado) un.value = cidade.toUpperCase();          // volante: unidade = município onde a barreira está
-    soPessoasDoMunicipio();
     st.textContent = end ? 'Endereço obtido pela localização (pode editar).' : 'Sem endereço (sem internet?): ajuste o local e a unidade se quiser.';
   }
   function montarLocal() {
@@ -509,7 +508,6 @@ function novoTurno() {
          <p class="dica" id="nPlacaInfo"></p>`
       : `<label>Local / Posto (volante)<input id="nLocal" required autocomplete="off" placeholder="endereço do posto volante"></label>
          <div class="linha-acoes"><small id="nLocalSt"></small><button type="button" class="botao sec mini" id="nLocalGps">${icone('local')} Atualizar pela localização</button></div>
-         <label class="chk" id="nSoPesBox"><input type="checkbox" id="nSoPessoas"> Só educação sanitária: contar as pessoas orientadas (sem registrar veículos)</label>
          <p class="dica" id="nPlacaInfo"></p>`;
     $('#nLocal').addEventListener(fixa ? 'change' : 'input', () => { if (!fixa) $('#nLocal').dataset.editado = '1'; avisoPlaca(); unidadeDoLocal(); mostrarAbertos(); });
     // Unidade (Termo): na BVA fixa é a própria BVA escolhida (não edita); no volante, o município da barreira (vem da localização, editável)
@@ -518,18 +516,11 @@ function novoTurno() {
     if (!fixa) un.value = localStorage.getItem('gdv.unidadeVolante') || '';     // sem GPS/internet: o último município de volante (a localização substitui)
     $('#nUnidadeInfo').textContent = fixa ? '(a mesma da BVA)' : '(município da barreira volante)';
     unidadeDoLocal();
-    if (!fixa) { $('#nLocalGps').onclick = () => { delete $('#nLocal').dataset.editado; preencherEndereco(); }; soPessoasDoMunicipio(); preencherEndereco(); }
+    if (!fixa) { $('#nLocalGps').onclick = () => { delete $('#nLocal').dataset.editado; preencherEndereco(); }; preencherEndereco(); }
     avisoPlaca();
   }
   function unidadeDoLocal() { if ($('#nPosto').value === 'Fixa') $('#nUnidade').value = $('#nLocal').value; }
-  /** Volante num município de CONFIG.volantesSoPessoas (ex.: Tabatinga): marca "Só educação sanitária" e sugere o local do porto. */
-  function soPessoasDoMunicipio() {
-    const c = $('#nSoPessoas'), cfg = cfgSoPessoas($('#nUnidade').value); if (!c || !cfg || c.dataset.mexeu) return;
-    c.checked = true;
-    const campo = $('#nLocal'); if (cfg.local && campo && !campo.dataset.editado) { campo.value = cfg.local; const st = $('#nLocalSt'); if (st) st.textContent = 'Local sugerido para ' + $('#nUnidade').value + ' (pode editar).'; }
-  }
-  $('#nUnidade').addEventListener('input', e => { e.target.dataset.editado = '1'; soPessoasDoMunicipio(); });
-  $('#fTurno').addEventListener('change', e => { if (e.target && e.target.id === 'nSoPessoas') e.target.dataset.mexeu = '1'; });
+  $('#nUnidade').addEventListener('input', e => { e.target.dataset.editado = '1'; });
   $('#nPosto').onchange = () => { montarLocal(); mostrarAbertos(); }; montarLocal();
   // Turno já em andamento na BVA escolhida (aberto por outro login): entrar nele com um toque em vez de abrir outro
   let abertos = [];
@@ -569,7 +560,7 @@ function novoTurno() {
     if (curto) { toast(`Informe o nome completo (nome e sobrenome): "${curto}"`, true); return; }
     // o formulário é lido aqui, no toque: a tela pode ser redesenhada durante as esperas abaixo (rede, GPS) e o nº sairia vazio ("TF-NaN")
     const nTF = parseInt($('#nTF').value, 10), posto = $('#nPosto').value, local = $('#nLocal').value.trim(), unidade = $('#nUnidade').value.trim();
-    const semPlaca = placaObrigatoria() ? 0 : 1, soPessoas = posto === 'Móvel' && $('#nSoPessoas') && $('#nSoPessoas').checked ? 1 : 0, fiscal1 = $('#nFiscal1').value.trim();
+    const semPlaca = placaObrigatoria() ? 0 : 1, fiscal1 = $('#nFiscal1').value.trim();
     if (!(nTF >= 1 && nTF <= 99999)) { toast('Informe o nº do Termo de Fiscalização (só números).', true); $('#nTF').focus(); return; }
     if (!(await conferirEscala())) { toast('Você não está na escala de plantão desta BVA para hoje.', true); return; }
     const data = hojeISO(), inicio = agoraHM();                                  // horário = instante do clique
@@ -589,7 +580,7 @@ function novoTurno() {
     const t = await Store.salvar('turnos', {
       numeroTF: `TF-${pad(nTF, 3)}-${letra}-${data.slice(0, 4)}`,
       data, letra, posto, inicio, fim: '', ...camposLocal(gps, 'Ini'),
-      fiscal: nomes.join(' e '), local, unidade, semPlaca, encerrado: 0, soPessoas, pessoasEducacao: 0
+      fiscal: nomes.join(' e '), local, unidade, semPlaca, encerrado: 0, soPessoas: 0, pessoasEducacao: 0
     });
     ['local', 'unidade', 'posto'].forEach(k => localStorage.setItem('gdv.' + k, t[k]));
     if (t.posto === 'Móvel') localStorage.setItem('gdv.unidadeVolante', t.unidade);

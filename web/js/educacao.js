@@ -17,16 +17,18 @@ const EducacaoUI = (() => {
   const opts = (lista, atual, vazio) => `<option value="">${esc(vazio)}</option>` + lista.map(x => `<option ${x === atual ? 'selected' : ''}>${esc(x)}</option>`).join('') +
     (atual && !lista.includes(atual) ? `<option selected>${esc(atual)}</option>` : '');
 
-  /* ---------- servidor ("Meus dados"): guardado no aparelho e copiado para cada termo ---------- */
+  /* ---------- servidor ("Meus dados"): guardado uma vez só e copiado para cada termo ---------- */
   const servidorOk = s => !!(s && s.nome && s.cargo && s.lotacao);
   async function servidorAtual() {
+    const g = Sync.dadosServidor();
+    if (Sync.dadosServidorOk(g)) return g;
     const s = await Store.meta(META);
     if (servidorOk(s)) return s;
-    const pce = await Store.meta('pceServidor');                          // quem já se identificou no PCE aproveita os dados (cópia; os módulos não se misturam)
-    return servidorOk(pce) ? { nome: pce.nome, cargo: pce.cargo, matricula: pce.matricula || '', lotacao: pce.lotacao, sugerido: 1 } : (s || null);
+    const pce = await Store.meta('pceServidor');
+    return servidorOk(pce) ? { nome: pce.nome, cargo: pce.cargo, matricula: pce.matricula || '', lotacao: pce.lotacao, sugerido: 1 } : (s || g || null);
   }
   async function exigirServidor(voltar, arg) {
-    const s = await Store.meta(META);
+    const s = await servidorAtual();
     if (servidorOk(s)) return s;
     go('educacaoservidor', { voltar, arg });
     return null;
@@ -63,6 +65,7 @@ const EducacaoUI = (() => {
       if (!d.cargo) return toast('Escolha o cargo (ou "Outro" e digite).', true);
       if (!d.lotacao) return toast('Escolha a lotação.', true);
       await Store.setMeta(META, d);
+      Sync.salvarDadosServidor(d);
       toast('Dados do servidor salvos.');
       go(o.voltar || 'educacao', o.arg);
     };
@@ -116,7 +119,8 @@ const EducacaoUI = (() => {
     const g = id => ($('#' + id) || {}).value || '';
     return { data: g('edu-data'), hora: g('edu-hora'), municipio: g('edu-municipio'), local: g('edu-local'), tipoMedida: g('edu-medida'), tipoMedidaOutro: g('edu-medida-outro'),
       publicoAlvo: marcados('edu-publico'), publicoOutro: g('edu-publico-outro'), programas: marcados('edu-programa'), programaOutro: g('edu-programa-outro'),
-      descricao: g('edu-descricao'), pessoas: g('edu-pessoas'), folders: g('edu-folders'), obs: g('edu-obs') };
+      descricao: g('edu-descricao'), pessoas: g('edu-pessoas'), folders: g('edu-folders'), obs: g('edu-obs'),
+      sNome: g('edu-f-nome'), sCargo: cargoValor('edu-f-cargo'), sMatricula: g('edu-f-matricula'), sLotacao: g('edu-f-lotacao') };
   }
   function agendarRascunho(atraso = 400) {
     if (!F || !F.vivo) return;
@@ -138,11 +142,13 @@ const EducacaoUI = (() => {
     const rasc = await Store.meta(RASC), r = rasc && rasc.v ? rasc : null, v = r ? r.v : {};
     F = { id: r ? r.id : Store.novoId(), em: r ? r.em : Date.now(), vivo: true };
     if (!mostrar.viva()) return;
+    const sv = { nome: v.sNome || s.nome, cargo: v.sCargo || s.cargo, matricula: v.sMatricula !== undefined ? v.sMatricula : (s.matricula || ''), lotacao: v.sLotacao || s.lotacao };
+    const resumoServ = x => `${x.nome} · ${x.cargo}${x.matricula ? ' · Mat. ' + x.matricula : ''} · ${x.lotacao}`;
     mostrar(`<form class="card" id="eduForm" autocomplete="off" novalidate><h3>${icone('manual')} Novo termo de educação sanitária</h3>
       ${r ? `<div class="aviso-info" id="edu-rascunho">${icone('info')} Rascunho recuperado (iniciado em ${esc(new Date(F.em).toLocaleString('pt-BR'))}). <button type="button" class="mini" data-edu="descartar">Descartar</button></div>` : ''}
       <div class="duas"><label>Data *<input type="date" id="edu-data" max="${hojeISO()}" value="${esc(v.data || hojeISO())}"></label>
         <label>Hora *<input type="time" id="edu-hora" value="${esc(v.hora || agoraHM())}"></label></div>
-      <label>Município *<select id="edu-municipio">${opts(P.municipios, v.municipio || s.lotacao, 'Selecione')}</select></label>
+      <label>Município *<select id="edu-municipio">${opts(P.municipios, v.municipio || sv.lotacao, 'Selecione')}</select></label>
       <label>Local da ação *<input id="edu-local" maxlength="200" placeholder="Escola, feira, porto, BVA…" value="${esc(v.local || '')}"></label>
       <label>Tipo de medida *<select id="edu-medida">${opts(EducacaoDocs.MEDIDAS, v.tipoMedida, 'Selecione')}</select></label>
       <label id="edu-medida-outro-box" ${v.tipoMedida === OUTRO ? '' : 'hidden'}>Qual? *<input id="edu-medida-outro" maxlength="120" autocomplete="off" value="${esc(v.tipoMedidaOutro || '')}"></label>
@@ -152,17 +158,23 @@ const EducacaoUI = (() => {
       <div class="duas"><label>Pessoas orientadas *<input type="number" id="edu-pessoas" min="0" step="1" inputmode="numeric" value="${esc(v.pessoas || '')}" placeholder="0"></label>
         <label>Folders / flyers entregues<input type="number" id="edu-folders" min="0" step="1" inputmode="numeric" value="${esc(v.folders || '')}" placeholder="0"></label></div>
       <label>Observações<textarea id="edu-obs" rows="3" maxlength="${MAX_OBS}">${esc(v.obs || '')}</textarea></label>
-      <p class="dica" style="text-align:left">Servidor: ${esc(s.nome)} · ${esc(s.cargo)} · ${esc(s.lotacao)}. <a href="#" data-edu="meusdados">Alterar meus dados</a></p>
+      <details class="serv-doc-det" id="edu-serv-det"><summary>Servidor neste termo: <b id="edu-serv-resumo">${esc(resumoServ(sv))}</b></summary>
+        <p class="dica" style="text-align:left">Já preenchido com seus dados salvos. Edite aqui só se precisar trocar neste termo; para mudar o padrão, use a aba Status ou <a href="#" data-edu="meusdados">Meus dados</a>.</p>
+        <label>Nome do servidor *<input id="edu-f-nome" value="${esc(sv.nome)}" placeholder="Nome completo"></label>
+        <label>Cargo *${cargoHTML('edu-f-cargo', sv.cargo)}</label>
+        <label>Matrícula<input id="edu-f-matricula" value="${esc(sv.matricula)}" autocapitalize="characters" autocomplete="off" maxlength="30"></label>
+        <label>Lotação (município) *<select id="edu-f-lotacao">${opts(P.municipios, sv.lotacao, 'Selecione')}</select></label></details>
       <button class="botao" type="submit" id="edu-gravar">${icone('salvar')} Gravar termo</button>
       <button class="botao sec" type="button" data-v="educacao" id="edu-voltar">Voltar (o rascunho fica guardado)</button></form>`);
     const form = $('#eduForm'), contar = () => { const n = $('#edu-desc-n'); if (n) n.textContent = `(${$('#edu-descricao').value.length}/${MAX_DESC})`; };
+    const atualServ = () => { const el = $('#edu-serv-resumo'); if (el) el.textContent = resumoServ({ nome: ($('#edu-f-nome').value || '').trim(), cargo: cargoValor('edu-f-cargo'), matricula: ($('#edu-f-matricula').value || '').trim(), lotacao: $('#edu-f-lotacao').value }); };
     contar();
     const outros = () => {
       $('#edu-medida-outro-box').hidden = $('#edu-medida').value !== OUTRO;
       ['publico', 'programa'].forEach(k => { $(`#edu-${k}-outro-box`).hidden = !marcados('edu-' + k).includes(OUTRO); });
     };
-    form.addEventListener('input', () => { contar(); agendarRascunho(); });
-    form.addEventListener('change', () => { outros(); agendarRascunho(); });
+    form.addEventListener('input', () => { contar(); atualServ(); agendarRascunho(); });
+    form.addEventListener('change', () => { outros(); atualServ(); agendarRascunho(); });
     form.onsubmit = e => { e.preventDefault(); gravar(); };
     agendarRascunho(0);
   }
@@ -190,15 +202,19 @@ const EducacaoUI = (() => {
     const d = lerForm(), erro = problema(d);
     if (erro) return toast(erro, true);
     const s = await exigirServidor('educacaonovo'); if (!s) return;
+    const sv = { nome: (d.sNome || '').trim().replace(/\s+/g, ' '), cargo: (d.sCargo || '').trim().replace(/\s+/g, ' '), matricula: (d.sMatricula || '').trim(), lotacao: d.sLotacao || '' };
+    if (sv.nome.split(' ').length < 2) { const det = $('#edu-serv-det'); if (det) det.open = true; return toast('Informe o nome completo do servidor.', true); }
+    if (!sv.cargo) { const det = $('#edu-serv-det'); if (det) det.open = true; return toast('Escolha o cargo do servidor (ou "Outro" e digite).', true); }
+    if (!sv.lotacao) { const det = $('#edu-serv-det'); if (det) det.open = true; return toast('Escolha a lotação do servidor.', true); }
     F.gravando = true; const btn = $('#edu-gravar'); if (btn) btn.disabled = true;
     try {
       const t = Date.now(), txt = x => String(x || '').trim().replace(/\s+/g, ' ');
-      const rec = { id: F.id, criadoEm: F.em, atualizadoEm: t, unidade: unid(s.lotacao), data: d.data, hora: d.hora, municipio: d.municipio, local: txt(d.local),
+      const rec = { id: F.id, criadoEm: F.em, atualizadoEm: t, unidade: unid(sv.lotacao), data: d.data, hora: d.hora, municipio: d.municipio, local: txt(d.local),
         tipoMedida: d.tipoMedida, tipoMedidaOutro: d.tipoMedida === OUTRO ? txt(d.tipoMedidaOutro) : '',
         publicoAlvo: JSON.stringify(d.publicoAlvo), publicoOutro: d.publicoAlvo.includes(OUTRO) ? txt(d.publicoOutro) : '',
         programas: JSON.stringify(d.programas), programaOutro: d.programas.includes(OUTRO) ? txt(d.programaOutro) : '',
         descricao: d.descricao.trim(), pessoas: Number(d.pessoas), folders: String(d.folders).trim() === '' ? 0 : Number(d.folders), obs: d.obs.trim(),
-        servidor: s.nome, cargo: s.cargo, matricula: s.matricula || '', lotacao: s.lotacao, cancelado: 0, motivoCancel: '', excluido: 0 };
+        servidor: sv.nome, cargo: sv.cargo, matricula: sv.matricula, lotacao: sv.lotacao, cancelado: 0, motivoCancel: '', excluido: 0 };
       const g = await numerar(rec);
       fechar(); F = null; await Store.setMeta(RASC, null);
       Sync.sincronizar();

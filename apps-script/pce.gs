@@ -904,90 +904,135 @@ function resumoVinculosProdutor_(v) {
   return p.join(', ');
 }
 
-/** Conta registros ativos ligados a um produtor (por CPF/CNPJ ou por propriedade dele). */
+/** Conta e lista registros ativos ligados a um produtor (por CPF/CNPJ válido) ou às propriedades dele (por propriedadeId). */
 function vinculosProdutor_(doc, propIds) {
   const pid = propIds || {};
-  const termosPce = lerLeitura_('TermosPCE').filter(function (r) {
-    return r.id && r.excluido !== 1 && (digitos_(r.doc) === doc || (r.propriedadeId && pid[r.propriedadeId]));
-  }).length;
-  const levantamentos = lerLeitura_('Levantamentos').filter(function (r) {
-    return r.id && r.excluido !== 1 && digitos_(r.doc) === doc;
-  }).length;
-  const colheitas = lerLeitura_('Colheitas').filter(function (r) {
-    return r.id && r.excluido !== 1 && digitos_(r.doc) === doc;
-  }).length;
-  const cadastrosPce = lerLeitura_('CadastrosPCE').filter(function (r) {
-    return r.id && r.excluido !== 1 && (digitos_(r.doc) === doc || (r.propriedadeId && pid[r.propriedadeId]));
-  }).length;
-  const tfs = lerLeitura_('TFs').filter(function (r) {
-    return r.id && digitos_(r.doc) === doc;
-  }).length;
-  const v = { termosPce: termosPce, levantamentos: levantamentos, colheitas: colheitas, cadastrosPce: cadastrosPce, tfs: tfs };
-  v.total = termosPce + levantamentos + colheitas + cadastrosPce + tfs;
-  v.resumo = resumoVinculosProdutor_(v);
-  return v;
+  const temDoc = !!(doc && docValido_(doc));
+  const itens = [];
+  const c = { termosPce: 0, levantamentos: 0, colheitas: 0, cadastrosPce: 0, tfs: 0 };
+  lerLeitura_('TermosPCE').forEach(function (r) {
+    if (!r.id || r.excluido === 1) return;
+    if ((temDoc && digitos_(r.doc) === doc) || (r.propriedadeId && pid[r.propriedadeId])) {
+      c.termosPce++;
+      itens.push({ tipo: 'Termo de Fiscalização PCE', tabela: 'TermosPCE', id: r.id, numero: r.numeroTxt || String(r.numero || ''), data: String(r.data || '').slice(0, 10), servidor: r.servidor || r.usuario || '' });
+    }
+  });
+  lerLeitura_('Levantamentos').forEach(function (r) {
+    if (!r.id || r.excluido === 1) return;
+    if (temDoc && digitos_(r.doc) === doc) {
+      c.levantamentos++;
+      itens.push({ tipo: 'Levantamento', tabela: 'Levantamentos', id: r.id, numero: r.propriedade || String(r.id).slice(0, 8), data: String(r.data || '').slice(0, 10), servidor: r.servidor || r.usuario || '' });
+    }
+  });
+  lerLeitura_('Colheitas').forEach(function (r) {
+    if (!r.id || r.excluido === 1) return;
+    if (temDoc && digitos_(r.doc) === doc) {
+      c.colheitas++;
+      itens.push({ tipo: 'Termo de Colheita', tabela: 'Colheitas', id: r.id, numero: r.numeroTxt || String(r.numero || ''), data: String(r.data || '').slice(0, 10), servidor: r.servidor || r.usuario || '' });
+    }
+  });
+  lerLeitura_('CadastrosPCE').forEach(function (r) {
+    if (!r.id || r.excluido === 1) return;
+    if ((temDoc && digitos_(r.doc) === doc) || (r.propriedadeId && pid[r.propriedadeId])) {
+      c.cadastrosPce++;
+      itens.push({ tipo: 'Cadastro de Imóvel PCE', tabela: 'CadastrosPCE', id: r.id, numero: r.numeroTxt || String(r.numero || ''), data: String(r.data || '').slice(0, 10), servidor: r.servidor || r.usuario || '' });
+    }
+  });
+  lerLeitura_('TFs').forEach(function (r) {
+    if (!r.id || r.cancelado === 1) return;
+    if (temDoc && digitos_(r.doc) === doc) {
+      c.tfs++;
+      itens.push({ tipo: 'TF de Barreira', tabela: 'TFs', id: r.id, numero: r.numeroTxt || String(r.numero || ''), data: String(r.data || '').slice(0, 10), servidor: r.fiscal || r.usuario || '' });
+    }
+  });
+  c.total = c.termosPce + c.levantamentos + c.colheitas + c.cadastrosPce + c.tfs;
+  c.resumo = resumoVinculosProdutor_(c);
+  c.itens = itens.sort(function (a, b) { return String(b.data).localeCompare(String(a.data)) || String(a.tipo).localeCompare(String(b.tipo)); });
+  return c;
 }
 
-/** Painel → PCE → Produtores: lista produtores ativos com filtro opcional (nome, documento, propriedade, município ou quem cadastrou). Só gerência. */
+/** Painel → PCE → Produtores: lista produtores ativos (e propriedades sem documento válido) com filtro opcional. Só gerência. */
 function painelPceProdutores(token, req) {
   adminDoToken_(token, true);
   const q = String((req && req.q) || '').trim().slice(0, 80);
   const t = normPub_(q), d = digitos_(q), pal = t.split(' ').filter(Boolean);
   const mun = normPub_(String((req && req.municipio) || '').slice(0, 80));
-  const porDoc = {};
-  const garantir = function (doc) {
-    if (!porDoc[doc]) porDoc[doc] = { doc: doc, nome: '', municipio: '', usuario: '', criadoEm: 0, propriedades: [] };
-    return porDoc[doc];
+  const porChave = {};
+  const garantir = function (chave, doc, propId) {
+    if (!porChave[chave]) {
+      porChave[chave] = { chave: chave, doc: doc || '', propriedadeId: propId || '', semDoc: !doc,
+                          nome: '', municipio: '', usuario: '', criadoEm: 0, propriedades: [] };
+    }
+    return porChave[chave];
   };
   const pesExcl = {};
   lerLeitura_('Pessoas').forEach(function (p) {
     const doc = digitos_(p.id);
     if (!doc || !docValido_(doc)) return;
     if (p.excluido === 1) { pesExcl[doc] = 1; return; }
-    const o = garantir(doc);
+    const o = garantir('doc:' + doc, doc, '');
     o.nome = String(p.nome || '');
     o.municipio = String(p.municipio || '');
     o.usuario = String(p.usuario || '');
     o.criadoEm = Number(p.criadoEm) || Number(p.atualizadoEm) || 0;
   });
-  const propParaDoc = {};
+  const propParaChave = {};
   lerLeitura_('Propriedades').forEach(function (p) {
-    const doc = digitos_(p.doc);
-    if (!p.id || !doc || !docValido_(doc) || p.excluido === 1 || pesExcl[doc]) return;
-    const o = garantir(doc);
+    if (!p.id || p.excluido === 1) return;
+    const doc = digitos_(p.doc), valido = !!(doc && docValido_(doc));
+    if (valido && pesExcl[doc]) return;
+    const chave = valido ? ('doc:' + doc) : ('prop:' + p.id);
+    const o = garantir(chave, valido ? doc : '', valido ? '' : p.id);
     o.propriedades.push({ id: p.id, nome: String(p.nome || ''), codigo: String(p.codigo || ''), municipio: String(p.municipio || '') });
+    if (!valido && !o.nome) o.nome = String(p.nome || '') || '(Propriedade sem nome)';
     if (!o.municipio && p.municipio) o.municipio = String(p.municipio);
     if (!o.usuario && p.usuario) o.usuario = String(p.usuario);
     if (!o.criadoEm && (p.criadoEm || p.atualizadoEm)) o.criadoEm = Number(p.criadoEm) || Number(p.atualizadoEm) || 0;
-    propParaDoc[p.id] = doc;
+    propParaChave[p.id] = chave;
   });
-  // pré-conta vínculos por doc em uma passagem por aba
+  // pré-conta e coleta vínculos por chave em uma passagem por aba
   const vinc = {};
-  const somar = function (doc, campo) {
-    if (!doc || !porDoc[doc]) return;
-    const v = vinc[doc] || (vinc[doc] = { termosPce: 0, levantamentos: 0, colheitas: 0, cadastrosPce: 0, tfs: 0 });
+  const addVinc = function (chave, campo, item) {
+    if (!chave || !porChave[chave]) return;
+    const v = vinc[chave] || (vinc[chave] = { termosPce: 0, levantamentos: 0, colheitas: 0, cadastrosPce: 0, tfs: 0, itens: [] });
     v[campo]++;
+    v.itens.push(item);
   };
   lerLeitura_('TermosPCE').forEach(function (r) {
     if (!r.id || r.excluido === 1) return;
-    const d1 = digitos_(r.doc), d2 = r.propriedadeId ? propParaDoc[r.propriedadeId] : '';
-    somar(d1 || d2, 'termosPce');
-    if (d2 && d2 !== d1) somar(d2, 'termosPce');
+    const doc = digitos_(r.doc), c1 = doc && docValido_(doc) ? ('doc:' + doc) : '', c2 = r.propriedadeId ? (propParaChave[r.propriedadeId] || '') : '';
+    const it = { tipo: 'Termo de Fiscalização PCE', tabela: 'TermosPCE', id: r.id, numero: r.numeroTxt || String(r.numero || ''), data: String(r.data || '').slice(0, 10), servidor: r.servidor || r.usuario || '' };
+    if (c1) addVinc(c1, 'termosPce', it);
+    if (c2 && c2 !== c1) addVinc(c2, 'termosPce', it);
   });
-  lerLeitura_('Levantamentos').forEach(function (r) { if (r.id && r.excluido !== 1) somar(digitos_(r.doc), 'levantamentos'); });
-  lerLeitura_('Colheitas').forEach(function (r) { if (r.id && r.excluido !== 1) somar(digitos_(r.doc), 'colheitas'); });
+  lerLeitura_('Levantamentos').forEach(function (r) {
+    if (!r.id || r.excluido === 1) return;
+    const doc = digitos_(r.doc); if (!doc || !docValido_(doc)) return;
+    addVinc('doc:' + doc, 'levantamentos', { tipo: 'Levantamento', tabela: 'Levantamentos', id: r.id, numero: r.propriedade || String(r.id).slice(0, 8), data: String(r.data || '').slice(0, 10), servidor: r.servidor || r.usuario || '' });
+  });
+  lerLeitura_('Colheitas').forEach(function (r) {
+    if (!r.id || r.excluido === 1) return;
+    const doc = digitos_(r.doc); if (!doc || !docValido_(doc)) return;
+    addVinc('doc:' + doc, 'colheitas', { tipo: 'Termo de Colheita', tabela: 'Colheitas', id: r.id, numero: r.numeroTxt || String(r.numero || ''), data: String(r.data || '').slice(0, 10), servidor: r.servidor || r.usuario || '' });
+  });
   lerLeitura_('CadastrosPCE').forEach(function (r) {
     if (!r.id || r.excluido === 1) return;
-    const d1 = digitos_(r.doc), d2 = r.propriedadeId ? propParaDoc[r.propriedadeId] : '';
-    somar(d1 || d2, 'cadastrosPce');
-    if (d2 && d2 !== d1) somar(d2, 'cadastrosPce');
+    const doc = digitos_(r.doc), c1 = doc && docValido_(doc) ? ('doc:' + doc) : '', c2 = r.propriedadeId ? (propParaChave[r.propriedadeId] || '') : '';
+    const it = { tipo: 'Cadastro de Imóvel PCE', tabela: 'CadastrosPCE', id: r.id, numero: r.numeroTxt || String(r.numero || ''), data: String(r.data || '').slice(0, 10), servidor: r.servidor || r.usuario || '' };
+    if (c1) addVinc(c1, 'cadastrosPce', it);
+    if (c2 && c2 !== c1) addVinc(c2, 'cadastrosPce', it);
   });
-  lerLeitura_('TFs').forEach(function (r) { if (r.id) somar(digitos_(r.doc), 'tfs'); });
+  lerLeitura_('TFs').forEach(function (r) {
+    if (!r.id || r.cancelado === 1) return;
+    const doc = digitos_(r.doc); if (!doc || !docValido_(doc)) return;
+    addVinc('doc:' + doc, 'tfs', { tipo: 'TF de Barreira', tabela: 'TFs', id: r.id, numero: r.numeroTxt || String(r.numero || ''), data: String(r.data || '').slice(0, 10), servidor: r.fiscal || r.usuario || '' });
+  });
   const casa = function (txt) { return !pal.length || pal.every(function (w) { return txt.indexOf(w) >= 0; }); };
-  const lista = Object.keys(porDoc).map(function (doc) {
-    const o = porDoc[doc], v = vinc[doc] || { termosPce: 0, levantamentos: 0, colheitas: 0, cadastrosPce: 0, tfs: 0 };
+  const lista = Object.keys(porChave).map(function (chave) {
+    const o = porChave[chave], v = vinc[chave] || { termosPce: 0, levantamentos: 0, colheitas: 0, cadastrosPce: 0, tfs: 0, itens: [] };
     v.total = v.termosPce + v.levantamentos + v.colheitas + v.cadastrosPce + v.tfs;
     v.resumo = resumoVinculosProdutor_(v);
+    v.itens.sort(function (a, b) { return String(b.data).localeCompare(String(a.data)) || String(a.tipo).localeCompare(String(b.tipo)); });
     o.vinculos = v;
     return o;
   }).filter(function (o) {
@@ -996,8 +1041,8 @@ function painelPceProdutores(token, req) {
       if (!mOk) return false;
     }
     if (!q) return true;
-    const texto = normPub_([o.nome, o.municipio, o.usuario].concat(o.propriedades.map(function (p) { return p.nome + ' ' + p.codigo; })).join(' '));
-    return casa(texto) || (d.length >= 2 && (o.doc.indexOf(d) >= 0 || o.propriedades.some(function (p) { return digitos_(p.codigo).indexOf(d) >= 0; })));
+    const texto = normPub_([o.nome, o.municipio, o.usuario, o.semDoc ? 'sem documento' : ''].concat(o.propriedades.map(function (p) { return p.nome + ' ' + p.codigo; })).join(' '));
+    return casa(texto) || (d.length >= 2 && ((o.doc && o.doc.indexOf(d) >= 0) || o.propriedades.some(function (p) { return digitos_(p.codigo).indexOf(d) >= 0; })));
   }).sort(function (a, b) {
     return (b.criadoEm - a.criadoEm) || normPub_(a.nome).localeCompare(normPub_(b.nome));
   });
@@ -1005,29 +1050,68 @@ function painelPceProdutores(token, req) {
 }
 
 /**
- * Painel → PCE → Produtores: exclusão lógica (excluido = 1) do produtor e das propriedades dele.
- * Só gerência. Bloqueia se houver termo, visita, levantamento, colheita ou cadastro PCE ligado. Registra em HistoricoDeAlteracoes.
+ * Painel → PCE → Produtores: exclusão lógica (excluido = 1) do produtor e das propriedades dele (ou de uma propriedade sem documento).
+ * Só gerência. Se houver registros ligados, exige confirmarComVinculos = true; com excluirVinculos = true, também marca os registros
+ * ligados como excluídos (ou cancelado = 1 em TFs). Registra toda a lista excluída em HistoricoDeAlteracoes.
  */
 function painelPceExcluirProdutor(token, req) {
   const admin = adminDoToken_(token, true);
   const doc = digitos_(req && req.doc);
-  if (doc.length !== 11 && doc.length !== 14) throw new Error('Informe um CPF/CNPJ válido.');
+  const propIdReq = String((req && req.propriedadeId) || '').trim().slice(0, 64);
+  const temDoc = !!(doc && docValido_(doc));
+  if (!temDoc && !propIdReq) throw new Error('Informe um CPF/CNPJ válido ou o identificador da propriedade.');
+  const confirmarComVinculos = !!(req && req.confirmarComVinculos);
+  const excluirVinculos = !!(req && req.excluirVinculos);
   return comLock_(function () {
-    const pessoa = lerLinhas_('Pessoas').filter(function (p) { return digitos_(p.id) === doc && p.excluido !== 1; })[0] || null;
-    const props = lerLinhas_('Propriedades').filter(function (p) { return digitos_(p.doc) === doc && p.excluido !== 1; });
-    if (!pessoa && !props.length) throw new Error('Produtor não encontrado ou já excluído.');
+    const pessoa = temDoc ? (lerLinhas_('Pessoas').filter(function (p) { return digitos_(p.id) === doc && p.excluido !== 1; })[0] || null) : null;
+    const props = temDoc
+      ? lerLinhas_('Propriedades').filter(function (p) { return digitos_(p.doc) === doc && p.excluido !== 1; })
+      : lerLinhas_('Propriedades').filter(function (p) { return p.id === propIdReq && p.excluido !== 1; });
+    if (!pessoa && !props.length) throw new Error('Produtor ou propriedade não encontrado(a) ou já excluído(a).');
     const propIds = {}; props.forEach(function (p) { propIds[p.id] = 1; });
-    const v = vinculosProdutor_(doc, propIds);
-    if (v.total > 0) throw new Error('Não é possível excluir: há registros ligados a este produtor (' + v.resumo + ').');
+    const v = vinculosProdutor_(temDoc ? doc : '', propIds);
+    if (v.total > 0 && !confirmarComVinculos) {
+      throw new Error('Há registros ligados (' + v.resumo + '). Confirme a exclusão explicitamente.');
+    }
     const agora = Date.now();
     if (pessoa) atualizar_('Pessoas', pessoa._linha, { excluido: 1, atualizadoEm: agora, srv_ts: agora });
     props.forEach(function (p) { atualizar_('Propriedades', p._linha, { excluido: 1, atualizadoEm: agora, srv_ts: agora }); });
+    const vinculosExcluidos = [];
+    if (excluirVinculos && v.total > 0) {
+      const porTabela = {};
+      v.itens.forEach(function (it) { (porTabela[it.tabela] = porTabela[it.tabela] || {})[it.id] = it; });
+      Object.keys(porTabela).forEach(function (tab) {
+        const alvo = porTabela[tab];
+        lerLinhas_(tab).forEach(function (r) {
+          if (!alvo[r.id]) return;
+          if (tab === 'TFs') {
+            atualizar_('TFs', r._linha, { cancelado: 1, motivoCancel: 'Excluído com o produtor no Painel', atualizadoEm: agora, srv_ts: agora });
+          } else {
+            atualizar_(tab, r._linha, { excluido: 1, atualizadoEm: agora, srv_ts: agora });
+          }
+          vinculosExcluidos.push({ tabela: tab, id: r.id, numero: alvo[r.id].numero, data: alvo[r.id].data });
+        });
+      });
+    }
     inserir_('HistoricoDeAlteracoes', [{
       id: uuid_(), em: agora, usuarioId: (USUARIO_ATUAL_ && USUARIO_ATUAL_.id) || textoAutor_(admin),
-      acao: 'excluir produtor', tabela: 'Pessoas', registroId: doc,
-      antes: JSON.stringify({ nome: pessoa ? pessoa.nome : '', usuario: pessoa ? pessoa.usuario : '', propriedades: props.map(function (p) { return p.id; }) }),
-      depois: JSON.stringify({ excluido: 1, propriedadesExcluidas: props.length })
+      acao: temDoc ? 'excluir produtor' : 'excluir propriedade sem documento',
+      tabela: temDoc ? 'Pessoas' : 'Propriedades',
+      registroId: temDoc ? doc : props[0].id,
+      antes: JSON.stringify({
+        nome: pessoa ? pessoa.nome : (props[0] ? props[0].nome : ''),
+        usuario: pessoa ? pessoa.usuario : (props[0] ? props[0].usuario : ''),
+        propriedades: props.map(function (p) { return p.id; }),
+        vinculosEncontrados: v.itens.map(function (it) { return { tabela: it.tabela, id: it.id, numero: it.numero }; })
+      }),
+      depois: JSON.stringify({
+        excluido: 1,
+        propriedadesExcluidas: props.map(function (p) { return p.id; }),
+        excluirVinculos: excluirVinculos,
+        vinculosExcluidos: vinculosExcluidos
+      })
     }]);
-    return { ok: true, doc: doc, propriedadesExcluidas: props.length };
+    return { ok: true, doc: temDoc ? doc : '', propriedadeId: temDoc ? '' : props[0].id,
+             propriedadesExcluidas: props.length, vinculosExcluidos: vinculosExcluidos.length };
   });
 }

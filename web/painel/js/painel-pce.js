@@ -497,41 +497,61 @@
   function dialogoExcluirProdutor(prod, onOk) {
     const velho = document.getElementById('pn-excluir-prod'); if (velho) velho.remove();
     const dlg = P.el('dialog', 'pn-dlg'); dlg.id = 'pn-excluir-prod';
+    dlg.style.maxWidth = '680px';
     const nProps = (prod.propriedades || []).length;
-    const bloq = prod.vinculos && prod.vinculos.total > 0;
+    const itensVinc = (prod.vinculos && prod.vinculos.itens) || [];
+    const temVinc = itensVinc.length > 0;
+    const titulo = prod.semDoc ? 'Excluir propriedade sem documento' : 'Excluir produtor';
+    const ident = prod.semDoc
+      ? `<strong>${esc(prod.nome || 'Sem nome')}</strong> · <span class="pn-selo atencao">Sem documento</span>`
+      : `<strong>${esc(prod.nome || 'Sem nome')}</strong> · ${esc(fmtDoc(prod.doc))}`;
+    const alertaHtml = temVinc ? `
+      <div role="alert" style="border:1.5px solid var(--critico,#b91c1c);background:color-mix(in srgb,var(--critico,#b91c1c) 8%,var(--sf,#fff));border-radius:8px;padding:10px 12px;margin:10px 0">
+        <p style="margin:0 0 6px;font-weight:650;color:var(--critico,#b91c1c)">Atenção: há ${esc(fmt.int(itensVinc.length))} registro(s) ligado(s) (${esc(prod.vinculos.resumo)}).</p>
+        <div class="pn-tab" style="max-height:210px;overflow:auto"><div class="pn-tab-rolo"><table>
+          <thead><tr><th>Tipo</th><th>Número</th><th>Data</th><th>Servidor</th></tr></thead>
+          <tbody>${itensVinc.map(it => `<tr><td>${esc(it.tipo)}</td><td>${esc(it.numero || '—')}</td><td>${esc(it.data ? fmt.data(it.data) : '—')}</td><td>${esc(it.servidor || '—')}</td></tr>`).join('')}</tbody>
+        </table></div></div>
+        <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-weight:500">
+          <input type="checkbox" id="pn-ep-vinculos">
+          <span>Excluir também os registros ligados (marca como excluídos/cancelados para tirar dados de teste dos números do painel e relatórios; desmarcado, os registros continuam como estão e só o cadastro sai da busca).</span>
+        </label>
+      </div>` : '';
     dlg.innerHTML = `<form method="dialog" class="pn-dlg-form" novalidate>
-      <h3>Excluir produtor</h3>
-      <p><strong>${esc(prod.nome || 'Sem nome')}</strong> · ${esc(fmtDoc(prod.doc))}</p>
-      ${bloq
-        ? `<p class="pn-dlg-erro" role="alert">Não é possível excluir: há registros ligados a este produtor (${esc(prod.vinculos.resumo)}).</p>
-           <div class="pn-dlg-botoes"><button type="button" class="pn-btn pn-btn-prim" id="pn-ep-fechar">Entendi</button></div>`
-        : `<p class="pn-sub">Esta ação marca o produtor${nProps ? ` e ${nProps} propriedade(s) dele` : ''} como excluído(s). Ele deixará de aparecer nas buscas e no "Baixar dados para o campo". Nada é apagado da planilha.</p>
-           <p class="pn-dlg-erro" id="pn-ep-erro" role="alert"></p>
-           <div class="pn-dlg-botoes">
-             <button type="button" class="pn-btn" id="pn-ep-cancelar">Cancelar</button>
-             <button type="submit" class="pn-btn pn-btn-encerrar pn-btn-perigo" id="pn-ep-confirmar">Confirmar exclusão</button>
-           </div>`}
+      <h3>${esc(titulo)}</h3>
+      <p>${ident}</p>
+      <p class="pn-sub">Esta ação marca ${prod.semDoc ? 'a propriedade' : `o produtor${nProps ? ` e ${nProps} propriedade(s) dele` : ''}`} como excluído(a). Deixará de aparecer nas buscas e no "Baixar dados para o campo". Nada é apagado da planilha e tudo fica registrado no Histórico de Alterações.</p>
+      ${alertaHtml}
+      <p class="pn-dlg-erro" id="pn-ep-erro" role="alert"></p>
+      <div class="pn-dlg-botoes">
+        <button type="button" class="pn-btn" id="pn-ep-cancelar">Cancelar</button>
+        <button type="submit" class="pn-btn pn-btn-encerrar pn-btn-perigo" id="pn-ep-confirmar">Confirmar exclusão</button>
+      </div>
     </form>`;
     document.body.appendChild(dlg);
     const q = id => dlg.querySelector('#' + id);
-    if (bloq) {
-      q('pn-ep-fechar').onclick = () => dlg.close();
-    } else {
-      q('pn-ep-cancelar').onclick = () => dlg.close();
-      dlg.querySelector('form').addEventListener('submit', async ev => {
-        ev.preventDefault();
-        const b = q('pn-ep-confirmar'); b.disabled = true; q('pn-ep-erro').textContent = '';
-        try {
-          await P.chamar({ action: 'painelPceExcluirProdutor', doc: prod.doc });
-          dlg.close();
-          if (onOk) onOk();
-        } catch (e) {
-          if (!P.logado) return;
-          q('pn-ep-erro').textContent = e.message || 'Não foi possível excluir.';
-          b.disabled = false;
-        }
-      });
-    }
+    q('pn-ep-cancelar').onclick = () => dlg.close();
+    dlg.querySelector('form').addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const b = q('pn-ep-confirmar'); b.disabled = true; q('pn-ep-erro').textContent = '';
+      const excluirVinculos = !!(q('pn-ep-vinculos') && q('pn-ep-vinculos').checked);
+      const payload = {
+        action: 'painelPceExcluirProdutor',
+        doc: prod.doc || '',
+        propriedadeId: prod.propriedadeId || '',
+        confirmarComVinculos: temVinc,
+        excluirVinculos
+      };
+      try {
+        const res = await P.chamar(payload);
+        dlg.close();
+        if (onOk) onOk(res);
+      } catch (e) {
+        if (!P.logado) return;
+        q('pn-ep-erro').textContent = e.message || 'Não foi possível excluir.';
+        b.disabled = false;
+      }
+    });
     dlg.addEventListener('close', () => dlg.remove());
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
   }
@@ -543,10 +563,10 @@
     corpo.innerHTML = '';
     const mun = f && f.local && f.local.tipo === 'municipio' ? f.local.valor : '';
     const sec = P.secao(corpo, 'Produtores cadastrados',
-      'Exclusão lógica (somente gerência): marca o produtor e as propriedades dele como excluídos, sem apagar linhas da planilha. Produtores com termos, visitas, levantamentos, colheitas ou cadastros ligados não podem ser excluídos.' + (mun ? ` Filtrado por município: ${mun}.` : ''));
+      'Exclusão lógica (somente gerência): marca o produtor e as propriedades dele (ou propriedades sem documento) como excluídos, sem apagar linhas da planilha. Quando houver registros ligados, o painel exibe alerta e permite escolher se também exclui os vínculos.' + (mun ? ` Filtrado por município: ${mun}.` : ''));
     const bar = P.el('form', 'pn-mon-acoes');
     bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px';
-    bar.innerHTML = `<input type="search" id="pn-prod-busca" placeholder="Buscar por nome, CPF/CNPJ, propriedade ou servidor…" aria-label="Buscar produtor" value="${esc(ST_PROD.q)}" style="flex:1;min-width:220px;padding:8px 10px;border:1px solid var(--borda,#cbd5e1);border-radius:8px">
+    bar.innerHTML = `<input type="search" id="pn-prod-busca" placeholder="Buscar por nome, CPF/CNPJ, propriedade, servidor ou 'sem documento'…" aria-label="Buscar produtor" value="${esc(ST_PROD.q)}" style="flex:1;min-width:220px;padding:8px 10px;border:1px solid var(--borda,#cbd5e1);border-radius:8px">
       <button type="submit" class="pn-btn pn-btn-prim" id="pn-prod-buscar">Buscar</button>
       ${ST_PROD.q ? '<button type="button" class="pn-btn" id="pn-prod-limpar">Limpar</button>' : ''}`;
     sec.appendChild(bar);
@@ -579,36 +599,38 @@
       return;
     }
     const prods = ST_PROD.lista || [];
-    const sub = P.el('p', 'pn-sub', `${fmt.int(ST_PROD.total)} produtor(es) encontrado(s)` + (ST_PROD.total > prods.length ? ` (mostrando os primeiros ${prods.length})` : '') + '.');
+    const sub = P.el('p', 'pn-sub', `${fmt.int(ST_PROD.total)} cadastro(s) encontrado(s)` + (ST_PROD.total > prods.length ? ` (mostrando os primeiros ${prods.length})` : '') + '.');
     sec.appendChild(sub);
 
     const wrap = P.el('div', 'pn-tab');
     const rolo = P.el('div', 'pn-tab-rolo');
     const tbl = P.el('table', '');
-    tbl.innerHTML = `<thead><tr><th>Produtor</th><th>CPF / CNPJ</th><th>Município</th><th>Propriedades</th><th>Cadastrado por</th><th>Quando</th><th>Vínculos</th><th>Ação</th></tr></thead><tbody></tbody>`;
+    tbl.innerHTML = `<thead><tr><th>Produtor / Propriedade</th><th>CPF / CNPJ</th><th>Município</th><th>Propriedades</th><th>Cadastrado por</th><th>Quando</th><th>Vínculos</th><th>Ação</th></tr></thead><tbody></tbody>`;
     const tb = tbl.querySelector('tbody');
     if (!prods.length) {
-      tb.innerHTML = '<tr><td colspan="8" class="pn-sub">Nenhum produtor ativo encontrado.</td></tr>';
+      tb.innerHTML = '<tr><td colspan="8" class="pn-sub">Nenhum produtor ou propriedade ativa encontrada.</td></tr>';
     } else {
       prods.forEach(prod => {
         const tr = P.el('tr', '');
         const propsTxt = (prod.propriedades || []).map(p => p.nome || p.codigo || 'Sem nome').join(', ') || '—';
-        const bloq = prod.vinculos && prod.vinculos.total > 0;
-        const vincHtml = bloq ? selo('atencao', prod.vinculos.resumo) : '<span class="pn-sub">Nenhum</span>';
+        const temVinc = prod.vinculos && prod.vinculos.total > 0;
+        const vincHtml = temVinc ? selo('atencao', prod.vinculos.resumo) : '<span class="pn-sub">Nenhum</span>';
+        const docHtml = prod.semDoc ? selo('atencao', 'Sem documento') : esc(fmtDoc(prod.doc));
         tr.innerHTML = `<td><strong>${esc(prod.nome || 'Sem nome')}</strong></td>
-          <td>${esc(fmtDoc(prod.doc))}</td>
+          <td>${docHtml}</td>
           <td>${esc(prod.municipio || '—')}</td>
           <td>${esc(propsTxt)}</td>
           <td>${esc(prod.usuario || '—')}</td>
           <td>${esc(prod.criadoEm ? fmt.dataHora(prod.criadoEm) : '—')}</td>
           <td>${vincHtml}</td>
           <td></td>`;
-        const btn = P.el('button', 'pn-btn pn-btn-mini pn-btn-encerrar', 'Excluir produtor');
+        const btn = P.el('button', 'pn-btn pn-btn-mini pn-btn-encerrar', prod.semDoc ? 'Excluir propriedade' : 'Excluir produtor');
         btn.type = 'button';
-        btn.dataset.excluirProdutor = prod.doc;
-        if (bloq) btn.title = 'Não é possível excluir: ' + prod.vinculos.resumo;
-        btn.onclick = () => dialogoExcluirProdutor(prod, () => {
-          ST_PROD.aviso = `Produtor "${prod.nome || fmtDoc(prod.doc)}" excluído com sucesso.`;
+        btn.dataset.excluirProdutor = prod.doc || prod.propriedadeId;
+        if (temVinc) btn.title = 'Possui registros ligados: ' + prod.vinculos.resumo;
+        btn.onclick = () => dialogoExcluirProdutor(prod, res => {
+          const nv = res && res.vinculosExcluidos ? ` e ${res.vinculosExcluidos} registro(s) ligado(s)` : '';
+          ST_PROD.aviso = `"${prod.nome || fmtDoc(prod.doc)}" excluído(a)${nv} com sucesso.`;
           carregarProdutores(c, f, true);
         });
         tr.lastElementChild.appendChild(btn);

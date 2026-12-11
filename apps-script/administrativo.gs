@@ -32,7 +32,7 @@ function admHistLote_(s, acao, aba, itens) {
     const o = { em: agora, admId: s.admId, nome: s.nome, acao: acao, aba: aba, registro: String(x[0] || '').slice(0, 200), antes: lim(x[1]), depois: lim(x[2]) };
     return cols.map(function (c) { return o[c]; });
   });
-  sh.getRange(sh.getLastRow() + 1, 1, linhas.length, cols.length).setValues(linhas);
+  acrescentarLinhas_(sh, linhas);
 }
 
 /** Servidores cadastrados (aba Fiscais, sem administradores) para o desembolso de diárias: id estável (hash do nome) e nome. */

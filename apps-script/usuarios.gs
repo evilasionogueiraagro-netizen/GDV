@@ -305,8 +305,9 @@ function devolverTentativa_(chave) {
 function entrar_(req) {
   const app = String(req.aplicativo || '');
   if (APLICATIVOS_USUARIO_.indexOf(app) < 0) throw new Error('Aplicativo inválido (use campo, painel ou administracao).');
-  const matricula = chaveMatricula_(req.matricula), senha = typeof req.senha === 'string' ? req.senha : '';
+  const matricula = chaveMatricula_(String(req.matricula || '').slice(0, 40)), senha = typeof req.senha === 'string' ? req.senha : '';
   if (!matricula || !senha) throw new Error('Informe a matrícula e a senha.');
+  if (senha.length > 128) throw new Error(MSG_LOGIN_ERRADO_);
   const chave = CHAVE_FALHAS_MATRICULA_ + matricula.slice(0, 40);
   reservarTentativa_(chave);
   const u = lerLeitura_('Usuarios').filter(function (x) { return x.id && chaveMatricula_(x.matricula) === matricula; })[0];
@@ -362,6 +363,7 @@ function senhaPorLink_(req) {
   if (APLICATIVOS_USUARIO_.indexOf(app) < 0) throw new Error('Aplicativo inválido (use campo, painel ou administracao).');
   const u = usuarioDoLink_(req.link, lerLeitura_('Usuarios'));
   if (nova.length < SENHA_MIN_) throw new Error('A senha nova precisa ter pelo menos ' + SENHA_MIN_ + ' caracteres.');
+  if (nova.length > 128) throw new Error('A senha nova pode ter no máximo 128 caracteres.');
   const lista = permissoesAtivasPorUsuario_(lerLeitura_('PermissoesDosUsuarios').filter(function (p) { return p.usuarioId === u.id; }))[u.id] || [];
   if (lista.indexOf('gerencia') < 0 && lista.indexOf(app) < 0) throw new Error('Seu acesso não inclui ' + NOME_APLICATIVO_USUARIO_[app] + '. Fale com a gerência.');
   const aparelhoId = RE_ID_APARELHO_.test(String(req.aparelhoId || '')) ? String(req.aparelhoId) : '';
@@ -383,7 +385,9 @@ function trocarSenha_(req) {
   const s = sessaoNova_(tokenDe_(req), { provisoria: true });
   const atual = typeof req.senhaAtual === 'string' ? req.senhaAtual : '', nova = typeof req.senhaNova === 'string' ? req.senhaNova : '';
   if (!atual) throw new Error('Informe a senha atual.');
+  if (atual.length > 128) throw new Error('A senha atual não confere.');
   if (nova.length < SENHA_MIN_) throw new Error('A senha nova precisa ter pelo menos ' + SENHA_MIN_ + ' caracteres.');
+  if (nova.length > 128) throw new Error('A senha nova pode ter no máximo 128 caracteres.');
   if (nova === atual) throw new Error('A senha nova precisa ser diferente da atual.');
   const chave = CHAVE_FALHAS_MATRICULA_ + chaveMatricula_(s.u.matricula).slice(0, 40);
   reservarTentativa_(chave);

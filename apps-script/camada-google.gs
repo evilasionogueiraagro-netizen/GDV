@@ -15,14 +15,38 @@ function lerLinhas_(nome) {
   return t.valores.map(function (l, i) { const o = paraObjeto_(t.cols, l); o._linha = i + 2; return o; });
 }
 
+/** Converte qualquer valor de célula para gravação segura na planilha (texto nunca vira fórmula). */
+function celulaSegura_(v) {
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'number' || typeof v === 'boolean' || v instanceof Date) return v;
+  return textoPlanilha_(String(v));
+}
+
+/** Grava uma única célula na aba aplicando proteção contra injeção de fórmula. */
+function gravarCelula_(sh, linha, col, valor) {
+  sh.getRange(linha, col).setValue(celulaSegura_(valor));
+}
+
+/** Grava uma matriz retangular na aba a partir de (linha, col), protegendo todas as células. */
+function gravarLinhas_(sh, linha, col, matriz) {
+  if (!matriz || !matriz.length || !matriz[0] || !matriz[0].length) return;
+  const seguras = matriz.map(function (l) { return l.map(celulaSegura_); });
+  sh.getRange(linha, col, seguras.length, seguras[0].length).setValues(seguras);
+}
+
+/** Acrescenta linhas (matriz) no fim da aba, protegendo todas as células. */
+function acrescentarLinhas_(sh, matriz) {
+  if (!matriz || !matriz.length) return;
+  gravarLinhas_(sh, sh.getLastRow() + 1, 1, matriz);
+}
+
 /** Grava só as colunas informadas (por nome) na linha `linha` da aba. Coluna que não existe em TABELAS é recusada. */
 function atualizar_(nome, linha, campos) {
   const sh = aba_(nome), cols = TABELAS[nome];
   Object.keys(campos).forEach(function (c) {
     const i = cols.indexOf(c);
     if (i < 0) throw new Error('Coluna desconhecida em ' + nome + ': ' + c);
-    const v = campos[c];
-    sh.getRange(linha, i + 1).setValue(v === null || v === undefined ? '' : textoPlanilha_(v));   // texto nunca vira fórmula (planilha.gs)
+    gravarCelula_(sh, linha, i + 1, campos[c]);
   });
 }
 
@@ -30,8 +54,8 @@ function atualizar_(nome, linha, campos) {
 function inserir_(nome, objs) {
   if (!objs || !objs.length) return;
   const sh = aba_(nome), cols = TABELAS[nome];
-  const linhas = objs.map(function (o) { return cols.map(function (c) { const v = o[c]; return v === null || v === undefined ? '' : textoPlanilha_(v); }); });
-  sh.getRange(sh.getLastRow() + 1, 1, linhas.length, cols.length).setValues(linhas);
+  const linhas = objs.map(function (o) { return cols.map(function (c) { return o[c]; }); });
+  acrescentarLinhas_(sh, linhas);
 }
 
 /** Grava o mesmo valor na coluna `coluna` (por nome) das linhas informadas: lê a coluna e grava de volta numa escrita só. */
@@ -39,9 +63,9 @@ function atualizarColuna_(nome, coluna, linhas, valor) {
   if (!linhas || !linhas.length) return;
   const sh = aba_(nome), j = TABELAS[nome].indexOf(coluna);
   if (j < 0) throw new Error('Coluna desconhecida em ' + nome + ': ' + coluna);
-  const de = Math.min.apply(null, linhas), ate = Math.max.apply(null, linhas), r = sh.getRange(de, j + 1, ate - de + 1, 1), v = r.getValues();
-  linhas.forEach(function (l) { v[l - de][0] = textoPlanilha_(valor); });
-  r.setValues(v);
+  const de = Math.min.apply(null, linhas), ate = Math.max.apply(null, linhas), v = sh.getRange(de, j + 1, ate - de + 1, 1).getValues();
+  linhas.forEach(function (l) { v[l - de][0] = valor; });
+  gravarLinhas_(sh, de, j + 1, v);
 }
 
 /** UUID aleatório (texto de 36 caracteres). */

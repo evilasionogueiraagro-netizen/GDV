@@ -173,6 +173,25 @@ const EducacaoUI = (() => {
       $('#edu-medida-outro-box').hidden = $('#edu-medida').value !== OUTRO;
       ['publico', 'programa'].forEach(k => { $(`#edu-${k}-outro-box`).hidden = !marcados('edu-' + k).includes(OUTRO); });
     };
+    // Sugestões de local e tema de CONFIG.volantesSoPessoas (ex.: Tabatinga: porto e monilíase) quando ainda não preenchidos.
+    const sugerirDoMunicipio = () => {
+      const mun = String($('#edu-municipio').value || '').trim().toUpperCase();
+      const cfg = (CONFIG.volantesSoPessoas || {})[mun];
+      if (!cfg) return;
+      const loc = $('#edu-local');
+      if (cfg.local && loc && !loc.dataset.editado && !loc.value.trim()) loc.value = cfg.local;
+      if (cfg.tema && !marcados('edu-programa').length) {
+        const chave = cfg.tema.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        form.querySelectorAll('input[name="edu-programa"]').forEach(cb => {
+          const v = String(cb.value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+          if (v && (chave.includes(v.split(' ')[0]) || v.includes(chave.split(' ')[0]))) cb.checked = true;
+        });
+        outros();
+      }
+    };
+    $('#edu-local').addEventListener('input', e => { e.target.dataset.editado = '1'; });
+    $('#edu-municipio').addEventListener('change', sugerirDoMunicipio);
+    if (!r) sugerirDoMunicipio();
     form.addEventListener('input', () => { contar(); atualServ(); agendarRascunho(); });
     form.addEventListener('change', () => { outros(); atualServ(); agendarRascunho(); });
     form.onsubmit = e => { e.preventDefault(); gravar(); };

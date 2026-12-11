@@ -98,6 +98,11 @@ function vigApurar_(cfg, de, ate) {
       Object.keys(p.outras).forEach(function (g) { const o = x.outrasUnidades[g] = x.outrasUnidades[g] || {}; Object.keys(p.outras[g]).forEach(function (u) { o[u] = (o[u] || 0) + p.outras[g][u]; }); });
     });
   });
+  (M.termosEducacao || []).forEach(function (r) {
+    const n = Number(r.pessoas) || 0; if (!n) return;
+    const pid = fixaDe(r.local, r.unidade) || volanteDe({ unidade: r.municipio, local: r.local }) || VIG_OUTRAS.volante.id;
+    celulas(pid, r.data).forEach(function (x) { x.pessoas += n; x.educacao += n; });
+  });
   const cadB = {}; lerLeitura_('Barreiras').forEach(function (b) { if (b.id) cadB[b.id] = b; });
   M.tfs.forEach(function (f) {
     let pid = f.turnoId ? postoTurno[f.turnoId] : null;
@@ -205,17 +210,17 @@ function vigGravar_(s, itens, origem, arquivo) {
       if (o.excluido) {
         if (!vivo) return;
         ant.excluido = 1; ant.usuario = o.usuario; ant.admId = o.admId; ant.atualizadoEm = agora;
-        t.sh.getRange(i + 2, 1, 1, cols.length).setValues([cols.map(function (c) { return ant[c]; })]);
+        gravarLinhas_(t.sh, i + 2, 1, [cols.map(function (c) { return ant[c]; })]);
         hist.push([o.id, ant.valor, '']); res.excluidos++; return;
       }
       if (vivo && numOuNulo_(ant.valor) === o.valor && ant.substitui === o.substitui && ant.justificativa === o.justificativa) { res.iguais++; return; }
       const linha = cols.map(function (c) { return o[c]; });
       if (i === undefined) { novas.push(linha); idx[o.id] = -1; res.novos++; }
       else if (i < 0) return;
-      else { t.sh.getRange(i + 2, 1, 1, cols.length).setValues([linha]); res.atualizados++; }
+      else { gravarLinhas_(t.sh, i + 2, 1, [linha]); res.atualizados++; }
       hist.push([o.id, vivo ? ant.valor : '', o.valor + (o.substitui ? ' (substitui o e-GDV: ' + o.justificativa + ')' : '')]);
     });
-    if (novas.length) t.sh.getRange(t.sh.getLastRow() + 1, 1, novas.length, cols.length).setValues(novas);
+    if (novas.length) acrescentarLinhas_(t.sh, novas);
     admHistLote_(s, origem === 'planilha' ? 'importar' : 'gravar', 'VigLancamentos', origem === 'planilha'
       ? [['arquivo: ' + arquivo, '', { novos: res.novos, atualizados: res.atualizados, iguais: res.iguais }]] : hist);
     return res;

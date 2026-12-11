@@ -60,10 +60,10 @@ function registrarAparelho_(a, usuario, agora, key, situacao, aceitos) {
     const atual = paraObjeto_(cols, t.valores[idx]);
     o.primeiroSinal = atual.primeiroSinal || agora;
     if (!o.ultimoErro) { o.ultimoErro = atual.ultimoErro; o.ultimoErroEm = atual.ultimoErroEm; }   // o último erro fica como histórico
-    t.sh.getRange(idx + 2, 1, 1, cols.length).setValues([cols.map(function (c) { return o[c]; })]);
+    gravarLinhas_(t.sh, idx + 2, 1, [cols.map(function (c) { return o[c]; })]);
   } else {
     o.primeiroSinal = agora;
-    t.sh.getRange(t.sh.getLastRow() + 1, 1, 1, cols.length).setValues([cols.map(function (c) { return o[c]; })]);
+    acrescentarLinhas_(t.sh, [cols.map(function (c) { return o[c]; })]);
   }
 }
 

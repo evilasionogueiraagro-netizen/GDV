@@ -45,6 +45,12 @@ function relEquipeApurar_(e) {
     if (!v.id || v.excluido === 1 || !turnos[v.turnoId]) return;
     out.veiculos++; out.educacao += Number(v.pessoas) || 0;                     // educação sanitária: pessoas orientadas (como no motor)
   });
+  lerLeitura_('TermosEducacao').forEach(function (r) {
+    if (!r.id || r.excluido === 1 || r.cancelado === 1 || !noPer(r.data)) return;
+    if (chaveBvaRel_(r.local) !== bva) return;
+    if (!nomes[nomeChave_(r.usuario)] && !nomes[nomeChave_(r.servidor)]) return;
+    out.educacao += Number(r.pessoas) || 0;
+  });
   const barreiras = {}; lerLeitura_('Barreiras').forEach(function (b) { if (b.id) barreiras[b.id] = b; });
   const daBva = function (f) { const b = barreiras[f.barreira] || {}; return [f.barreira, b.nome, b.sufixo].some(function (x) { return x && chaveBvaRel_(x) === bva; }); };
   lerLeitura_('TFs').forEach(function (f) {

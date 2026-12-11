@@ -44,7 +44,7 @@ function listarBarreiras_() {
   let lidas = lerLeitura_('Barreiras');
   if (!lidas.length) {
     const sh = aba_('Barreiras');
-    if (sh.getLastRow() < 2) sh.getRange(2, 1, 1, 5).setValues([['BVA-CEASA', 'Barreira Porto da CEASA', 'BVA - CEASA', 'BR-319 PORTO DA CEASA', 1]]);
+    if (sh.getLastRow() < 2) gravarLinhas_(sh, 2, 1, [['BVA-CEASA', 'Barreira Porto da CEASA', 'BVA - CEASA', 'BR-319 PORTO DA CEASA', 1]]);
     lidas = lerLeitura_('Barreiras');
   }
   return lidas.filter(function (b) { return b.id && b.ativo === 1; })
@@ -230,7 +230,7 @@ function marcarConflitos_(tipo, recebidos, agora) {
     g.sort(function (a, b) { return a.o.criadoEm - b.o.criadoEm || String(a.o.id).localeCompare(String(b.o.id)); });
     g.forEach(function (x, n) {
       const quer = g.length > 1 && n > 0 ? 1 : 0;
-      if ((Number(x.o[colC]) || 0) !== quer) { t.sh.getRange(x.i + 2, iC).setValue(quer); t.sh.getRange(x.i + 2, iS).setValue(agora); }
+      if ((Number(x.o[colC]) || 0) !== quer) { gravarCelula_(t.sh, x.i + 2, iC, quer); gravarCelula_(t.sh, x.i + 2, iS, agora); }
     });
   });
 }
@@ -252,7 +252,7 @@ function definirSequencia_(barreira, ano, ultimo, tipo) {
     let idx = -1;
     t.valores.forEach(function (l, i) { if (String(l[0]) === id) idx = i; });
     const linha = [[id, barreira, Number(ano), Number(ultimo), Date.now()]];
-    if (idx >= 0) t.sh.getRange(idx + 2, 1, 1, 5).setValues(linha); else t.sh.getRange(t.sh.getLastRow() + 1, 1, 1, 5).setValues(linha);
+    if (idx >= 0) gravarLinhas_(t.sh, idx + 2, 1, linha); else acrescentarLinhas_(t.sh, linha);
     return Number(ultimo);
   } finally { lock.releaseLock(); }
 }
@@ -271,10 +271,10 @@ function resumoTFs_(rows) {
 
 /** Cadastro + histórico (reincidência) por CPF/CNPJ e por placa. */
 function consultar_(req, usuario) {
-  const doc = digitos_(req.doc), placa = placaNorm_(req.placa);
+  const doc = digitos_(String(req.doc || '').slice(0, 40)), placa = placaNorm_(String(req.placa || '').slice(0, 40));
   if (doc.length !== 11 && doc.length !== 14 && placa.length < 7) throw new Error('Informe um CPF/CNPJ completo ou uma placa.');
   // documento padrão/inválido (000.000.000-00…): nenhum cadastro ligado a ele (registros antigos na planilha também não voltam)
-  const pessoa = docValido_(doc) ? lerLeitura_('Pessoas').filter(function (p) { return p.id === doc; })[0] : null;
+  const pessoa = docValido_(doc) ? lerLeitura_('Pessoas').filter(function (p) { return p.id === doc && p.excluido !== 1; })[0] : null;
   const pl = placa ? lerLeitura_('Placas').filter(function (p) { return p.id === placa && docValido_(p.doc); })[0] : null;
   const tfs = lerLeitura_('TFs').filter(function (t) { return t.cancelado !== 1; });
   // reincidência só por CPF/CNPJ válido e placa válida (000.000.000-00, "XXX"… não identificam ninguém): sem histórico para os outros
@@ -282,7 +282,7 @@ function consultar_(req, usuario) {
   const porPlaca = placaValida_(placa) ? resumoTFs_(tfs.filter(function (t) { return placaNorm_(t.placa) === placa; })) : null;
   const mask = doc ? doc.slice(0, 3) + '***' + doc.slice(-2) : '';
   const c = aba_('Consultas');
-  c.getRange(c.getLastRow() + 1, 1, 1, 5).setValues([[Date.now(), usuario, mask, placa, (pessoa || (porDoc && porDoc.total)) ? 'encontrado' : 'novo']]);
+  acrescentarLinhas_(c, [[Date.now(), usuario, mask, placa, (pessoa || (porDoc && porDoc.total)) ? 'encontrado' : 'novo']]);
   return {
     ok: true,
     pessoa: pessoa ? { id: pessoa.id, tipo: pessoa.tipo, nome: pessoa.nome, rg: pessoa.rg, endereco: pessoa.endereco, municipio: pessoa.municipio, uf: pessoa.uf, telefone: pessoa.telefone } : null,
@@ -472,8 +472,8 @@ function tfAndamento_(req, usuario) {
             inicioTs: continua ? antes.inicioTs : agora, atualizadoTs: agora };
     }
     const linha = [t.cols.map(function (c) { return o[c] === undefined || o[c] === null ? '' : o[c]; })];
-    if (idx >= 0) t.sh.getRange(idx + 2, 1, 1, t.cols.length).setValues(linha);
-    else t.sh.getRange(t.sh.getLastRow() + 1, 1, 1, t.cols.length).setValues(linha);
+    if (idx >= 0) gravarLinhas_(t.sh, idx + 2, 1, linha);
+    else acrescentarLinhas_(t.sh, linha);
     return { ok: true };
   } finally {
     lock.releaseLock();

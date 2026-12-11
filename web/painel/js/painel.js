@@ -135,12 +135,11 @@ const Painel = (() => {
   }
 
   /* ---------------- API ---------------- */
-  // endereço oficial (js/config.js) primeiro: o app de campo guarda no navegador o endereço usado na ativação, e um endereço
-  // antigo ali prendia o painel numa implantação velha ("Ação inválida"). O guardado só vale sem oficial ou nos testes (localhost).
-  const urlOficial = () => (typeof CONFIG !== 'undefined' && CONFIG.sync && CONFIG.sync.url) || '';
-  const urlApi = () => (urlOficial() && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? urlOficial() : ls.get('gdv.url') || urlOficial()) || '';
+  // regra única em js/config.js (CONFIG.servidorUrl): produção usa CONFIG.sync.url; teste (*.vercel.app/localhost) usa CONFIG.syncTeste.url.
+  const urlApi = () => (typeof CONFIG !== 'undefined' && CONFIG.servidorUrl ? CONFIG.servidorUrl() : ((typeof CONFIG !== 'undefined' && CONFIG.sync && CONFIG.sync.url) || ''));
+  const erroSemServidor = () => (typeof CONFIG !== 'undefined' && CONFIG.erroServidorNaoConfigurado ? CONFIG.erroServidorNaoConfigurado() : 'Endereço do servidor não configurado (js/config.js).');
   async function api(corpo) {
-    const url = urlApi(); if (!url) throw new Error('Endereço do servidor não configurado (js/config.js).');
+    const url = urlApi(); if (!url) throw new Error(erroSemServidor());
     let r, j;
     // tempo limite: uma conexão travada (Wi-Fi trocado, servidor que não responde) não pode prender as atualizações para sempre
     const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, lim = ctl ? setTimeout(() => ctl.abort(), API_TEMPO_MS) : null;
@@ -1857,7 +1856,7 @@ const Painel = (() => {
     else {
       const msg = ls.get(LS_ENCERRADA);                                    // sessão encerrada antes de recarregar: mostra o motivo de novo
       S.encerrada = !!msg; mostrar('login');
-      avisoLogin(msg); focarLogin();
+      avisoLogin(msg || (!urlApi() && typeof CONFIG !== 'undefined' && CONFIG.ehAmbienteTeste && CONFIG.ehAmbienteTeste() ? erroSemServidor() : '')); focarLogin();
     }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else setTimeout(iniciar, 0);

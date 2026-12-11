@@ -3,6 +3,29 @@ const CONFIG = {
   // Endereço do servidor (Apps Script, termina em /exec). Não é segredo: sem uma credencial de fiscal
   // o servidor recusa tudo. Com ele preenchido, o fiscal só digita o código de 6 dígitos.
   sync: { url: 'https://script.google.com/macros/s/AKfycbyesoopdbY-lTZQT9QbMe2qvH5Pvp-fN4Z1w1eEFxLmBxGhsF77YYa8NPPu2rnOZFr4/exec' },
+  // Endereço do servidor de teste (usado em *.vercel.app e localhost).
+  syncTeste: { url: '' }, // preencher com o /exec do GDV_TESTE_2026
+  // Regra única de escolha do servidor pelo endereço da página (campo, painel, administrativo, dashboard e verificar).
+  // Produção mantém CONFIG.sync.url; *.vercel.app e localhost usam CONFIG.syncTeste.url (em localhost, aceita gdv.url do
+  // localStorage para o servidor local de testes, mas nunca cai na produção quando vazio).
+  ehAmbienteTeste(host) {
+    const h = String(host != null ? host : (typeof location !== 'undefined' && location.hostname) || '').toLowerCase();
+    return h === 'localhost' || h === '127.0.0.1' || h === 'vercel.app' || h.endsWith('.vercel.app');
+  },
+  servidorUrl(host, urlLocal) {
+    const h = String(host != null ? host : (typeof location !== 'undefined' && location.hostname) || '').toLowerCase();
+    if (!this.ehAmbienteTeste(h)) return (this.sync && this.sync.url) || '';
+    const teste = (this.syncTeste && this.syncTeste.url) || '';
+    if (h === 'localhost' || h === '127.0.0.1') {
+      let salvo = urlLocal;
+      if (salvo === undefined) { try { salvo = typeof localStorage !== 'undefined' ? (localStorage.getItem('gdv.url') || '') : ''; } catch (e) { salvo = ''; } }
+      return salvo || teste;
+    }
+    return teste;
+  },
+  erroServidorNaoConfigurado(host) {
+    return this.ehAmbienteTeste(host) ? 'Servidor de teste não configurado.' : 'Endereço do servidor não configurado (js/config.js).';
+  },
   unidadePadrao: 'MANAUS',          // só para turnos antigos sem unidade; hoje a unidade vem da BVA (fixa) ou do município (volante)
   localPadrao: '',                  // sugestão de local (ex.: 'Barreira Porto CEASA'); vazio = digitar a cada turno
   postos: ['Fixa', 'Móvel'],        // "Móvel" aparece como "Volante (móvel)" na tela

@@ -33,6 +33,7 @@ A página pública `verificar.html` confere a autenticidade de um TF pelo QR cod
 ## Arquitetura
 
 - Front estático em `web/` (HTML/JS/CSS puro, sem build), publicado no GitHub Pages a cada merge na `main`.
+- Ambiente de teste (`*.vercel.app` e `localhost`): escolhe o servidor pelo endereço da página em `web/js/config.js` (`CONFIG.syncTeste.url`), sem cair na produção quando vazio (`vercel.json` publica `web/` estático).
 - App de campo offline primeiro: banco local no IndexedDB e service worker (`web/sw.js`) com envio em segundo plano.
 - Back: Web App do Apps Script (`apps-script/Code.gs`), um endpoint `doPost` que despacha por `action` ([docs/API.md](docs/API.md)).
 - Banco: planilha Google, uma aba por tabela; fotos, PDFs e backups no Drive da conta dona do script.

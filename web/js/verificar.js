@@ -4,21 +4,18 @@
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const dataBR = iso => (/^\d{4}-\d{2}-\d{2}$/.test(String(iso || '')) ? iso.split('-').reverse().join('/') : String(iso || ''));
-  // mesmo servidor do app: o endereço oficial (config.js) manda; o guardado no aparelho só vale sem ele ou nos testes (localhost), como em sync.js
-  const api = () => {
-    let salvo = '';
-    try { salvo = localStorage.getItem('gdv.url') || ''; } catch (e) { /* sem localStorage */ }
-    return (CONFIG.sync.url && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? CONFIG.sync.url : salvo || CONFIG.sync.url) || '';
-  };
+  const api = () => CONFIG.servidorUrl();
   const res = $('#resultado');
 
   async function verificar(id) {
     id = String(id || '').trim();
     if (!id) { res.innerHTML = ''; return; }
+    const url = api();
+    if (!url) { res.innerHTML = `<div class="veredito erro">${esc(CONFIG.erroServidorNaoConfigurado())}</div>`; return; }
     res.innerHTML = '<div class="veredito erro">Consultando…</div>';
     let j;
     try {
-      const r = await fetch(api(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'tfVerificar', id }), redirect: 'follow' });
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'tfVerificar', id }), redirect: 'follow' });
       j = await r.json();
     } catch (e) { res.innerHTML = '<div class="veredito erro">Sem conexão com o servidor. Tente de novo em instantes.</div>'; return; }
     if (!j.ok) { res.innerHTML = `<div class="veredito erro">${icone('alerta')} ${esc(j.erro || 'Não foi possível consultar agora.')}</div>`; return; }

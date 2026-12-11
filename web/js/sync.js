@@ -11,9 +11,7 @@ const Sync = (() => {
   const cfg = () => {
     const k = localStorage.getItem('gdv.key') || '';
     return {
-      // o endereço oficial (config.js) manda: um endereço antigo guardado na entrada não pode prender o aparelho numa
-      // implantação velha. O guardado só vale sem endereço oficial ou nos testes (localhost).
-      url: (CONFIG.sync.url && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? CONFIG.sync.url : localStorage.getItem('gdv.url') || CONFIG.sync.url) || '',
+      url: CONFIG.servidorUrl(),
       key: ehToken(k) ? k : ''
     };
   };
@@ -40,6 +38,7 @@ const Sync = (() => {
   const recusadaPeloServidor = e => !!e && /revogado|inv[aá]lido|entre com sua matr[ií]cula/i.test(e.message || '');
   const urlServidor = manual => {
     const url = String(manual || cfg().url || '').trim();
+    if (!url) throw new Error(CONFIG.erroServidorNaoConfigurado());
     if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url) && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(url)) throw new Error('Endereço do servidor inválido.');
     return url;
   };

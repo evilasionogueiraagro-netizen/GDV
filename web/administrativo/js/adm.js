@@ -29,10 +29,10 @@ const Adm = (() => {
   const S = { troca: null, sessao: /^u\./.test(ls.get(LS_SESSAO) || '') ? ls.get(LS_SESSAO) : '', nome: ls.get(LS_NOME) || '', abas: [], aba: ls.get(LS_ABA) || '', dados: null, carregando: null };
 
   /* ---------------- API ---------------- */
-  const urlOficial = () => (typeof CONFIG !== 'undefined' && CONFIG.sync && CONFIG.sync.url) || '';
-  const urlApi = () => (urlOficial() && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? urlOficial() : ls.get('gdv.url') || urlOficial()) || '';
+  const urlApi = () => (typeof CONFIG !== 'undefined' && CONFIG.servidorUrl ? CONFIG.servidorUrl() : ((typeof CONFIG !== 'undefined' && CONFIG.sync && CONFIG.sync.url) || ''));
+  const erroSemServidor = () => (typeof CONFIG !== 'undefined' && CONFIG.erroServidorNaoConfigurado ? CONFIG.erroServidorNaoConfigurado() : 'Endereço do servidor não configurado (js/config.js).');
   async function api(corpo) {
-    const url = urlApi(); if (!url) throw new Error('Endereço do servidor não configurado (js/config.js).');
+    const url = urlApi(); if (!url) throw new Error(erroSemServidor());
     const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, lim = ctl ? setTimeout(() => ctl.abort(), 90000) : null;
     let r, j;
     try {
@@ -274,7 +274,7 @@ const Adm = (() => {
     window.addEventListener('hashchange', () => { if (linkDaPagina()) abrirLink(); });
     if (linkDaPagina()) abrirLink();
     else if (S.sessao) iniciarApp();
-    else { const m = ls.get(LS_MSG); mostrar('login'); if (m) erroLogin(m); focarLogin(); }
+    else { const m = ls.get(LS_MSG) || (!urlApi() && typeof CONFIG !== 'undefined' && CONFIG.ehAmbienteTeste && CONFIG.ehAmbienteTeste() ? erroSemServidor() : ''); mostrar('login'); if (m) erroLogin(m); focarLogin(); }
   }
 
   /* ---------------- aba Histórico ---------------- */

@@ -4,12 +4,14 @@
 const Login = (() => {
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   let senhaProvisoria = '';   // guardada só em memória logo após entrar com senha provisória (evita redigitar)
-  const campoUrl = () => CONFIG.sync.url ? '' : '<label>Endereço do servidor<input id="eUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" required></label>';
+  const campoUrl = () => (CONFIG.servidorUrl() || CONFIG.ehAmbienteTeste()) ? '' : '<label>Endereço do servidor<input id="eUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" required></label>';
+  const avisoTeste = () => CONFIG.ehAmbienteTeste() && !CONFIG.servidorUrl()
+    ? `<div class="card aviso" role="alert"><h3>${icone('alerta')} Servidor de teste não configurado</h3><p>Preencha <code>CONFIG.syncTeste.url</code> em <code>web/js/config.js</code> com o endereço <code>/exec</code> do ambiente de teste.</p></div>` : '';
 
   // campo de senha com o botão de mostrar/ocultar (o fiscal confere o que digitou; o teclado do celular troca letras e põe maiúscula)
   const campoSenha = (id, rotulo, auto) => `<label>${rotulo}<span class="senha-campo"><input id="${id}" type="password" autocomplete="${auto}" autocapitalize="off" autocorrect="off" spellcheck="false" required>
       <button type="button" class="ver-senha" data-ver-senha="${id}" aria-label="Mostrar senha" aria-pressed="false" title="Mostrar senha">${icone('olho')}</button></span></label>`;
-  const formEntrar = revogado => `${revogado ? `<div class="card aviso" role="alert"><h3>${icone('proibido')} Acesso revogado</h3>
+  const formEntrar = revogado => `${avisoTeste()}${revogado ? `<div class="card aviso" role="alert"><h3>${icone('proibido')} Acesso revogado</h3>
       <p>O seu acesso a este aparelho foi encerrado. Entre de novo com a sua matrícula e a sua senha; se não conseguir, fale com a gerência. Os registros que não foram enviados continuam guardados aqui.</p></div>` : ''}
     <form class="card" id="fEntrar"><h3>${icone('chave')} Entrar</h3>
       <p>Entre com a sua matrícula e a sua senha. Só esta etapa exige internet; depois o aparelho fica lembrado até você sair.</p>

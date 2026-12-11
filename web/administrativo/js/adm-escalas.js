@@ -32,7 +32,7 @@
     r.innerHTML = `<div class="pn-cartao adm-esc-topo"><h3 class="pn-conv-nome">Diárias das escalas de plantão</h3>
         <p class="pn-sub">As escalas publicadas pela coordenação de barreira e trânsito (ou editadas pela gerência) chegam aqui. Cada fiscal fica <b>pendente de solicitação de diárias</b> até você marcar a <b>PCDP concluída</b>.</p>
         <div class="pn-conv-sel"><label>Mostrar<select id="adm-esc-filtro"><option value="pendentes" ${E.filtro === 'pendentes' ? 'selected' : ''}>Pendentes e a conferir</option><option value="todas" ${E.filtro === 'todas' ? 'selected' : ''}>Todas (últimos 120 dias e as próximas)</option></select></label>
-        <button type="button" class="pn-btn" id="adm-esc-atualizar">Atualizar</button></div></div>
+        <button type="button" class="pn-btn" id="adm-esc-atualizar">${icone('sincronizar', { tamanho: 15 })} Atualizar</button></div></div>
       <div class="pn-cartao adm-filtro" id="adm-esc-filtros" role="group" aria-label="Filtros das escalas">
         <label class="pn-conv-campo">De<input type="date" id="adm-esc-de" value="${esc(fl.de)}"></label>
         <label class="pn-conv-campo">Até<input type="date" id="adm-esc-ate" value="${esc(fl.ate)}"></label>
@@ -47,7 +47,11 @@
       { rotulo: 'A conferir', valor: nConf, detalhe: 'escala alterada depois da PCDP', status: nConf ? 'atencao' : null }
     ]);
     const L = r.querySelector('#adm-esc-lista');
-    if (!vis.length) { A.vazio(L, filtrando ? 'Nenhuma escala com esses filtros.' : E.filtro === 'pendentes' ? 'Nenhuma diária pendente. ✓' : 'Nenhuma escala publicada.'); return; }
+    if (!vis.length) {
+      const msgVazio = filtrando ? 'Nenhuma escala com esses filtros.' : E.filtro === 'pendentes' ? 'Nenhuma diária pendente.' : 'Nenhuma escala publicada.';
+      L.innerHTML = `<div class="pn-aviso-ok">${icone('ok', { tamanho: 17 })}<span>${esc(msgVazio)}</span></div>`;
+      return;
+    }
     L.innerHTML = vis.map(e => `<div class="pn-cartao adm-esc" data-escala="${esc(e.id)}">
       <div class="adm-esc-cab"><div><h3>${esc(e.bva)} · ${F.data(e.inicio)} a ${F.data(e.fim)}</h3>
         <p class="pn-sub">${e.dias} dia(s)${e.inicio <= h && e.fim >= h ? ' · em andamento' : e.inicio > h ? ' · ainda vai começar' : ' · encerrada'} · publicada por ${esc(e.publicadaPor || '—')}${e.atualizadoPor && e.atualizadoPor !== e.publicadaPor ? ` · última alteração: ${esc(e.atualizadoPor)} em ${F.dataHora(e.atualizadoEm)}` : ''}</p></div></div>

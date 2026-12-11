@@ -200,7 +200,7 @@
         <div class="pn-conv-sel">
           <label>Relatório<select id="pn-rg-rel">${RELS.map(([k, t]) => `<option value="${k}" ${E.rel === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
           ${ctl}
-          <div class="pn-conv-botoes"><button type="button" class="pn-btn" data-rg="atualizar" id="pn-rg-atualizar">Atualizar</button>${E.rel === 'vigifito' && P.gerencia ? '<button type="button" class="pn-btn" data-rg="postos" id="pn-vig-postos">Postos do VIGIFITO</button>' : ''}</div>
+          <div class="pn-conv-botoes"><button type="button" class="pn-btn" data-rg="atualizar" id="pn-rg-atualizar">${icone('sincronizar', { tamanho: 15 })} Atualizar</button>${E.rel === 'vigifito' && P.gerencia ? `<button type="button" class="pn-btn" data-rg="postos" id="pn-vig-postos">${icone('editar', { tamanho: 15 })} Postos do VIGIFITO</button>` : ''}</div>
         </div>
         <h3 class="pn-conv-nome" id="pn-rg-titulo">${esc(titulo())}</h3>
         <p class="pn-sub">${esc(sub)} Apuração no servidor, independente do período carregado nas outras abas; números manuais lançados no <a href="../administrativo/" target="_blank" rel="noopener">Portal do Administrativo</a>.${ap && ap.apuradoEm ? ` Apurado em ${esc(P.fmt.dataHora(ap.apuradoEm))}.` : ''}</p>
@@ -318,11 +318,11 @@
   }
   function barra(c, xlsx, semTextos) {
     const bar = P.el('div', 'pn-cartao pn-conv-rel-acoes pn-rg-acoes');
-    bar.innerHTML = `${semTextos || !P.gerencia ? '' : '<button type="button" class="pn-btn" data-rg="salvar" id="pn-rg-salvar">Salvar textos</button>'}
-      <button type="button" class="pn-btn pn-btn-prim" data-rg="docx" id="pn-rg-docx">Baixar Word (.docx)</button>
-      <button type="button" class="pn-btn pn-btn-prim" data-rg="pdf" id="pn-rg-pdf">Baixar PDF</button>
-      ${xlsx ? '<button type="button" class="pn-btn pn-btn-prim" data-rg="xlsx" id="pn-rg-xlsx">Baixar Excel (.xlsx)</button>' : ''}
-      <button type="button" class="pn-btn" data-rg="imprimir" id="pn-rg-imprimir">Imprimir</button>
+    bar.innerHTML = `${semTextos || !P.gerencia ? '' : `<button type="button" class="pn-btn" data-rg="salvar" id="pn-rg-salvar">${icone('salvar', { tamanho: 15 })} Salvar textos</button>`}
+      <button type="button" class="pn-btn pn-btn-prim" data-rg="docx" id="pn-rg-docx">${icone('baixar', { tamanho: 15 })} Baixar Word (.docx)</button>
+      <button type="button" class="pn-btn" data-rg="pdf" id="pn-rg-pdf">${icone('documento', { tamanho: 15 })} Baixar PDF</button>
+      ${xlsx ? `<button type="button" class="pn-btn" data-rg="xlsx" id="pn-rg-xlsx">${icone('baixar', { tamanho: 15 })} Baixar Excel (.xlsx)</button>` : ''}
+      <button type="button" class="pn-btn" data-rg="imprimir" id="pn-rg-imprimir">${icone('imprimir', { tamanho: 15 })} Imprimir</button>
       ${semTextos ? '' : '<button type="button" class="pn-link" data-rg="padrao">Usar textos-padrão</button>'}
       <span class="pn-pub-msg${E.msg.cls ? ' ' + E.msg.cls : ''}" data-msg="rg" role="status">${esc(E.msg.t)}</span>`;
     c.appendChild(bar);

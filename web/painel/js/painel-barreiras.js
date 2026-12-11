@@ -13,7 +13,8 @@
     const h = parseInt(t.inicio, 10); return isNaN(h) ? '' : (h >= 4 && h < 12 ? 'A' : 'B'); };
   // horas de barreira: turno aberto há mais de 12 h (provavelmente esquecido) conta 12 h (duracaoContabilMin, ver Painel.normalizar)
   const horasDe = lista => lista.reduce((s, t) => s + (t.duracaoContabilMin || 0), 0);
-  const limitadosTxt = lista => { const n = lista.filter(t => t.horasLimitadas).length; return n ? ` · ${n} turno(s) aberto(s) há mais de 12 h contado(s) com 12 h` : ''; };
+  const pl = (n, sing, plur) => `${fmt.int(n)} ${Number(n) === 1 ? sing : plur}`;
+  const limitadosTxt = lista => { const n = lista.filter(t => t.horasLimitadas).length; return n ? ` · ${pl(n, 'turno aberto há mais de 12 h contado com 12 h', 'turnos abertos há mais de 12 h contados com 12 h')}` : ''; };
   const porHora = (n, min) => min > 0 ? n / (min / 60) : null;
   const temCoord = t => (t.latIni != null && t.lonIni != null) || (t.latFim != null && t.lonFim != null) || !!t.pontoBva;   // BVA com ponto fixo: no mapa
   const SITUACAO = { ok: 'Em andamento', semsinal: 'Sem sinal > 30 min', longa: 'Aberta > 12 h', aguardando: 'Encerrado no celular, aguardando envio', encerrada: 'Encerrada' };
@@ -59,20 +60,20 @@
         detalhe: `Último dado recebido ${fmt.dataHora(t.ultimoSinal)} · ${t.fiscal || ''}. ${P.textoSemSinal(t)}; os registros chegam quando reconectar.` });
     });
     const zerados = d.turnos.filter(t => t.encerrado && !t.nVeiculos);
-    if (zerados.length) A.push({ nivel: 'atencao', titulo: `${zerados.length} turno(s) encerrado(s) sem nenhum veículo registrado`,
+    if (zerados.length) A.push({ nivel: 'atencao', titulo: `${pl(zerados.length, 'turno encerrado', 'turnos encerrados')} sem nenhum veículo registrado`,
       detalhe: zerados.slice(0, 8).map(t => `${fmt.dataCurta(t.data)} ${t.local || 'sem local'}`).join('; ') + (zerados.length > 8 ? '…' : '') + '. Verifique se a barreira funcionou ou se os registros não foram sincronizados.' });
     const semC = d.turnos.filter(t => !temCoord(t));
-    if (semC.length) A.push({ nivel: 'info', titulo: `${semC.length} turno(s) sem coordenada GPS`,
+    if (semC.length) A.push({ nivel: 'info', titulo: `${pl(semC.length, 'turno', 'turnos')} sem coordenada GPS`,
       detalhe: 'Contam nos números, mas não aparecem no mapa. Oriente o fiscal a permitir a localização ao iniciar e encerrar o turno.' });
     const longe = d.turnos.filter(t => t.distBvaKm != null && t.distBvaKm > P.DIST_BVA_KM);
-    if (longe.length) A.push({ nivel: 'atencao', titulo: `${longe.length} turno(s) iniciado(s) a mais de ${P.DIST_BVA_KM} km da BVA (no período)`,
+    if (longe.length) A.push({ nivel: 'atencao', titulo: `${pl(longe.length, 'turno iniciado', 'turnos iniciados')} a mais de ${P.DIST_BVA_KM} km da BVA (no período)`,
       detalhe: longe.slice(0, 8).map(t => `${fmt.dataCurta(t.data)} ${t.local} (${t.distBvaKm.toFixed(1).replace('.', ',')} km, ${t.fiscal || 'fiscal não informado'})`).join('; ') + (longe.length > 8 ? '…' : '') +
         '. Pelo GPS do celular no início do turno, comparado ao ponto da BVA no Cadastro de BVAs. Confira se o turno foi aberto no local certo ou se o GPS estava impreciso.' });
     const doCadastro = d.turnos.filter(t => t.gpsDoCadastro);
-    if (doCadastro.length) A.push({ nivel: 'info', titulo: `${doCadastro.length} turno(s) de BVA fixa sem GPS no ponto da BVA`,
+    if (doCadastro.length) A.push({ nivel: 'info', titulo: `${pl(doCadastro.length, 'turno', 'turnos')} de BVA fixa sem GPS no ponto da BVA`,
       detalhe: 'Aparecem no mapa no ponto da BVA (Cadastro de BVAs), não pelo celular. Oriente o fiscal a permitir a localização ao iniciar o turno.' });
     const curtos = d.turnos.filter(t => t.encerrado && t.duracaoMin != null && t.duracaoMin < 60);
-    if (curtos.length) A.push({ nivel: 'info', titulo: `${curtos.length} turno(s) com menos de 1 h`,
+    if (curtos.length) A.push({ nivel: 'info', titulo: `${pl(curtos.length, 'turno', 'turnos')} com menos de 1 h`,
       detalhe: curtos.slice(0, 8).map(t => `${fmt.dataCurta(t.data)} ${t.local || ''} (${fmt.duracao(t.duracaoMin)})`).join('; ') + (curtos.length > 8 ? '…' : '') });
     return A;
   }
@@ -86,10 +87,10 @@
     const encerrados = turnos.filter(t => t.encerrado), ruins = abertos.filter(t => t.situacao !== 'ok');
     const longas = abertos.filter(t => t.situacao === 'longa').length;
     return [
-      { chave: 'turnos', rotulo: 'Turnos de barreira', valor: turnos.length, detalhe: `${fmt.int(encerrados.length)} encerrado(s) · ${fmt.int(turnos.length - encerrados.length)} aberto(s)` },
+      { chave: 'turnos', rotulo: 'Turnos de barreira', valor: turnos.length, detalhe: `${pl(encerrados.length, 'encerrado', 'encerrados')} · ${pl(turnos.length - encerrados.length, 'aberto', 'abertos')}` },
       { chave: 'horas', rotulo: 'Horas de barreira', valor: Math.round(min / 60), detalhe: turnos.length ? `média de ${fmt.duracao(min / turnos.length)} por turno${limitadosTxt(turnos)}` : null },
       { chave: 'veiculos', rotulo: 'Veículos abordados', valor: veiculos.length, detalhe: turnos.length ? `${fmt.num(veiculos.length / turnos.length, 1)} por turno` : null },
-      { chave: 'pessoas', rotulo: 'Pessoas impactadas', valor: pessoas, detalhe: (veiculos.length ? `${fmt.num(pessoas / veiculos.length, 1)} por veículo` : 'informadas pelo fiscal') + ' · ver origem', titulo: 'Clique para ver a origem de cada quantidade por documento', aoClicar: () => P.dialogoOrigemPessoas(d) },
+      { chave: 'pessoas', rotulo: 'Pessoas impactadas', valor: pessoas, detalhe: veiculos.length ? `${fmt.num(pessoas / veiculos.length, 1)} por veículo` : 'informadas pelo fiscal', linkTexto: 'Ver origem', titulo: 'Clique para ver a origem de cada quantidade por documento', aoClicar: () => P.dialogoOrigemPessoas(d) },
       { chave: 'vph', rotulo: 'Veículos por hora de barreira', valor: min ? fmt.num(veiculos.length / (min / 60), 1) : '—', detalhe: 'veículos ÷ horas de turno' + limitadosTxt(turnos) },
       { chave: 'andamento', rotulo: 'Em andamento agora', valor: abertos.length, status: longas ? 'critico' : ruins.length ? 'serio' : abertos.length ? 'bom' : null,
         detalhe: abertos.length ? (ruins.length ? `${ruins.length} com alerta (sem sinal ou > 12 h)` : 'todas com sinal') : 'nenhuma barreira aberta' }
@@ -123,7 +124,6 @@
 
     const cab = P.el('p', 'pn-sub pn-bar-periodo', `Período: ${esc(f.rotuloPeriodo)}${f.fiscal ? ' · Fiscal: ' + esc(f.fiscal) : ''}${f.local ? ` · ${f.local.tipo === 'barreira' ? 'Barreira' : 'Município'}: ${esc(f.local.valor)}` : ''}`);
     cab.style.marginTop = '4px'; c.appendChild(cab);
-    if (P.pode('gerencia') && window.PainelBvas) { const lb = P.el('div', 'pn-bva-linha'); lb.appendChild(PainelBvas.botao()); c.appendChild(lb); }   // gerência: cadastro de BVAs
 
     /* ---------- indicadores ---------- */
     P.kpis(P.secao(c, 'Indicadores de Fiscalização de Trânsito'), indicadores(d));
@@ -152,7 +152,7 @@
       sv.appendChild(g);
     }
     const la = alertasModulo(d);
-    const sa = P.secao(duo, 'Alertas do módulo', la.length ? `${la.length} alerta(s) · ordem: crítico → sério → atenção.` : null);
+    const sa = P.secao(duo, 'Alertas do módulo', la.length ? `${pl(la.length, 'alerta', 'alertas')} · ordem: crítico → sério → atenção.` : null);
     const caixa = P.el('div', 'pn-cartao pn-alertas-caixa pn-bar-alertas'); sa.appendChild(caixa);
     P.alertas(caixa, la, { max: 5, vazio: 'Nenhum alerta nas barreiras. ✓' });
 

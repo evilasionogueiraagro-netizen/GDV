@@ -85,7 +85,7 @@
       s3.appendChild(k);
     });
     const bar = A.el('div', 'pn-cartao pn-conv-rel-acoes pn-rg-acoes');
-    bar.innerHTML = `<button type="button" class="pn-btn pn-btn-prim" data-rg="salvar" id="pn-rg-salvar">Gravar lançamentos de ${esc(RD.MESES[E.mes - 1])}</button>
+    bar.innerHTML = `<button type="button" class="pn-btn pn-btn-prim" data-rg="salvar" id="pn-rg-salvar">${icone('salvar', { tamanho: 15 })} Gravar lançamentos de ${esc(RD.MESES[E.mes - 1])}</button>
       <span class="pn-pub-msg${E.msg.cls ? ' ' + E.msg.cls : ''}" data-msg="rg" role="status">${esc(E.msg.t)}</span>`;
     corpo.appendChild(bar);
   }

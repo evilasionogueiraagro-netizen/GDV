@@ -100,7 +100,7 @@
         <div class="pn-conv-sel">
           <label>Convênio<select id="pn-conv-sel">${E.dados.convenios.map(x => `<option value="${esc(x.id)}" ${x.id === c.id ? 'selected' : ''}>${esc(x.numero || x.id)}</option>`).join('')}</select></label>
           <label>Mês de referência<select id="pn-conv-mes"><option value="total" ${consol() ? 'selected' : ''}>Total (consolidado até hoje)</option>${ms.slice().reverse().map(m => `<option value="${m}" ${m === E.mes ? 'selected' : ''}>${esc(F.mes(m))}</option>`).join('')}</select></label>
-          <div class="pn-conv-botoes"><button type="button" class="pn-btn" data-conv="atualizar">Atualizar</button>${P.gerencia ? '<button type="button" class="pn-btn" data-conv="editar-conv" id="pn-conv-editar">Editar convênio</button>' : ''}</div>
+          <div class="pn-conv-botoes"><button type="button" class="pn-btn" data-conv="atualizar">${icone('sincronizar', { tamanho: 15 })} Atualizar</button>${P.gerencia ? `<button type="button" class="pn-btn" data-conv="editar-conv" id="pn-conv-editar">${icone('editar', { tamanho: 15 })} Editar convênio</button>` : ''}</div>
         </div>
         <h3 class="pn-conv-nome">${esc(c.nome)}</h3>
         <p class="pn-sub">${esc(c.objeto)} · ${esc(c.meta)}</p>

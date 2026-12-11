@@ -66,7 +66,7 @@ function aproveitarCopia_(sh, colOficial, colCopia) {
     const vazio = of[r][0] === '' || of[r][0] === null || of[r][0] === undefined;
     if (vazio && cp[r][0] !== '' && cp[r][0] !== null && cp[r][0] !== undefined) { of[r][0] = cp[r][0]; mudou = true; }
   }
-  if (mudou) sh.getRange(2, colOficial, n, 1).setValues(of);
+  if (mudou) gravarLinhas_(sh, 2, colOficial, of);
 }
 
 function lerTudo_(nome) {
@@ -92,11 +92,16 @@ function paraObjeto_(cols, linha) {
  * A leitura (paraObjeto_) tira o apóstrofo: o app e o painel recebem o texto como foi digitado.
  */
 function textoPlanilha_(v) {
-  if (typeof v !== 'string' || !/^[=+\-@]/.test(v)) return v;
-  if (/^[+\-]/.test(v) && v.length > 1 && isFinite(Number(v))) return v;
+  if (typeof v !== 'string') return v;
+  if (!/^[\t\r\n]/.test(v) && !/^\s*[=+\-@]/.test(v)) return v;
+  if (/^[+\-]/.test(v) && !/\s/.test(v) && v.length > 1 && isFinite(Number(v))) return v;
   return "'" + v;
 }
-function semApostrofo_(v) { return /^'[=+\-@]/.test(v) ? v.slice(1) : v; }
+function semApostrofo_(v) {
+  if (typeof v !== 'string' || v.charAt(0) !== "'") return v;
+  const resto = v.slice(1);
+  return (/^[\t\r\n]/.test(resto) || /^\s*[=+\-@]/.test(resto)) ? resto : v;
+}
 
 /** Abas em que o registro tem dono: quem não gravou não altera (IDOR). Pessoas, Placas, Propriedades e CadastrosPCE são cadastros comuns. */
 const ABAS_COM_DONO_ = ['TFs', 'Veiculos', 'Levantamentos', 'Colheitas', 'TermosPCE', 'TermosEducacao'];
@@ -182,37 +187,37 @@ function gravar_(nome, recebidos, ts, usuario) {
         // Propriedade: o fruto que a planilha tem e o envio não traz fica (remover = excluido 1 no fruto); fruto novo ou alterado leva quem/quando
         if (nome === 'Propriedades' && ('frutos' in r)) { const iF = cols.indexOf('frutos'); linha[iF] = frutosMesclar_(t.valores[idx[id]][iF], o.frutos, true, usuario, ts); }
         if (alheio) { const a = auditoriaEdicaoPce_(nome, cols, t.valores[idx[id]], linha, atual.usuario, usuario, id, ts); if (a) auditoria.push(a); }
-        t.sh.getRange(idx[id] + 2, 1, 1, cols.length).setValues([linha]);
+        gravarLinhas_(t.sh, idx[id] + 2, 1, [linha]);
       } else if (nome === 'Turnos' && o.encerrado === 1 && atual.encerrado !== 1) {
         // encerramento com atualizadoEm mais velho que a planilha (relógio do aparelho corrigido para trás depois de abrir o turno):
         // o turno não pode ficar aberto para sempre; grava só o encerramento e devolve ao aparelho (srv_ts)
         const l2 = t.valores[idx[id]].slice();
         ['encerrado', 'fim', 'latFim', 'lngFim', 'precFim'].forEach(function (c) { const i = cols.indexOf(c); if (i >= 0 && (c in r)) l2[i] = o[c]; });
         l2[cols.indexOf('srv_ts')] = ts;
-        t.sh.getRange(idx[id] + 2, 1, 1, cols.length).setValues([l2]);
+        gravarLinhas_(t.sh, idx[id] + 2, 1, [l2]);
       } else if (nome === 'Propriedades' && ('frutos' in r)) {
         // reenvio de aparelho desatualizado: o resto da propriedade não muda, mas o fruto novo que ele traz entra (nunca some)
         const iF = cols.indexOf('frutos'), atualF = t.valores[idx[id]][iF], novoF = frutosMesclar_(atualF, o.frutos, false, usuario, ts);
         if (novoF !== String(atualF || '')) {
           const l4 = t.valores[idx[id]].slice(); l4[iF] = novoF; l4[cols.indexOf('srv_ts')] = ts;
-          t.sh.getRange(idx[id] + 2, 1, 1, cols.length).setValues([l4]);
-        } else t.sh.getRange(idx[id] + 2, cols.indexOf('srv_ts') + 1).setValue(ts);   // nada novo: a versão da planilha volta ao aparelho
+          gravarLinhas_(t.sh, idx[id] + 2, 1, [l4]);
+        } else gravarCelula_(t.sh, idx[id] + 2, cols.indexOf('srv_ts') + 1, ts);   // nada novo: a versão da planilha volta ao aparelho
       } else if (nome === 'Colheitas' && ('laboratorio' in r)) {
         // termo mais velho que o da planilha, mas com resultado laboratorial mais novo: grava só o resultado
         const il = cols.indexOf('laboratorio'), atualLab = t.valores[idx[id]][il], novo = labMaisNovo_(atualLab, o.laboratorio);
         if (novo !== String(atualLab || '')) {
           const l3 = t.valores[idx[id]].slice(); l3[il] = novo; l3[cols.indexOf('srv_ts')] = ts;
-          t.sh.getRange(idx[id] + 2, 1, 1, cols.length).setValues([l3]);
-        } else t.sh.getRange(idx[id] + 2, cols.indexOf('srv_ts') + 1).setValue(ts);   // nada novo: a versão da planilha volta ao aparelho
+          gravarLinhas_(t.sh, idx[id] + 2, 1, [l3]);
+        } else gravarCelula_(t.sh, idx[id] + 2, cols.indexOf('srv_ts') + 1, ts);   // nada novo: a versão da planilha volta ao aparelho
       } else {
         // edição mais velha que a da planilha (outro aparelho gravou depois, ou relógio do aparelho atrasado): não grava, mas a versão
         // da planilha ganha srv_ts novo e volta a este aparelho (que já marcou a dele como enviada) e aos outros do mesmo login
-        t.sh.getRange(idx[id] + 2, cols.indexOf('srv_ts') + 1).setValue(ts);
+        gravarCelula_(t.sh, idx[id] + 2, cols.indexOf('srv_ts') + 1, ts);
       }
     }
   });
   if (novas.length) {
-    t.sh.getRange(t.sh.getLastRow() + 1, 1, novas.length, cols.length).setValues(novas);
+    acrescentarLinhas_(t.sh, novas);
   }
   if (auditoria.length) inserir_('HistoricoDeAlteracoes', auditoria);
   return recusados;

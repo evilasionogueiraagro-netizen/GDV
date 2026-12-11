@@ -139,9 +139,9 @@ function convDataNaVigencia_(cfg, d) {
 function convGravar_(nome, o) {
   const t = lerTudo_(nome), linha = t.cols.map(function (c) { const v = o[c]; return v === null || v === undefined ? '' : v; });
   for (let i = 0; i < t.valores.length; i++) {
-    if (String(t.valores[i][0]) === String(o.id)) { t.sh.getRange(i + 2, 1, 1, t.cols.length).setValues([linha]); return; }
+    if (String(t.valores[i][0]) === String(o.id)) { gravarLinhas_(t.sh, i + 2, 1, [linha]); return; }
   }
-  t.sh.getRange(t.sh.getLastRow() + 1, 1, 1, t.cols.length).setValues([linha]);
+  acrescentarLinhas_(t.sh, [linha]);
 }
 function convLinha_(nome, id) {
   const t = lerTudo_(nome);
@@ -280,7 +280,7 @@ function convLancar_(autor, l) {
   if (tipo === 'bem' && e.apuracao !== 'bens') throw new Error('A etapa ' + e.id + ' não tem bens.');
   const o = { convenio: cfg.id, etapa: e.id, tipo: tipo, data: convDataNaVigencia_(cfg, String(l.data || '')),
               municipio: convTexto_(l.municipio, 80, 'Município'), descricao: convTexto_(l.descricao, 2000, 'Descrição'),
-              documento: convTexto_(l.documento, 120, 'Documento'), submeta: String(l.submeta || '').trim(), situacao: '' };
+              documento: convTexto_(l.documento, 120, 'Documento'), submeta: convTexto_(l.submeta, 80, 'Sub-meta'), situacao: '' };
   if (tipo === 'bem') {
     if (!(e.bens || []).some(function (b) { return b.id === o.submeta; })) throw new Error('Bem inexistente na etapa ' + e.id + '.');
     o.situacao = String(l.situacao || '');
@@ -502,18 +502,18 @@ function convFinImportar_(autor, req) {
       const o = Object.assign({}, n, { usuario: autor.nome, admId: autor.admId || '', atualizadoEm: agora, importadoEm: agora, excluido: 0 });
       if (a) {
         o.id = a.o.id; o.criadoEm = a.o.criadoEm || agora;
-        t.sh.getRange(a.i + 2, 1, 1, cols.length).setValues([linhaDe(o)]); res.atualizados++;
+        gravarLinhas_(t.sh, a.i + 2, 1, [linhaDe(o)]); res.atualizados++;
       } else { o.id = Utilities.getUuid(); o.criadoEm = agora; acrescentar.push(linhaDe(o)); res.novos++; }
       res.lancamentos.push(convFinOutAdm_(o));
     });
-    if (acrescentar.length) t.sh.getRange(t.sh.getLastRow() + 1, 1, acrescentar.length, cols.length).setValues(acrescentar);
+    if (acrescentar.length) acrescentarLinhas_(t.sh, acrescentar);
     excluir.forEach(function (id) {
       const a = iId[id];
       if (!a || a.o.excluido === 1 || a.o.convenio !== cfg.id || a.o.origem !== 'planilha') throw new Error('Lançamento importado não encontrado: ' + id + '.');
-      t.sh.getRange(a.i + 2, ci('excluido') + 1).setValue(1);
-      t.sh.getRange(a.i + 2, ci('usuario') + 1).setValue(autor.nome);
-      t.sh.getRange(a.i + 2, ci('admId') + 1).setValue(autor.admId || '');
-      t.sh.getRange(a.i + 2, ci('atualizadoEm') + 1).setValue(agora);
+      gravarCelula_(t.sh, a.i + 2, ci('excluido') + 1, 1);
+      gravarCelula_(t.sh, a.i + 2, ci('usuario') + 1, autor.nome);
+      gravarCelula_(t.sh, a.i + 2, ci('admId') + 1, autor.admId || '');
+      gravarCelula_(t.sh, a.i + 2, ci('atualizadoEm') + 1, agora);
       res.excluidos++;
     });
     res.ok = true; res.arquivo = arquivo;

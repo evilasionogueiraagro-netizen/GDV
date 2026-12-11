@@ -69,7 +69,7 @@ function encerrarTurnosAutomatico() {
         fim = hmManaus_(Math.min(ms, a.ini + TURNO_MAX_MS));
       }
       const novo = { encerrado: 1, fim: fim, atualizadoEm: noLock, srv_ts: noLock, encerradoPor: ENCERRADO_AUTO, encerradoEm: noLock };
-      t.sh.getRange(a.i + 2, 1, 1, cols.length).setValues([cols.map(function (c, i) { return c in novo ? novo[c] : t.valores[a.i][i]; })]);
+      gravarLinhas_(t.sh, a.i + 2, 1, [cols.map(function (c, i) { return c in novo ? novo[c] : t.valores[a.i][i]; })]);
       feitos.push({ id: id, fim: fim, doCelular: !!cel });
     });
     return { ok: true, encerrados: feitos };
@@ -292,12 +292,12 @@ function arquivarLote_(nome, limite, agora, max) {
         if (ja[x.k]) {                                                            // já arquivada (execução interrompida ou reenvio do aparelho)
           const atual = shA.getRange(ja[x.k], 1, 1, cols.length).getValues()[0];
           if (linha.some(function (v, j) { return String(v) !== String(atual[j] === undefined || atual[j] === null ? '' : atual[j]); })) {
-            shA.getRange(ja[x.k], 1, 1, cols.length).setValues([linha]);
+            gravarLinhas_(shA, ja[x.k], 1, [linha]);
           }
         } else if (vistas[x.k] === undefined) { vistas[x.k] = novas.length; novas.push(linha); }
         else novas[vistas[x.k]] = linha;                                          // id repetido na principal: fica a última
       });
-      if (novas.length) shA.getRange(shA.getLastRow() + 1, 1, novas.length, cols.length).setValues(novas);
+      if (novas.length) acrescentarLinhas_(shA, novas);
       SpreadsheetApp.flush();
       const conferidas = chavesArquivo_(shA, nome), faltam = porAno[ano].filter(function (x) { return !conferidas[x.k]; }).length;
       if (faltam) throw new Error('Conferência do arquivo ' + ano + ' (' + nome + ') falhou: ' + faltam + ' linha(s) não gravada(s). Nada foi apagado da planilha.');

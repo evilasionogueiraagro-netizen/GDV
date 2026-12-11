@@ -134,8 +134,16 @@ const PCEUI = (() => {
     return !r.vazio || confirm('Sem coordenadas: o registro não aparecerá no mapa do painel.\n\nSalvar mesmo assim?');
   }
 
-  /* ---------- identificação do servidor (guardada no aparelho, copiada para cada registro) ---------- */
-  const servidorAtual = async () => (await Store.meta('pceServidor')) || null;
+  /* ---------- identificação do servidor (guardada uma vez só, copiada para cada registro) ---------- */
+  async function servidorAtual() {
+    const g = Sync.dadosServidor();
+    const p = await Store.meta('pceServidor');
+    if (Sync.dadosServidorOk(g)) return { ...g, ...(p && p.soDigitacao ? { soDigitacao: p.soDigitacao } : {}) };
+    if (p && (servidorOk(p) || soDigitador(p))) return p;
+    const edu = await Store.meta('educacaoServidor');
+    if (servidorOk(edu)) return { nome: edu.nome, cargo: edu.cargo, matricula: edu.matricula || '', lotacao: edu.lotacao };
+    return p || null;
+  }
   const servidorOk = s => !!(s && s.nome && s.cargo && s.lotacao);
   const soDigitador = s => !!(s && s.soDigitacao && s.nome && !servidorOk(s));   // só digita registros antigos (ex.: estagiário)
   /* Registro do papel (digitar): só com a permissão "antigo" dada pela gerência (painel → Servidores → Papel). Padrão: desligado. Os registros já guardados nunca são apagados. */
@@ -207,12 +215,12 @@ const PCEUI = (() => {
   async function servidor(o) {
     if (bloqueado()) return view(avisoAtivacao());
     o = o || {};
-    const s = (await servidorAtual()) || {}, primeira = !servidorOk(s);
+    const s = (await servidorAtual()) || {}, u = Sync.usuario() || {}, primeira = !servidorOk(s);
     view(`<form class="card" id="pceServForm" autocomplete="off"><h3>${icone('pessoa')} Identificação do servidor</h3>
       <p class="dica" style="text-align:left">${primeira ? 'Antes de começar, informe seus dados. ' : ''}Eles ficam neste aparelho e são copiados para cada levantamento e termo no momento em que é criado.</p>
       <label>Nome do servidor *<input id="pce-s-nome" value="${esc(s.nome || Sync.nome())}" placeholder="Nome completo"></label>
       <label>Cargo *${cargoHTML('pce-s-cargo', s.cargo)}</label>
-      <label>Matrícula<input id="pce-s-matricula" value="${esc(s.matricula || '')}" autocapitalize="characters" autocomplete="off" maxlength="30"></label>
+      <label>Matrícula<input id="pce-s-matricula" value="${esc(s.matricula || u.matricula || '')}" autocapitalize="characters" autocomplete="off" maxlength="30"></label>
       <label>Lotação (município) *<select id="pce-s-lotacao">${opts(P.municipios, s.lotacao, 'Selecione')}</select></label>
       ${podeAntigo() ? `<label class="chk"><input type="checkbox" id="pce-s-digitacao" ${s.soDigitacao ? 'checked' : ''}> Só vou digitar registros antigos do papel (não faço vistorias)</label>
       <p class="dica" style="text-align:left">Marque se você apenas digita fichas e termos já feitos (ex.: estagiário). Cargo e lotação deixam de ser obrigatórios; em cada registro você informa o servidor que fez a vistoria.</p>` : ''}
@@ -226,6 +234,7 @@ const PCEUI = (() => {
       if (!d.cargo && !d.soDigitacao) return toast('Escolha o cargo (ou "Outro" e digite).', true);
       if (!d.lotacao && !d.soDigitacao) return toast('Escolha a lotação.', true);
       await Store.setMeta('pceServidor', d);
+      if (servidorOk(d)) Sync.salvarDadosServidor(d);
       toast('Dados do servidor salvos.');
       go(o.voltar || 'pce', o.arg);
     };
@@ -970,6 +979,6 @@ const PCEUI = (() => {
   return { termos, termo, pronto, servidor, status, limparDeOutros, verLev, textoOficial, lerCoordenadas, lerNumeroPapel, partesDoMaterial, numerarColheita, imprimirColheita,
     // usados pelo pce-visita.js, pce-cadastros.js e campo.js
     bloqueado, docOk, cnpjOk, conferirDoc, fmtDoc, validarCoord, gms, servidorAtual, servidorOk, soDigitador, podeAntigo, exigirServidor, dadosServidor, servAntigoHTML, servidorDigitado,
-    cargoValor, lembrarServidor, completarServidor, servidoresLembrados, dataHoraPassadaOk, montarPessoa, opts, SEM_ANTIGO,
+    cargoHTML, cargoValor, lembrarServidor, completarServidor, servidoresLembrados, dataHoraPassadaOk, montarPessoa, opts, SEM_ANTIGO,
     assHTML, ligarAss, limparAssinatura, naoAssinaHTML, naoAssina, renderDocProdutor, soltarDocProdutor, fotoDocProdutor };
 })();

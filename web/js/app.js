@@ -90,8 +90,8 @@ const soPessoas = t => !!(t && Number(t.soPessoas) === 1);
 /** Turno compartilhado: o turno é de outro login (o colega entrou pelo código do dono). Só o dono encerra; o colega sai. */
 const souColega = t => !!(t && t.usuario && Sync.nome() && !Sync.mesmoNome(t.usuario, Sync.nome()));
 const botaoFim = t => souColega(t) ? `<button class="botao vermelho" id="encerrar">${icone('voltar')} Sair do turno</button>`
-  : `<button class="botao vermelho" id="encerrar">${icone('parar')} Encerrar turno</button>
-     <button class="botao sec" id="cancelarTurno" type="button">${icone('fechar')} Cancelar turno (aberto por engano)</button>`;
+  : `<button class="botao vermelho" id="encerrar">${icone('ok')} Encerrar turno</button>
+     <button class="botao sec perigo-sec" id="cancelarTurno" type="button">${icone('fechar')} Cancelar turno (aberto por engano)</button>`;
 const cfgSoPessoas = unidade => ((CONFIG.volantesSoPessoas || {})[String(unidade || '').trim().toUpperCase()]) || null;
 const pessoasDoTurno = (t, v) => (v || []).reduce((s, x) => s + (Number(x.pessoas) || 0), 0) + (Number(t && t.pessoasEducacao) || 0);
 /* ---------- módulos e navegação ---------- */
@@ -100,11 +100,19 @@ const pessoasDoTurno = (t, v) => (v || []).reduce((s, x) => s + (Number(x.pessoa
 let MODULO = 'hub';
 const NAVS = {
   hub: [['modulos', 'inicio', 'Módulos'], ['config', 'status', 'Status']],
-  veiculos: [['modulos', 'inicio', 'Módulos'], ['home', 'caminhao-bau', 'Turno'], ['registrar', 'mais', 'Registrar'], ['lista', 'lista', 'Lista'], ['resumo', 'resumo', 'Resumo'], ['historico', 'historico', 'Histórico']],
+  veiculos: [['modulos', 'inicio', 'Módulos'], ['home', 'rota', 'Turno'], ['registrar', 'mais', 'Registrar'], ['lista', 'lista', 'Lista'], ['historico', 'historico', 'Histórico']],
   tf: [['modulos', 'inicio', 'Módulos'], ['tf', 'documento', 'Meus TFs'], ['tfnovo', 'mais', 'Novo TF']],
   escala: [['modulos', 'inicio', 'Módulos'], ['escalas', 'calendario', 'Escalas']],
   pce: [['modulos', 'inicio', 'Módulos'], ['pce', 'pessoa', 'Produtores'], ['pcetermos', 'formulario', 'Termos']],
-  educacao: [['modulos', 'inicio', 'Módulos'], ['educacao', 'lista', 'Meus termos'], ['educacaonovo', 'mais', 'Novo termo']]
+  educacao: [['modulos', 'inicio', 'Módulos'], ['educacao', 'lista', 'Meus Termos'], ['educacaonovo', 'mais', 'Novo Termo']]
+};
+const SUBTITULOS_MOD = {
+  hub: '',
+  veiculos: 'Fiscalização de Trânsito',
+  tf: 'Termo de Fiscalização de Barreira',
+  pce: 'PCE',
+  educacao: 'Educação Sanitária',
+  escala: 'Escalas de plantão'
 };
 const VIEWS_VEICULOS = ['home', 'registrar', 'editar', 'lista', 'resumo', 'fechado', 'historico', 'turnopapel', 'termoaero'];
 /** Módulo (permissão) de cada tela: veiculos, tf ou pce; '' = livre (módulos, status). */
@@ -119,7 +127,16 @@ function semPermissaoPara(view) {
   return '';
 }
 function renderNav(view) {
-  const ativo = ({ editar: 'lista', fechado: 'home', tfpronto: MODULO === 'tf' ? 'tf' : 'lista', tfnovo: MODULO === 'tf' ? 'tfnovo' : 'lista',
+  const semNav = !Sync.ativado() || !!localStorage.getItem('gdv.revogado') || view === 'senhalink';
+  document.body.classList.toggle('sem-nav', semNav);
+  $('#nav').hidden = semNav;
+  const sub = $('#topoSub');
+  if (sub) {
+    const txt = semNav ? '' : (SUBTITULOS_MOD[MODULO] || '');
+    sub.textContent = txt;
+    sub.hidden = !txt;
+  }
+  const ativo = ({ editar: 'lista', resumo: 'home', fechado: 'home', tfpronto: MODULO === 'tf' ? 'tf' : 'lista', tfnovo: MODULO === 'tf' ? 'tfnovo' : 'lista',
     pceservidor: 'pce', pcecampo: 'pce', pceprodutor: 'pce', pceprodform: 'pce', pcevisita: 'pce', pcevisitapronto: 'pce', pceficha: 'pce', pcelevver: 'pce', pcetfs: 'pce',
     pcepronto: 'pcetermos', pcetermo: 'pcetermos', pcetf: 'pcetermos', pcetfpronto: 'pcetermos', pcerel: 'pcetermos', pcenovotermo: 'pcetermos', escala: 'escalas', escalagerar: 'escalas', educacaotermo: 'educacao', educacaoservidor: 'educacao' })[view] || view;
   $('#nav').innerHTML = NAVS[MODULO].map(([v, i, t]) => `<button data-v="${v}" class="${v === ativo ? 'on' : ''}">${icone(i)}<span>${t}</span></button>`).join('');
@@ -181,13 +198,12 @@ async function modulos() {
     ${aviso ? `<div class="card aviso" id="avisoPerm">${icone('alerta')} ${esc(aviso)}</div>` : ''}
     ${avisoTurnoEncerrado()}
     ${MODS_LIBERADOS() ? '' : '<div class="card aviso" id="semModulos"><h3>Nenhum módulo liberado</h3><p>O seu acesso não libera nenhum módulo do app de campo. Fale com a gerência. Os registros que estão neste aparelho continuam guardados.</p></div>'}
-    <div class="modulos">${cartao('veiculos', 'home', 'caminhao-bau', 'Fiscalização de Trânsito', `<small>${t ? `Turno em andamento · ${v.length} veículo(s) registrado(s)` : 'Registro das informações, por ação'}</small>`)}
+    <div class="modulos">${cartao('veiculos', 'home', 'rota', 'Fiscalização de Trânsito', `<small>${t ? `Turno em andamento · ${v.length} veículo(s) registrado(s)` : 'Registro das informações, por ação'}</small>`)}
     ${cartao('tf', 'tf', 'documento', 'Termo de Fiscalização de Barreira', `<small>${tfs.length} TF(s) neste aparelho${pend ? ` · ${icone('pendente')} ${pend} aguardando envio` : ''}</small>`)}
     ${cartao('pce', 'pce', 'broto', 'PCE', `<small>Programa de Controle e Erradicação — produtores, visitas e Termos de Fiscalização e de Colheita</small><small class="pce-status">${esc(stPce)}</small>`)}
-    ${cartao('educacao', 'educacao', 'manual', 'Educação Sanitária', `<small>Termo de Educação Sanitária: palestras, abordagens, oficinas e outras medidas educativas</small><small class="edu-status">${esc(stEdu)}</small>`)}
+    ${cartao('educacao', 'educacao', 'dica', 'Educação Sanitária', `<small>Termo de Educação Sanitária: palestras, abordagens, oficinas e outras medidas educativas</small><small class="edu-status">${esc(stEdu)}</small>`)}
     ${cartao('escala', 'escalas', 'calendario', 'Escalas de plantão', '<small>Coordenação de barreira e trânsito: quem fica em cada BVA em cada período</small>')}</div>
-    ${Sync.pode('veiculos') && Sync.pode('tf') ? '<p class="dica">Dentro da Fiscalização de Trânsito também dá para lavrar o TF de um veículo (botão “Lavrar TF”).</p>' : ''}
-    <a class="botao sec" href="manual.html">${icone('manual')} Manual do fiscal</a>`);
+    ${Sync.pode('veiculos') && Sync.pode('tf') ? '<p class="dica">Dentro da Fiscalização de Trânsito também dá para lavrar o TF de um veículo (botão “Lavrar TF”).</p>' : ''}`);
   EscalaUI.aviso().catch(() => {});                                   // escala de plantão nova ou alterada: aviso uma vez na tela inicial
 }
 const view = html => { $('#view').innerHTML = (VIEW === 'senhalink' ? '' : bannerInstalar()) + html; };   // link de senha: a senha vem antes de instalar
@@ -296,7 +312,7 @@ async function home() {
   const [v, envio] = await Promise.all([veiculosDe(t.id), avisoEnvioTurno(t)]);
   if (soPessoas(t)) return homePessoas(t, mostrar, v, envio);
   mostrar(`${avisoAtivacao()}${envio}
-    <div class="card"><h3>Turno atual</h3>
+    <div class="card"><h3>${icone('rota')} Turno atual</h3>
       <p><b>${esc(t.numeroTF)}</b> ${botaoNumero(t)}</p>
       <p><b>Fiscal:</b> ${esc(Docs.fiscaisDoTurno(t))}</p><p><b>Local:</b> ${esc(t.local)}</p>
       <p><b>Data:</b> ${dBR(t.data)} &nbsp; <b>Posto:</b> ${esc(t.posto || '')}</p>
@@ -307,8 +323,8 @@ async function home() {
     <div id="conviteBox">${CONVITE && CONVITE.turnoId === t.id && CONVITE.expiraEm > Date.now() ? conviteHTML(CONVITE) : ''}</div>
     <div class="card contador"><h1>${v.length}</h1><p>Veículos registrados</p></div>
     <button class="botao" data-go="registrar">${icone('mais')} Registrar veículo</button>
-    <button class="botao" data-go="lista">${icone('lista')} Lista de veículos</button>
-    <button class="botao" data-go="resumo">${icone('resumo')} Resumo e documentos</button>
+    <button class="botao sec" data-go="lista">${icone('lista')} Lista de veículos</button>
+    <button class="botao sec" data-go="resumo">${icone('resumo')} Resumo e documentos</button>
     ${souColega(t) ? '' : `<button class="botao sec" id="convidar">${icone('pessoa')} Convidar colega para este turno</button>`}
     ${botaoFim(t)}`);
   $('#encerrar').onclick = () => encerrarTurno(t); ligarCancelar(t);
@@ -752,7 +768,7 @@ async function lista() {
   if (!t) return novoTurno();
   const todos = (await veiculosDe(t.id)).reverse();
   if (!mostrar.viva()) return;
-  view(`<div class="card"><label>Pesquisar placa ou embarcação<input id="q" autocapitalize="characters"></label></div><div id="itens"></div>`);
+  view(`<div class="tela-cab"><h2>${icone('lista')} Lista de veículos</h2></div><div class="card"><label>${icone('busca')} Pesquisar placa ou embarcação<input id="q" autocapitalize="characters"></label></div><div id="itens"></div>`);
   const desenhar = () => {
     const q = $('#q').value.toUpperCase();
     const v = todos.filter(x => !q || String(x.placa || '').includes(q) || String(x.embarcacao || '').includes(q));
@@ -765,9 +781,9 @@ async function lista() {
         ${x.ufOrigem || x.ufDestino || x.origemMun || x.destinoMun ? `<div class="info veic-uf"><b>Origem → destino:</b> ${esc(lugar(x.origemMun, x.ufOrigem))} → ${esc(lugar(x.destinoMun, x.ufDestino))}</div>` : ''}
         ${x.obs ? `<div class="info"><b>Obs:</b> ${esc(x.obs)}</div>` : ''}
         ${x.pendente ? `<div class="info pend">${icone('pendente')} aguardando envio</div>` : ''}
-        <div class="botoes"><button class="editar" data-edit="${esc(x.id)}">Editar</button>
-        ${Sync.pode('tf') ? `<button class="tfbtn" data-tfveic="${esc(x.id)}">Lavrar TF</button>` : ''}
-        <button class="excluir" data-del="${esc(x.id)}">Excluir</button></div></div>`).join('')
+        <div class="botoes"><button class="editar" data-edit="${esc(x.id)}">${icone('editar')} Editar</button>
+        ${Sync.pode('tf') ? `<button class="tfbtn" data-tfveic="${esc(x.id)}">${icone('documento')} Lavrar TF</button>` : ''}
+        <button class="excluir" data-del="${esc(x.id)}">${icone('lixeira')} Excluir</button></div></div>`).join('')
       : '<div class="vazio">Nenhum veículo.</div>';
   };
   desenhar(); $('#q').oninput = desenhar;
@@ -783,14 +799,14 @@ async function resumo() {
   const por = contar(v);
   if (!mostrar.viva()) return;
   if (soPessoas(t)) {
-    view(`<div class="card"><h3>${esc(t.numeroTF)}</h3>
+    view(`<div class="tela-cab"><h2>${icone('resumo')} Resumo do turno</h2></div><div class="card"><h3>${esc(t.numeroTF)}</h3>
       ${Object.entries(CONFIG.tipos).filter(([c]) => por[c]).map(([c, x]) => `<div class="resumo-item"><span>${icone(x.icone)} ${x.nome}</span><strong>${por[c]}</strong></div>`).join('')}
       <div class="total">PESSOAS ORIENTADAS<br>${pessoasDoTurno(t, v)}<small>educação sanitária${v.length ? ` · ${v.length} embarcação(ões)/veículo(s) fiscalizado(s)` : ''}</small></div></div>
       ${botaoFim(t)}
       <p class="dica">Início do turno: ${esc(t.inicio)}. Ao encerrar, o horário final é registrado e o Termo de Fiscalização fica disponível.<br>Na janela de impressão, escolha “Salvar como PDF”.</p>`);
     $('#encerrar').onclick = () => encerrarTurno(t); ligarCancelar(t); return;
   }
-  view(`<div class="card"><h3>${esc(t.numeroTF)} — total por tipo</h3>
+  view(`<div class="tela-cab"><h2>${icone('resumo')} Resumo do turno</h2></div><div class="card"><h3>${esc(t.numeroTF)}</h3>
     ${Object.entries(CONFIG.tipos).map(([c, x]) => `<div class="resumo-item"><span>${icone(x.icone)} ${x.nome}</span><strong>${por[c] || 0}</strong></div>`).join('')}
     <div class="total">TOTAL DE VEÍCULOS<br>${v.length}<small>${v.reduce((s, x) => s + (Number(x.pessoas) || 0), 0)} pessoas fiscalizadas</small></div></div>
     ${temFicha(t) ? `<button class="botao" data-doc="ficha" data-id="${t.id}">${icone('formulario')} Ficha de Campo (PDF)</button>` : ''}
@@ -983,7 +999,7 @@ const contar = v => v.reduce((o, x) => (o[x.tipo] = (o[x.tipo] || 0) + 1, o), {}
 async function historico() {
   const fim = hojeISO(), d = new Date(); d.setDate(d.getDate() - 30);
   const ini = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  view(`<div class="card"><div class="duas"><label>De<input type="date" id="hDe" value="${ini}"></label>
+  view(`<div class="tela-cab"><h2>${icone('historico')} Histórico de turnos</h2></div><div class="card"><div class="duas"><label>De<input type="date" id="hDe" value="${ini}"></label>
     <label>Até<input type="date" id="hAte" value="${fim}"></label></div></div><div id="hOut"></div>`);
   const desenhar = async () => {
     const de = $('#hDe').value, ate = $('#hAte').value;
@@ -1036,8 +1052,8 @@ async function limparHistorico() {
 }
 function barras(pares) {                                    // [rótulo, valor, ícone opcional]
   const max = Math.max(1, ...pares.map(p => p[1]));
-  return pares.length ? pares.map(([r, n, ic]) => `<div class="barra"><span class="rot">${ic ? icone(ic) + ' ' : ''}${esc(r)}</span>
-    <span class="trilho"><i style="width:${(n / max) * 100}%"></i></span><b>${n}</b></div>`).join('') : '<div class="vazio">Sem dados.</div>';
+  return pares.length ? pares.map(([r, n, ic]) => `<div class="barra"><div class="barra-cab"><span class="rot">${ic ? icone(ic) + ' ' : ''}${esc(r)}</span><b>${n}</b></div>
+    <span class="trilho"><i style="width:${(n / max) * 100}%"></i></span></div>`).join('') : '<div class="vazio">Sem dados.</div>';
 }
 
 /* ---------- Status da sincronização ---------- */

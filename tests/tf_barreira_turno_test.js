@@ -32,7 +32,7 @@ const fn = (nome, args) => fetch(API + '/__fn?nome=' + nome + '&args=' + encodeU
     };
     const encerrar = async () => {
       await p.click('[data-tf=descartar]').catch(() => {}); await p.waitForTimeout(300);
-      await p.click('nav [data-v=resumo]'); await p.waitForSelector('#encerrar'); await p.click('#encerrar'); await p.waitForSelector('[data-doc=termo]', { timeout: 15000 });
+      await p.click('nav [data-v=home]'); await p.waitForSelector('[data-go=resumo]'); await p.click('[data-go=resumo]'); await p.waitForSelector('#encerrar'); await p.click('#encerrar'); await p.waitForSelector('[data-doc=termo]', { timeout: 15000 });
     };
 
     const j = await turnoComTF('BVA - JUNDIÁ', 5);

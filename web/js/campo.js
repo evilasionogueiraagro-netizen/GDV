@@ -406,10 +406,11 @@ const Campo = (() => {
     const idx = await indicesLocais(todos);
     const podeAnt = PCEUI.podeAntigo(), dig = PCEUI.soDigitador(s) && podeAnt;
     if (!mostrar.viva()) return;
-    mostrar(`<div class="card pce-serv"><div><b>${esc(s.nome)}</b><small>${dig ? 'Digitação de registros do papel' : esc(s.cargo) + ' · ' + esc(s.lotacao)}${s.matricula ? ' · Mat. ' + esc(s.matricula) : ''}</small></div>
-        <button class="mini" data-pce="servidor" id="pce-meusdados">${icone('pessoa')} Meus dados</button></div>
+    mostrar(`<div class="tela-cab"><h2>${icone('pessoa')} Produtores</h2></div>
+      <div class="srv-banner pce-serv"><div>Servidor: <strong>${esc(s.nome)}</strong>${dig ? ' · Digitação do papel' : ' · ' + esc(s.cargo) + ' · ' + esc(s.lotacao)}${s.matricula ? ' · Mat. ' + esc(s.matricula) : ''}</div>
+        <button type="button" data-pce="servidor" id="pce-meusdados">Alterar em Status</button></div>
       <button class="botao campo-novo-topo" type="button" data-campo="novo" id="campo-novo">${icone('mais')} Novo produtor</button>
-      <div class="card"><h3>${icone('pessoa')} Produtores</h3>
+      <div class="card">
         ${formBuscaHTML('campo')}
         <div id="campoRes" aria-live="polite"></div><div id="campoSrv" aria-live="polite"></div></div>
       <div class="card" id="campo-offline"><h3>${icone('baixar')} Dados para trabalhar sem internet</h3>

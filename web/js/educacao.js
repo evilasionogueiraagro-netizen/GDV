@@ -253,10 +253,13 @@ const EducacaoUI = (() => {
     const s = await exigirServidor('educacao'); if (!s || !mostrar.viva()) return;
     fechar();
     const todos = await meus(); if (!mostrar.viva()) return;
-    mostrar(`<button class="botao" data-edu="novo" id="edu-novo">${icone('mais')} Novo termo</button>
-      <div class="card"><h3>${icone('manual')} Meus termos de educação sanitária</h3><p class="dica" style="text-align:left">${todos.length} termo(s) neste aparelho. <a href="#" data-edu="meusdados">Meus dados</a></p></div>
+    mostrar(`<div class="tela-cab"><h2>${icone('dica')} Meus Termos</h2></div>
+      <div class="srv-banner"><div>Servidor: <strong>${esc(s.nome)}</strong> · ${esc(s.cargo)} · ${esc(s.lotacao)}</div>
+        <a href="#" data-edu="meusdados">Alterar em Status</a></div>
+      <button class="botao" data-edu="novo" id="edu-novo">${icone('mais')} Novo Termo</button>
       <div id="eduItens">${todos.length ? todos.map(t => `<div class="item edu-item" data-edu="abrir" data-id="${esc(t.id)}"><div class="topo"><div><div class="placa">${esc(t.numeroTxt)}</div><div class="tipo">${esc(t.tipoMedida === OUTRO && t.tipoMedidaOutro ? t.tipoMedidaOutro : t.tipoMedida)}</div></div><div class="hora">${esc(dBR(t.data))}</div></div>
-        <div class="info">${esc(t.municipio)} · ${esc(t.local)} · ${esc(Number(t.pessoas) || 0)} pessoa(s)</div>${situacao(t)}</div>`).join('')
+        <div class="info">${esc(t.municipio)} · ${esc(t.local)} · ${esc(Number(t.pessoas) || 0)} pessoa(s)</div>${situacao(t)}
+        <div class="botoes"><button type="button" class="editar prim-item" data-edu="abrir" data-id="${esc(t.id)}">${icone('documento')} Abrir</button><button type="button" class="editar" data-edu="imprimir" data-id="${esc(t.id)}">${icone('imprimir')} Imprimir</button>${Number(t.cancelado) === 1 ? '' : `<button type="button" class="excluir" data-edu="cancelar" data-id="${esc(t.id)}">${icone('fechar')} Cancelar</button>`}</div></div>`).join('')
         : '<div class="vazio">Nenhum termo neste aparelho.</div>'}</div>`);
   }
   const textoLista = (v, outro) => lerJSON(v, []).map(x => (x === OUTRO && outro ? `${OUTRO}: ${outro}` : x)).join(', ');
@@ -276,7 +279,7 @@ const EducacaoUI = (() => {
       <button class="botao" data-edu="imprimir" data-id="${esc(t.id)}" id="edu-imprimir">${icone('imprimir')} Imprimir / PDF</button>
       <button class="botao sec" data-edu="arquivo" data-id="${esc(t.id)}" id="edu-arquivo">${icone('documento')} Gerar arquivo PDF (enviar/guardar)</button>
       ${Number(t.cancelado) === 1 ? '' : `<button class="botao sec" data-edu="cancelar" data-id="${esc(t.id)}" id="edu-cancelar">${icone('proibido')} Cancelar termo</button>`}
-      <button class="botao sec" data-v="educacao">${icone('lista')} Meus termos</button>`);
+      <button class="botao sec" data-v="educacao">${icone('lista')} Meus Termos</button>`);
   }
   async function gerarArquivo(id) {
     const t = await Store.obter('termosEducacao', id); if (!t) throw new Error('Termo não encontrado.');

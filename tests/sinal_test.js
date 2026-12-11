@@ -150,7 +150,7 @@ const editar = (aba, col, valor, onde) => fetch(`${API}/__editar?aba=${aba}&col=
     return rt.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, erro: 'Cabeçalho da aba Turnos diferente do esperado na coluna 3.' }) });
   });
   atrasar = 2500;
-  await app.click('nav [data-v=resumo]'); await app.waitForSelector('#encerrar'); await app.click('#encerrar'); await app.waitForSelector('#encPend');
+  await app.click('nav [data-v=home]'); await app.waitForSelector('[data-go=resumo]'); await app.click('[data-go=resumo]'); await app.waitForSelector('#encerrar'); await app.click('#encerrar'); await app.waitForSelector('#encPend');
   const enviando = await app.textContent('#encPend');
   ok(/Enviando…/.test(enviando) && /ainda não enviado à planilha/.test(enviando), 'app: "Enviando…" logo depois de encerrar', enviando.slice(0, 120));
   await app.waitForFunction(() => /Não enviado/.test(document.querySelector('#encPend') && document.querySelector('#encPend').textContent), null, { timeout: 15000 }).catch(() => {});

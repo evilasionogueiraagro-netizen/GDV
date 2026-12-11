@@ -201,7 +201,7 @@ const linhaTurno = async id => (await aba('Turnos')).find(t => t.id === id);
   ok(!!(await linhaTurno(id1)), 'turno do aparelho chegou à planilha');
   // offline: registra mais um veículo (fica pendente); a gerência encerra; volta a internet e sincroniza
   await fetch(API + '/__off'); await registrar('BBB2B22');
-  await p.click('nav [data-v=resumo]'); await p.waitForSelector('#encerrar');
+  await p.click('nav [data-v=home]'); await p.waitForSelector('[data-go=resumo]'); await p.click('[data-go=resumo]'); await p.waitForSelector('#encerrar');
   await fetch(API + '/__on');
   const fimG = hmM(Date.now() - 60e3) < (await linhaTurno(id1)).inicio ? (await linhaTurno(id1)).inicio : hmM(Date.now() - 60e3);
   r = await enc(ADM, id1, fimG); ok(r.ok, 'gerência encerra o turno do aparelho às ' + fimG, r.erro);
@@ -251,7 +251,7 @@ const linhaTurno = async id => (await aba('Turnos')).find(t => t.id === id);
 
   // encerramento feito pelo próprio fiscal: tela "Turno encerrado" mostra se já foi enviado
   const id3 = await iniciarTurno(43); await fetch(API + '/__off');
-  await p.click('nav [data-v=resumo]'); await p.waitForSelector('#encerrar'); p.removeAllListeners('dialog'); p.on('dialog', d => d.accept());
+  await p.click('nav [data-v=home]'); await p.waitForSelector('[data-go=resumo]'); await p.click('[data-go=resumo]'); await p.waitForSelector('#encerrar'); p.removeAllListeners('dialog'); p.on('dialog', d => d.accept());
   await p.click('#encerrar'); await p.waitForSelector('[data-doc=termo]');
   ok(/ainda não enviado à planilha/.test(await p.textContent('#encPend')), 'fiscal encerra sem internet: "⏳ Encerramento ainda não enviado à planilha"');
   await p.screenshot({ path: DIR + 'encerrar_app_pendente.png' });

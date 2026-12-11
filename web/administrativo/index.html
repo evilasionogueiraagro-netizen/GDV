@@ -13,23 +13,28 @@
 </head>
 <body>
 <header class="pn-topo">
-  <img src="../img/logo-adaf.png" alt="ADAF">
-  <div class="pn-topo-txt"><h1>e-GDV · Portal do Administrativo</h1><div id="adm-status" class="pn-status" aria-live="polite"></div></div>
-  <div class="pn-usuario" id="adm-usuario" hidden><span id="adm-nome"></span><a href="manual.html" id="adm-manual" class="pn-btn-topo">Manual</a><button type="button" id="adm-sair" class="pn-btn-topo">Sair</button></div>
+  <div class="pn-topo-esq">
+    <img src="../img/logo-adaf.png" alt="ADAF">
+    <div class="pn-topo-txt"><h1>e-GDV · Portal do Administrativo</h1><div id="adm-status" class="pn-status" aria-live="polite"></div></div>
+  </div>
+  <div class="pn-usuario" id="adm-usuario" hidden><span id="adm-nome"></span><a href="manual.html" id="adm-manual" class="pn-btn-topo"><span data-icone="manual"></span> Manual</a><button type="button" id="adm-sair" class="pn-btn-topo"><span data-icone="voltar"></span> Sair</button></div>
 </header>
 
 <!-- Login único: matrícula e senha; a senha provisória exige a troca no primeiro acesso -->
 <main id="adm-login" class="pn-login" hidden>
   <div class="pn-cartao pn-login-form adm-login">
-    <h2 id="adm-login-tit">Acesso do Administrativo</h2>
+    <h2 id="adm-login-tit"><span data-icone="administrativo"></span> Acesso do Administrativo</h2>
     <p class="pn-sub" id="adm-login-txt">Lançamentos do convênio, linhas manuais dos relatórios e VIGIFITO. Entre com a matrícula e a senha que o gerente criou para você.</p>
-    <p class="pn-sub"><a href="manual.html">Manual do Administrativo</a>: entrar, lançamentos e importações.</p>
+    <div class="pn-login-manual"><span data-icone="manual"></span><span><a href="manual.html">Manual do Administrativo</a>: entrar, lançamentos e importações.</span></div>
     <form id="adm-senha-form" autocomplete="on" novalidate>
       <div id="adm-senha-campos">
         <label for="adm-matricula">Matrícula</label>
         <input id="adm-matricula" name="matricula" autocomplete="username" autocapitalize="none" spellcheck="false" required>
         <label for="adm-senha">Senha</label>
-        <input id="adm-senha" name="senha" type="password" autocomplete="current-password" required>
+        <div class="senha-wrap">
+          <input id="adm-senha" name="senha" type="password" autocomplete="current-password" required>
+          <button type="button" class="ver-senha" id="adm-ver-senha" aria-label="Mostrar a senha" title="Mostrar a senha"><span data-icone="olho"></span></button>
+        </div>
       </div>
       <div id="adm-troca" hidden>
         <p class="pn-sub" id="adm-troca-txt"></p>
@@ -37,9 +42,9 @@
         <input id="adm-senha-nova" type="password" autocomplete="new-password" minlength="8">
         <div id="adm-troca-repete"><label for="adm-senha-nova2">Repita a senha nova</label>
         <input id="adm-senha-nova2" type="password" autocomplete="new-password" minlength="8"></div>
+        <button type="button" class="pn-link" id="adm-ver-senha-troca">Mostrar a senha</button>
       </div>
-      <button type="button" class="pn-link" id="adm-ver-senha">Mostrar a senha</button>
-      <button type="submit" class="pn-botao pn-btn pn-btn-prim" id="adm-entrar-senha">Entrar</button>
+      <button type="submit" class="pn-botao pn-btn pn-btn-prim" id="adm-entrar-senha"><span data-icone="check"></span> Entrar</button>
       <button type="button" class="pn-btn" id="adm-troca-voltar" hidden>Cancelar</button>
     </form>
     <p class="pn-erro" id="adm-login-erro" role="alert" hidden></p>

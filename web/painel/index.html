@@ -23,9 +23,11 @@ try { var tvq = /[?&]tv=([01])/.exec(location.search), tvt = /[?&]tema=claro/.te
 </head>
 <body>
 <header class="pn-topo">
-  <img src="../img/logo-adaf.png" alt="ADAF">
-  <div class="pn-topo-txt"><h1>e-GDV · Painel gerencial</h1><div id="pn-status" class="pn-status" aria-live="polite"></div></div>
-  <div class="pn-usuario" id="pn-usuario" hidden><span id="pn-nome"></span><button type="button" id="pn-notif" class="pn-btn-topo pn-btn-notif" title="Avisar com uma notificação do sistema quando um fiscal começar a preencher um TF (apreensão em andamento)" hidden>Ativar notificações</button><button type="button" id="pn-tv" class="pn-btn-topo pn-so-grande" title="Tela cheia para a TV da sala: rotação automática das telas, atualização a cada 15 s">Modo TV</button><a href="manual.html" id="pn-manual" class="pn-btn-topo">Manual</a><button type="button" id="pn-sair" class="pn-btn-topo">Sair</button></div>
+  <div class="pn-topo-esq">
+    <img src="../img/logo-adaf.png" alt="ADAF">
+    <div class="pn-topo-txt"><h1>e-GDV · Painel gerencial</h1><div id="pn-status" class="pn-status" aria-live="polite"></div></div>
+  </div>
+  <div class="pn-usuario" id="pn-usuario" hidden><span id="pn-nome"></span><button type="button" id="pn-notif" class="pn-btn-topo pn-btn-notif" title="Avisar com uma notificação do sistema quando um fiscal começar a preencher um TF (apreensão em andamento)" hidden><span data-icone="alerta"></span> Notificações</button><button type="button" id="pn-tv" class="pn-btn-topo pn-so-grande" title="Tela cheia para a TV da sala: rotação automática das telas, atualização a cada 15 s"><span data-icone="tela-cheia"></span> Modo TV</button><a href="manual.html" id="pn-manual" class="pn-btn-topo"><span data-icone="manual"></span> Manual</a><button type="button" id="pn-sair" class="pn-btn-topo"><span data-icone="voltar"></span> Sair</button></div>
 </header>
 <!-- Dica de instalação no celular (primeira abertura, fora do app instalado) -->
 <div id="pn-instalar" class="pn-instalar" role="note" hidden></div>
@@ -33,14 +35,18 @@ try { var tvq = /[?&]tv=([01])/.exec(location.search), tvt = /[?&]tema=claro/.te
 <!-- Login: matrícula e senha (único acesso); a senha provisória exige a troca no primeiro acesso -->
 <main id="pn-login" class="pn-login" hidden>
   <form class="pn-cartao pn-login-form" id="pn-login-senha" autocomplete="on" novalidate>
-    <h2 id="pn-senha-tit">Entrar no painel</h2>
+    <h2 id="pn-senha-tit"><span data-icone="chave"></span> Entrar no painel</h2>
     <p class="pn-sub" id="pn-senha-txt">Use a matrícula e a senha que o gerente criou para você.</p>
+    <div class="pn-login-manual" id="pn-login-manual"><span data-icone="manual"></span><span><a href="manual.html">Manual do gerente</a>: primeiro acesso, contas e senhas.</span></div>
     <p class="pn-erro" id="pn-login-erro" role="alert" hidden></p>
     <div id="pn-senha-campos">
       <label for="pn-matricula">Matrícula</label>
       <input id="pn-matricula" name="matricula" autocomplete="username" autocapitalize="none" spellcheck="false" required>
       <label for="pn-senha">Senha</label>
-      <input id="pn-senha" name="senha" type="password" autocomplete="current-password" required>
+      <div class="senha-wrap">
+        <input id="pn-senha" name="senha" type="password" autocomplete="current-password" required>
+        <button type="button" class="ver-senha" id="pn-ver-senha" aria-label="Mostrar a senha" title="Mostrar a senha"><span data-icone="olho"></span></button>
+      </div>
     </div>
     <div id="pn-troca" hidden>
       <p class="pn-sub" id="pn-troca-txt"></p>
@@ -48,16 +54,16 @@ try { var tvq = /[?&]tv=([01])/.exec(location.search), tvt = /[?&]tema=claro/.te
       <input id="pn-senha-nova" type="password" autocomplete="new-password" minlength="8">
       <div id="pn-troca-repete"><label for="pn-senha-nova2">Repita a senha nova</label>
       <input id="pn-senha-nova2" type="password" autocomplete="new-password" minlength="8"></div>
+      <button type="button" class="pn-link" id="pn-ver-senha-troca">Mostrar a senha</button>
     </div>
-    <button type="button" class="pn-link" id="pn-ver-senha">Mostrar a senha</button>
-    <button type="submit" class="pn-botao" id="pn-entrar-senha">Entrar</button>
+    <button type="submit" class="pn-botao" id="pn-entrar-senha"><span data-icone="check"></span> Entrar</button>
     <button type="button" class="pn-btn" id="pn-troca-voltar" hidden>Cancelar</button>
   </form>
-  <p class="pn-sub"><a href="manual.html">Manual do gerente</a>: primeiro acesso, contas e senhas.</p>
 </main>
 
 <!-- Painel -->
 <div id="pn-app" hidden>
+  <nav class="pn-pastas-wrap" id="pn-abas" aria-label="Módulos"></nav>
   <section class="pn-filtros" aria-label="Filtros">
     <div class="pn-presets" role="group" aria-label="Período" id="pn-presets"></div>
     <div class="pn-custom" id="pn-custom" hidden>
@@ -68,10 +74,9 @@ try { var tvq = /[?&]tv=([01])/.exec(location.search), tvt = /[?&]tema=claro/.te
     <div class="pn-selects">
       <label>Fiscal / servidor<select id="pn-fiscal"><option value="">Todos</option></select></label>
       <label>Barreira ou município<select id="pn-local"><option value="">Todos</option></select></label>
-      <button type="button" class="pn-btn pn-btn-prim" id="pn-atualizar">Atualizar</button>
+      <button type="button" class="pn-btn pn-btn-prim" id="pn-atualizar"><span data-icone="sincronizar"></span> Atualizar</button>
     </div>
   </section>
-  <nav class="pn-abas" id="pn-abas" role="tablist" aria-label="Módulos"></nav>
   <div id="pn-arquivo" class="pn-arquivo" role="note" hidden></div>
   <main id="pn-conteudo" class="pn-conteudo"></main>
   <footer class="pn-rodape">Dados da planilha do e-GDV · CPF/CNPJ mascarados · sem telefone, e-mail, endereço ou fotos (LGPD). Mapa: © colaboradores do OpenStreetMap.<span id="pn-backup"></span></footer>

@@ -298,6 +298,12 @@ body.tv .pn-tfaviso { display: none !important; }
   .pn-kpi-val { font-size: 22px; }
   .pn-tab-busca { width: 120px; }
 }
+@media (max-width: 480px) {
+  .pn-pastas-topo { padding: 6px 6px 0; gap: 2px; }
+  .pn-pasta { padding: 6px 4px; font-size: 11.5px; gap: 3px; flex: 1 1 auto; justify-content: center; min-width: 0; }
+  .pn-pasta .ico { width: 13px; height: 13px; }
+  .pn-pasta .pn-aba-n { padding: 0 4px; min-width: 15px; font-size: 10px; margin-left: 0; }
+}
 /* Abas no celular: todas sempre visíveis (quebram em duas linhas), sem rolagem lateral escondida */
 @media (max-width: 560px) {
   .pn-abas { padding: 0 8px; flex-wrap: wrap; overflow-x: visible; gap: 0 2px; }

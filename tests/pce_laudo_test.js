@@ -81,7 +81,7 @@ const linhaDe = async (aba, id) => { const t = await get('/__aba?nome=' + aba); 
   const csv = fs.readFileSync(await amb.arquivoBaixado(dl), 'utf8');
   ok(/Tipo de local;Comercial;Origem da visita/.test(csv) && /Escola agrícola;(Sim|Não|não informado);Delimitação de foco/.test(csv), 'CSV dos levantamentos com tipo de local, comercial e origem', csv.split('\n')[0]);
   ok(/Aguardando · LFDA-GO/.test(txtPce), 'termos de colheita: coluna "Resultado" (aguardando, laboratório)');
-  ok(/1 amostra\(s\) sem resultado há mais de 30 dias do envio/.test(txtPce), 'alerta "atenção": amostra sem resultado há mais de 30 dias do envio');
+  ok(/1 amostra sem resultado há mais de 30 dias do envio/.test(txtPce), 'alerta "atenção": amostra sem resultado há mais de 30 dias do envio');
   // o aparelho edita o termo SEM internet (com o resultado antigo) enquanto o painel registra o laudo
   await c.setOffline(true);
   await p.evaluate(async id => { const t = await Store.obter('colheitas', id); await Store.salvar('colheitas', { ...t, local: 'Manaus/AM (editado no aparelho)' }); }, TERMO.id);

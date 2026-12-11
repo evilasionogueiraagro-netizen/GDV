@@ -34,9 +34,9 @@ input,select,textarea { width:100%; }
 .botao { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; margin:10px 0; }
 .botao.perigo-sec { background:var(--sf); border:1px solid color-mix(in srgb, var(--perigo) 45%, var(--base)); color:var(--perigo); }
 .contador { text-align:center; } .contador h1 { font-size:54px; margin:0; color:var(--destaque); } .contador p { color:var(--mut); }
-.tipos { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:6px 0 4px; }
+.tipos { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:6px 0 4px; }
 .tipo-card { margin:0; display:flex; flex-direction:row; align-items:center; justify-content:flex-start; gap:10px; text-align:left; border:1.5px solid var(--grade); border-radius:10px; padding:10px 12px; min-height:48px; font-size:13.5px; font-weight:500; line-height:1.2; cursor:pointer; position:relative; color:var(--ink); background:var(--sf); }
-.tipo-card input { position:absolute; opacity:0; } .tipo-card .ico { width:20px; height:20px; flex:none; } .tipo-card span { font-size:13.5px; line-height:1.2; }
+.tipo-card input { position:absolute; opacity:0; } .tipo-card .ico { width:20px; height:20px; flex:none; } .tipo-card span { font-size:13.5px; line-height:1.2; min-width:0; overflow-wrap:anywhere; }
 .tipo-card:has(input:checked) { border-color:var(--marca2); background:var(--sel); color:var(--destaque); font-weight:650; }
 .item { padding:12px; margin-bottom:10px; }
 .item .topo { display:flex; justify-content:space-between; align-items:center; }

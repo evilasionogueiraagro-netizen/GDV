@@ -220,7 +220,7 @@ const encerrarSessoes = usuario => U.revogar(usuario.id);
   await p.evaluate(() => Store.salvar('veiculos', { id: 'v-rev-pend', turnoId: 'sem-turno-rev', hora: '10:00', placa: 'REV1A11', tipo: 'PA', pessoas: 1, excluido: 0, criadoEm: Date.now(), atualizadoEm: Date.now(), pendente: 1 }));   // registro ainda não enviado
   await encerrarSessoes(cida);
   await sincronizar(p);
-  await p.click('nav [data-v=modulos]');      // dentro de um formulário nada some do nada: ao navegar, o app pede a entrada
+  // sessão encerrada: o menu de baixo some e a tela já pede a entrada
   await p.waitForSelector('#fEntrar', { timeout: 8000 });
   ok(/Acesso revogado/.test(await p.textContent('#view')) && await ls(p, 'gdv.revogado') === '1', 'sessão encerrada pelo servidor: o app mostra a tela de entrar com o aviso');
   ok(await p.locator('.modulo').count() === 0, 'sessão encerrada: módulos fechados');

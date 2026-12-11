@@ -129,7 +129,7 @@ const uuid = () => require('crypto').randomUUID();
   await A.click('.modulo[data-v=pce]'); await A.waitForSelector('#pceServForm');
   await A.check('#pce-s-digitacao'); await A.click('#pce-s-salvar');
   await A.waitForSelector('#campo-novo');
-  ok(/Digitação de registros do papel/.test(await A.textContent('.pce-serv')), 'quem só digita: sem cargo/lotação, a identificação diz "Digitação de registros do papel"');
+  ok(/Digitação do papel/.test(await A.textContent('.pce-serv')), 'quem só digita: sem cargo/lotação, a identificação diz "Digitação do papel"');
   await A.click('nav [data-v=pcetermos]'); await A.waitForSelector('#mon-novo-papel');
   ok(await A.locator('#pce-novotermoantigo').count() === 1 && await A.locator('#pce-novolevantigo').count() === 0 && await A.locator('#pce-novolev').count() === 0 && await A.locator('#pce-novotermo').count() === 0,
     'quem só digita: a lista de Termos traz só "Termo de Fiscalização" e "Termo de Colheita" do papel (o levantamento do papel saiu)');

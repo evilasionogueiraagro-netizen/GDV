@@ -1,5 +1,6 @@
 const amb = require('./lib/amb');
 const U = require('./lib/usuarios');
+// gdv:relogio dia=15 hora=15:00
 // PR #199: origem das pessoas impactadas no Painel (turno antigo + Termo de Educação vivo + Termo cancelado fora da lista).
 // App/Painel real + Code.gs real no fakegas. Dados fictícios.
 const B = amb.API;
@@ -11,7 +12,7 @@ const ok = (c, m, x) => {
 };
 
 (async () => {
-  const hoje = new Date().toISOString().slice(0, 10);
+  const hoje = new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10);
   const ano = Number(hoje.slice(0, 4));
   const agora = Date.now();
 

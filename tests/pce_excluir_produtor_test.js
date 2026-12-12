@@ -15,7 +15,7 @@ const ok = (c, m, x) => {
 };
 
 (async () => {
-  const hoje = new Date().toISOString().slice(0, 10);
+  const hoje = new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10);
   const ANO = Number(hoje.slice(0, 4));
   const agora = Date.now();
   const CPF_LIVRE = '52998224725';

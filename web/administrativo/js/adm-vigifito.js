@@ -67,8 +67,8 @@
     const per = perAtual(), postos = cfg.postos;
     const s = A.secao(c, 'Valores por posto', `${postos.length} postos (lista configurada no painel → Relatórios → Postos do VIGIFITO).`);
     const k = A.el('div', 'pn-cartao');
-    const cab = `<tr><th scope="col">Indicador</th><th scope="col">Unid.</th>${postos.map(p => `<th scope="col" class="num">${esc(p.nome)}</th>`).join('')}</tr>`;
-    const linhas = IND.VIGIFITO.map((dd, i) => `<tr>${IND.rotuloSpan(i) ? `<td class="ind" rowspan="${IND.rotuloSpan(i)}">${esc(dd.rotulo)}</td>` : ''}<td>${esc(dd.unid)}</td>${postos.map(p => {
+    const cab = `<tr><th scope="col" class="fixa">Indicador</th><th scope="col">Unid.</th>${postos.map(p => `<th scope="col" class="num">${esc(p.nome)}</th>`).join('')}</tr>`;
+    const linhas = IND.VIGIFITO.map((dd, i) => `<tr>${IND.rotuloSpan(i) ? `<td class="ind fixa" rowspan="${IND.rotuloSpan(i)}">${esc(dd.rotulo)}</td>` : ''}<td>${esc(dd.unid)}</td>${postos.map(p => {
       const l = lancDe(per, p.id, dd.k), ch = `${per}|${p.id}|${dd.k}`, ed = E.edit[ch];
       const val = ed != null ? ed : l ? vt(Number(l.valor), dd.unid) : '';
       const auto = dd.fonte === 'auto', erro = erroCel(dd, val), fora = !erro && val !== '' ? foraDoPadrao(dd, p.id, per, numSimples(val)) : '';
@@ -76,12 +76,12 @@
       return `<td class="num${auto ? ' auto' : ''}"><input data-vig="${esc(ch)}" inputmode="decimal" maxlength="14" class="${auto && val !== '' ? 'subst' : ''}${erro ? ' erro' : ''}" aria-label="${esc(dd.rotulo + ' ' + dd.unid + ' – ' + p.nome)}" title="${esc(tit)}" value="${esc(val)}" ${auto ? `placeholder="${esc(vt(autoDe(per, p.id, dd.k), dd.unid))}"` : ''}>` +
         (auto ? `<small>e-GDV: ${esc(vt(autoDe(per, p.id, dd.k), dd.unid))}</small>` : '') + (erro ? `<small class="pn-erro-txt" data-erro>${esc(erro)}</small>` : fora ? `<small class="pn-aviso-txt" data-fora>${esc(fora)}</small>` : '') + '</td>';
     }).join('')}</tr>`).join('');
-    k.innerHTML = `<div class="pn-tab adm-vig-grade" id="adm-vig-grade"><div class="pn-tab-rolo"><table><thead>${cab}</thead><tbody>${linhas}</tbody></table></div></div>`;
+    k.innerHTML = `<div class="pn-tab-aviso-rolo"><span>${icone('info', { tamanho: 14 })} ${postos.length} postos ativos · coluna Indicador fixa à esquerda</span><span>Deslize na horizontal para ver todos os postos</span></div><div class="pn-tab adm-vig-grade" id="adm-vig-grade"><div class="pn-tab-rolo"><table><thead>${cab}</thead><tbody>${linhas}</tbody></table></div></div>`;
     s.appendChild(k);
     const subst = Object.keys(E.edit).some(ch => IND.PORK[ch.split('|')[2]].fonte === 'auto' && E.edit[ch] !== '' && ch.indexOf(per + '|') === 0);
-    const bar = A.el('div', 'pn-cartao pn-conv-form');
+    const bar = A.el('div', 'pn-cartao pn-conv-form pn-conv-rel-acoes');
     bar.innerHTML = `<label class="pn-conv-campo pn-conv-largo" ${subst ? '' : 'hidden'} id="adm-vig-just-box">Justificativa das substituições do e-GDV (obrigatória)<textarea id="adm-vig-just" rows="2" maxlength="300" placeholder="Ex.: mês anterior ao e-GDV (dados da planilha de controle)">${esc(E.just)}</textarea></label>
-      <div class="pn-conv-acoes pn-conv-largo"><button type="button" class="pn-btn pn-btn-prim" id="adm-vig-salvar">Gravar valores</button><span class="pn-pub-msg${E.msg.cls ? ' ' + E.msg.cls : ''}" data-msg="vig" role="status">${esc(E.msg.t)}</span></div>`;
+      <div class="pn-conv-acoes pn-conv-largo"><button type="button" class="pn-btn pn-btn-prim" id="adm-vig-salvar">${icone('salvar', { tamanho: 15 })} Gravar valores</button><span class="pn-pub-msg${E.msg.cls ? ' ' + E.msg.cls : ''}" data-msg="vig" role="status">${esc(E.msg.t)}</span></div>`;
     s.appendChild(bar);
     secaoImp(c);
     secaoPlt(c);

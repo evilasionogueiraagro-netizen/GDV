@@ -1,3 +1,4 @@
+const { abrirAba, listarAbas, abrirCamadasMapa } = require('./lib/painel-nav');
 const amb = require('./lib/amb');
 // E2E do novo painel gerencial (web/painel/ servido em 8081) contra o Code.gs real (fakegas, API 8082).
 // Popula a planilha falsa pela action "sync" (formato do app) e por /__append; confere KPIs calculados à parte.
@@ -152,7 +153,7 @@ const nv = s => Number(String(s).replace(/\./g, '').replace(',', '.').replace(/[
   const lerKpis = async (p, sel = '#pn-conteudo .pn-kpis') => p.locator(sel).first().evaluate(g =>
     Object.fromEntries([...g.querySelectorAll('.pn-kpi')].map(k => [k.querySelector('.pn-kpi-rot').textContent.trim(), k.querySelector('.pn-kpi-val').textContent.trim()])));
   void kpis;
-  const aba = async (p, id) => { await p.click(`.pn-aba[data-aba=${id}]`); await p.waitForFunction(i => document.querySelector(`.pn-aba[data-aba=${i}]`).getAttribute('aria-selected') === 'true', id); await assentar(p); };
+  const aba = async (p, id) => { await abrirAba(p, id); await assentar(p); };
   const semRolagem = p => p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
   const baixar = async (p, loc) => { const [dl] = await Promise.all([p.waitForEvent('download'), loc.click()]); return { nome: dl.suggestedFilename(), txt: fs.readFileSync(await amb.arquivoBaixado(dl), 'utf8') }; };
 
@@ -165,7 +166,8 @@ const nv = s => Number(String(s).replace(/\./g, '').replace(',', '.').replace(/[
   p = await abrir({ relogio: true }, { 'gdv.painel.token': adm.token, 'gdv.painel.nome': 'Evilasio Admin' }); await esperarDados(p);
   ok((await p.textContent('#pn-nome')).trim() === 'Evilasio Admin', 'sessão de gerente abre o painel; nome no topo');
   ok((await p.evaluate(() => localStorage.getItem('gdv.painel.token') || '')).length >= 32, 'credencial guardada em gdv.painel.token');
-  const abas = await p.$$eval('.pn-aba', a => a.map(x => x.dataset.aba)); ok(abas.join() === 'geral,barreiras,escalas,tf,pce,convenios,relatorios,usuarios,publico', 'abas na ordem Visão geral | Barreiras | Escalas | TF | PCE | Convênios | Relatórios | Usuários | Dashboard público', abas);
+  const pastas = await p.$$eval('.pn-pasta', a => a.map(x => x.dataset.pasta)); ok(pastas.join() === 'paineis,operacao,relatorios,gestao', '4 pastas na ordem Painéis | Operação | Relatórios | Gestão', pastas);
+  const abas = await listarAbas(p); ok(abas.join() === 'geral,barreiras,pce,escalas,tf,relatorios,convenios,usuarios,publico', 'abas nas 4 pastas (Painéis, Operação, Relatórios, Gestão)', abas);
   await p.reload(); await esperarDados(p); ok(await p.isVisible('#pn-app'), 'recarregar mantém a sessão');
   ok(/Atualizado às \d{2}:\d{2}/.test(await p.textContent('#pn-status')), 'indicador "Atualizado às HH:MM"', (await p.textContent('#pn-status')).trim());
 
@@ -182,8 +184,8 @@ const nv = s => Number(String(s).replace(/\./g, '').replace(',', '.').replace(/[
   ok(k['Detecções de pragas'] === String(E30.det), `detecções = ${E30.det}`, k['Detecções de pragas']);
   ok(k['Amostras / termos de colheita'] === `${E30.amostras} / ${E30.termos}`, 'amostras / termos', k['Amostras / termos de colheita']);
   const det = await p.$$eval('#pn-conteudo .pn-kpi .pn-kpi-det', x => x.map(e => e.textContent));
-  ok(det.some(t => /1 apreensões · 1 rechaços · 1 cancelado/.test(t)), 'detalhe do TF: apreensões, rechaços e cancelados', det[4]);
-  ok(det.some(t => /1 aberto\(s\) há mais de 12 h contado\(s\) com 12 h/.test(t)), 'horas de barreira: turno esquecido aberto conta só 12 h (avisado no detalhe)', det[1]);
+  ok(det.some(t => /1 apreens[ãa]o · 1 rechaço · 1 cancelado/.test(t)), 'detalhe do TF: apreensões, rechaços e cancelados', det[4]);
+  ok(det.some(t => /1 aberto há mais de 12 h contado com 12 h/.test(t)), 'horas de barreira: turno esquecido aberto conta só 12 h (avisado no detalhe)', det[1]);
   const propGeral = (det.find(t => /propriedade/.test(t)) || '').match(/(\d+) propriedade/);
   // CSV: texto que começa com = + - @ não vira fórmula; número continua número
   const csvInj = await p.evaluate(() => Painel.csvTexto([{ chave: 'a', rotulo: 'A' }], [{ a: '=HYPERLINK("http://x";"y")' }, { a: '+cmd|x' }, { a: '@SUM(1)' }, { a: '-2+3' }, { a: -3.5 }, { a: 'Normal' }]));
@@ -255,6 +257,7 @@ const nv = s => Number(String(s).replace(/\./g, '').replace(',', '.').replace(/[
   ok(coresLev.realiz >= 3, 'mapa: barreiras realizadas em violeta (fora da rampa azul do coroplético)', coresLev.realiz);
   ok(await p.evaluate(() => !document.querySelector('.pn-duo-mapa .pn-mapa-dica') ? false : /roda do mouse/.test(document.querySelector('.pn-duo-mapa .pn-mapa-dica').textContent)), 'mapa: roda do mouse não dá zoom sem clicar (dica visível)');
   ok(await p.locator(mp + ' .leaflet-heatmap-layer').count() === 0, 'calor desligado por padrão na Visão geral');
+  await abrirCamadasMapa(p, mp);
   await p.check(mp + ' input[data-camada=calor]'); await p.waitForSelector(mp + ' canvas.leaflet-heatmap-layer');
   ok(await p.locator(mp + ' canvas.leaflet-heatmap-layer').count() === 1, 'camada de calor de detecções liga');
   const legCalor = await p.textContent(mp + ' .pn-legenda'); ok(/Detecções/.test(legCalor), 'legenda dinâmica inclui o calor');
@@ -347,6 +350,7 @@ const nv = s => Number(String(s).replace(/\./g, '').replace(',', '.').replace(/[
   ok(await p.locator(pm + ' .leaflet-pn-mun-pane path').count() === 62, 'mapa PCE com os 62 municípios');
   const pontosLev = await p.locator(pm + ' .leaflet-overlay-pane path.leaflet-interactive').count();
   ok(pontosLev >= 3, 'levantamentos com coordenada no mapa (3) ', pontosLev);
+  await abrirCamadasMapa(p, pm);
   if (!(await p.isChecked(pm + ' input[data-camada=calor]'))) await p.check(pm + ' input[data-camada=calor]');
   await p.waitForSelector(pm + ' canvas.leaflet-heatmap-layer');
   ok(await p.locator(pm + ' canvas.leaflet-heatmap-layer').count() === 1, 'mapa de calor de pragas na aba PCE');
@@ -410,8 +414,9 @@ const nv = s => Number(String(s).replace(/\./g, '').replace(',', '.').replace(/[
   const sess = { 'gdv.painel.token': tok, 'gdv.painel.nome': 'Evilasio Admin' };
   const pc = await abrir({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }, sess); await esperarDados(pc);
   for (const id of ['geral', 'barreiras', 'tf', 'pce']) { await aba(pc, id); ok(await semRolagem(pc), `390 px sem rolagem horizontal: ${id}`); }
+  const pastasCel = await pc.$$eval('.pn-pasta', a => a.map(x => { const r = x.getBoundingClientRect(); return r.right <= innerWidth + 0.5 && r.left >= 0; }));
   const abasCel = await pc.$$eval('.pn-aba', a => a.map(x => { const r = x.getBoundingClientRect(); return r.right <= innerWidth + 0.5 && r.left >= 0; }));
-  ok(abasCel.length === 9 && abasCel.every(Boolean), '390 px: as nove abas inteiras na tela (sem aba cortada)', abasCel);
+  ok(pastasCel.length === 4 && pastasCel.every(Boolean) && abasCel.length === 3 && abasCel.every(Boolean), '390 px: as 4 pastas e as abas da pasta ativa inteiras na tela (sem corte)', { pastasCel, abasCel });
   await aba(pc, 'barreiras'); ok(await pc.evaluate(() => window.__pnBarMapa && !window.__pnBarMapa.map.dragging.enabled()), 'celular: um dedo rola a página (arraste do mapa só com dois dedos)');
   await aba(pc, 'geral'); await pc.screenshot({ path: amb.saida('painel_celular.png'), fullPage: true });
   // gestor com o aparelho em outro fuso (Brasília): "hoje" e horas continuam de Manaus

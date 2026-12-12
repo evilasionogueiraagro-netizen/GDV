@@ -54,15 +54,15 @@
     if (!E.dados) { c.appendChild(P.el('div', 'pn-cartao', E.erro ? `<p class="pn-erro" role="alert">${esc(E.erro)}</p>` : '<p class="pn-sub">Carregando as escalas…</p>')); return; }
     const h = hoje(), X = cruzar(D), semEscala = X.porBva.filter(b => !b.escala).map(b => b.bva);
     const topo = P.el('div', 'pn-cartao pn-esc-topo');
-    topo.innerHTML = `<div><h2 class="pn-conv-nome">Escalas de plantão</h2>
+    topo.innerHTML = `<div><h2 class="pn-conv-nome">${icone('calendario', { tamanho: 18 })} Escalas de plantão</h2>
         <p class="pn-sub">Montadas pela coordenação de barreira e trânsito no app de campo${P.pode('gerencia') ? '; a gerência também edita aqui (toque numa escala)' : ''}. Só a publicada vale para os fiscais.</p></div>
-      ${P.pode('gerencia') ? '<div class="pn-esc-botoes"><button type="button" class="pn-btn" id="pn-esc-gerar">Gerar períodos</button><button type="button" class="pn-btn pn-btn-prim" id="pn-esc-nova">Nova escala</button></div>' : ''}`;
+      ${P.pode('gerencia') ? `<div class="pn-esc-botoes"><button type="button" class="pn-btn" id="pn-esc-gerar">${icone('calendario', { tamanho: 15 })} Gerar períodos</button><button type="button" class="pn-btn pn-btn-prim" id="pn-esc-nova">${icone('mais', { tamanho: 15 })} Nova escala</button></div>` : ''}`;
     c.appendChild(topo);
     if (E.avisos.length) c.appendChild(P.el('div', 'pn-cartao pn-esc-avisos', `<b>Atenção</b><ul>${E.avisos.map(a => `<li>${esc(a)}</li>`).join('')}</ul>`));
     P.kpis(c, [
       { rotulo: 'Escalados hoje', valor: X.escalados, detalhe: dBR(h) },
       { rotulo: 'BVAs com escala hoje', valor: `${X.porBva.length - semEscala.length} de ${X.porBva.length}`, detalhe: semEscala.length ? 'sem escala: ' + semEscala.join(', ') : 'todas cobertas', status: semEscala.length ? 'atencao' : null },
-      { rotulo: 'Escalados em turno agora', valor: X.emTurnoEscalados, detalhe: `de ${X.escalados} escalado(s) hoje` },
+      { rotulo: 'Escalados em turno agora', valor: X.emTurnoEscalados, detalhe: `de ${X.escalados} ${X.escalados === 1 ? 'escalado' : 'escalados'} hoje` },
       { rotulo: 'Fora da escala', valor: X.fora.length, detalhe: 'turno aberto em outra BVA', status: X.fora.length ? 'atencao' : null }
     ]);
     // por BVA: anterior, atual e próxima (os períodos variam por BVA)
@@ -91,6 +91,18 @@
       `<tr><td>${esc(e.bva)}</td><td>${e.equipeNumero ? esc(e.equipeNumero) : '—'}</td><td>${dBR(e.inicio)} a ${dBR(e.fim)}</td><td><button type="button" class="pn-btn pn-btn-mini" data-releq="${esc(e.id)}">Relatório</button></td></tr>`).join('')}</tbody></table></div></div>`
       : '<p class="pn-sub">Nenhuma escala publicada nos últimos 120 dias.</p>';
     s3.appendChild(r3);
+    const turnosAbertos = ((D && (D.semFiltro || D).turnosTodos) || []).filter(t => t.emAndamento);
+    if (P.pode('gerencia') && turnosAbertos.length) {
+      const sOp = P.secao(c, 'Turnos em andamento (ação operacional)', 'Encerramento administrativo de turnos abertos, separado dos painéis de indicadores.');
+      const gOp = P.el('div', 'pn-vivo');
+      turnosAbertos.forEach(t => {
+        const it = P.el('div', 'pn-vivo-item'); it.dataset.turno = t.id;
+        it.innerHTML = `${P.seloSituacao(t)}<b>${esc(t.local || 'Sem local')}</b><small>${esc(t.fiscal || '')}${t.municipio ? ' · ' + esc(t.municipio) : ''}</small>`;
+        const be = P.botaoEncerrar(t); if (be) { const ac = P.el('div', 'pn-vivo-acoes'); ac.appendChild(be); it.appendChild(ac); }
+        gOp.appendChild(it);
+      });
+      sOp.appendChild(gOp);
+    }
     E.avisos = [];
     c.onclick = ev => {
       if (ev.target.closest('#pn-esc-nova')) return dialogo(null);
@@ -244,5 +256,5 @@
   }
 
   P.aoSair(() => { Object.assign(E, { dados: null, lidoEm: 0, erro: '', avisos: [] }); const d = document.getElementById('pn-esc-dlg'); if (d) d.remove(); });
-  P.registrarAba({ id: 'escalas', titulo: 'Escalas', render, semFiltros: true });
+  P.registrarAba({ id: 'escalas', titulo: 'Escalas e Turnos', render, semFiltros: true });
 })();

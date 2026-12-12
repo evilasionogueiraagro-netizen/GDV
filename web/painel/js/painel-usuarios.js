@@ -294,11 +294,13 @@
             <span class="pn-pub-msg" data-msg="form" role="status"></span>
           </div>
         </form>
-        <div class="pn-cartao pn-ac-res" id="pn-us-res" hidden aria-live="polite"></div>
-      </div>
-      <p class="pn-pub-msg" data-msg="geral" role="status"></p>
-      <div id="pn-us-lista"></div>
-      <div id="pn-us-sessoes" hidden></div>`;
+        <div class="pn-us-col-dir">
+          <div class="pn-cartao pn-ac-res" id="pn-us-res" hidden aria-live="polite"></div>
+          <p class="pn-pub-msg" data-msg="geral" role="status"></p>
+          <div id="pn-us-lista"></div>
+          <div id="pn-us-sessoes" hidden></div>
+        </div>
+      </div>`;
     r.addEventListener('change', e => { const c = e.target.closest('input[data-perm]'); if (c) amarrarPapel(c); });
     r.querySelector('#pn-us-form').addEventListener('submit', salvarFormulario);
     r.addEventListener('click', async e => {

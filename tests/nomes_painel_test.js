@@ -1,3 +1,4 @@
+const { abrirAba } = require('./lib/painel-nav');
 const amb = require('./lib/amb');
 // Painel: o mesmo servidor digitado de jeitos diferentes (maiúsculas, acento, espaço a mais) conta como uma pessoa só nos gráficos
 // "Por fiscal" (aba TF) e "Produtividade por fiscal" (aba Barreiras) e no filtro de fiscal. Vale a grafia mais usada. TF do papel (sem
@@ -39,7 +40,7 @@ const TURNO = (id, fiscal, local = 'BVA - CEASA') => ({ id, numeroTF: 'TF-' + id
     const grafico = titulo => p.evaluate(t => { const g = Object.values(Chart.instances).find(x => { const h = x.canvas.closest('.pn-cartao'); return h && h.isConnected && h.querySelector('h3, .pn-cartao-tit') && h.textContent.includes(t); });
       return g ? { labels: g.data.labels, totais: g.data.labels.map((_, i) => g.data.datasets.reduce((s, d) => s + (d.data[i] || 0), 0)) } : null; }, titulo);
     // troca de aba e espera o gráfico do título já desenhado (Chart.js), em vez de uma espera fixa
-    const aba = async (id, titulo) => { await p.click(`.pn-aba[data-aba=${id}]`); await p.waitForFunction(([i, t]) => document.querySelector(`.pn-aba[data-aba=${i}]`).getAttribute('aria-selected') === 'true'
+    const aba = async (id, titulo) => { await abrirAba(p, id); await p.waitForFunction(([i, t]) => document.querySelector(`.pn-aba[data-aba=${i}]`).getAttribute('aria-selected') === 'true'
       && Object.values(Chart.instances).some(x => { const h = x.canvas.closest('.pn-cartao'); return h && h.isConnected && h.textContent.includes(t); }), [id, titulo]); };
 
     await aba('tf', 'Por fiscal');

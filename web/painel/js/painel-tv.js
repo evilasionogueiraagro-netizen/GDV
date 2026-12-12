@@ -62,6 +62,7 @@
         <img class="tv-logo" src="../img/logo-adaf.png" alt="ADAF">
         <div class="tv-titulo"><h1>Sala de Situação — e-GDV</h1><div class="tv-sub">Defesa agropecuária no Amazonas · barreiras, TF e PCE</div></div>
         <div class="tv-atual" id="tv-atual" role="status" aria-live="polite"><span class="tv-ponto"></span><span id="tv-atual-txt">Conectando…</span></div>
+        <div class="tv-ctl" id="tv-ctl"><button type="button" class="tv-btn" id="tv-cheia">${icone('tela-cheia', { tamanho: 15 })} Tela cheia</button><button type="button" class="tv-btn" id="tv-sair">${icone('sair-tela-cheia', { tamanho: 15 })} Sair do modo TV</button></div>
         <div class="tv-relogio"><div class="tv-hora" id="tv-hora"></div><div class="tv-data" id="tv-data"></div></div>
       </header>
       <div class="tv-faixa tv-faixa-tf" id="tv-tf" role="alert" hidden></div>
@@ -73,7 +74,6 @@
         <div class="tv-rod-dir"><span class="tv-pausa" id="tv-pausa" hidden><span aria-hidden="true">❚❚</span> Pausado</span><span id="tv-prox"></span></div>
         <div class="tv-progresso" aria-hidden="true"><i id="tv-barra"></i></div>
       </footer>
-      <div class="tv-ctl" id="tv-ctl"><button type="button" class="tv-btn" id="tv-cheia">Tela cheia</button><button type="button" class="tv-btn" id="tv-sair">Sair do modo TV</button></div>
       <div class="tv-dica" id="tv-dica" hidden>Clique em qualquer lugar para tela cheia</div>`;
     document.body.appendChild(r); T.raiz = r;
     $('#tv-sair').onclick = e => { e.stopPropagation(); desligar(); };

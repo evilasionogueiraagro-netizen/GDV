@@ -1,3 +1,4 @@
+const { abrirAba, listarAbas } = require('./lib/painel-nav');
 const amb = require('./lib/amb');
 const sincronizar = require('./lib/sincronizar');
 // Teste de invasão no navegador (OWASP A05, XSS armazenado): um fiscal grava textos com HTML/JS (TF, turno, veículo, levantamento,
@@ -61,11 +62,10 @@ const X = i => 'Teste ' + CARGAS[i % CARGAS.length];
     };
 
     const p = await abrir(PAINEL, '#pn-conteudo .pn-kpi');
-    const abas = await p.$$eval('.pn-aba', l => l.map(x => x.dataset.aba));
+    const abas = await listarAbas(p);
     ok(abas.length >= 3, 'painel aberto com as abas', abas);
     for (const a of abas) {
-      await p.click(`.pn-aba[data-aba=${a}]`);
-      await p.waitForFunction(i => document.querySelector(`.pn-aba[data-aba=${i}]`).getAttribute('aria-selected') === 'true', a);
+      await abrirAba(p, a);
       await p.waitForFunction(id => { const mod = typeof Painel !== 'undefined' && Painel.aba(id); const st = mod && mod.estado ? mod.estado() : null; return !st || !st.carregando; }, a, { timeout: 10000 }).catch(() => {});
       await examinar(p, 'painel, aba ' + a);
     }

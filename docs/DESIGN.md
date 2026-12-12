@@ -75,22 +75,16 @@ icone('carro', { tamanho: 28 })         // tamanho em px (padrão 1.25em, acompa
 
 **Nomes disponíveis** (em português; cada um aponta para um ícone da Lucide, citado no comentário da linha em
 `icones.js`): administrativo, alerta, amostra, anexo, assinatura, baixar, barco, bloqueio, broto, busca, camera, caminhao,
-caminhao-bau, carro, celular, check, chave, citros, compartilhar, dica, documento, editar, enviar, externo, fechar,
+caminhao-bau, carro, celular, check, chave, chevron, citros, compartilhar, dica, documento, editar, enviar, externo, fechar,
 formulario, historico, imprimir, info, inicio, lista, lixeira, local, manual, mapa, mais, moto, offline, ok, olho, olho-fechado, online,
-onibus, parar, pausa, pendente, pessoa, praga, proibido, propriedade, publico, resumo, rota, sair-tela-cheia, salvar,
+onibus, parar, pasta, pasta-aberta, pausa, pendente, pessoa, praga, proibido, propriedade, publico, resumo, rota, sair-tela-cheia, salvar,
 seta-baixo, seta-cima, sincronizar, status, sugerir, tela-cheia, telefone, utilitario, voltar.
 
-**Ícone novo:** escolha em <https://lucide.dev/icons>, copie os elementos do SVG da **mesma versão** para
-`web/js/icones.js` (ordem alfabética, nome em português, nome da Lucide no comentário) e acrescente o nome acima. Trocar de
-versão: baixe `lucide-static` (`npm pack lucide-static@X`, versão com pelo menos 2 semanas), atualize `icones.js`,
-`web/vendor/lucide/LICENSE` e esta página; o `design_test` confere que as três dizem a mesma versão.
+**Ícone novo:** copie o SVG da mesma versão em <https://lucide.dev/icons> para `web/js/icones.js` (ordem alfabética, nome em português e nome da Lucide no comentário) e liste acima. Trocar de versão: `npm pack lucide-static@X` (≥ 2 semanas), atualizar `icones.js`, `web/vendor/lucide/LICENSE` e esta página (`design_test` confere as três).
 
 ## Documentos impressos
 
-Valem para todo modelo de `web/documentos/`: folha A4; rodapé sempre na base da folha, na mesma posição e em toda página, como em
-editor de texto, sem depender da quantidade de conteúdo e sem sobrepor o corpo. O rodapé pertence à folha: acabou o espaço, só o
-conteúdo passa para a folha seguinte, nunca o rodapé. Folha de tamanho fixo e rodapé fora do fluxo, como em `termo.css`. Faltam adotar o rodapé: `tf.html`, `auto.html`,
-`termo-repasse.html`, `rel-equipe.html`, `conv-relatorio.html` e `relgdv-relatorio.html`.
+Em todo modelo de `web/documentos/`: folha A4 com tamanho fixo e rodapé fora do fluxo (como `termo.css`), sempre na base de toda página, sem sobrepor o corpo nem migrar sozinho. Faltam adotar: `tf.html`, `auto.html`, `termo-repasse.html`, `rel-equipe.html`, `conv-relatorio.html` e `relgdv-relatorio.html`.
 
 ## Não fazer
 

@@ -1,3 +1,4 @@
+const { abrirAba } = require('./lib/painel-nav');
 const amb = require('./lib/amb');
 const U = require('./lib/usuarios');
 // Convênios → importação da planilha de movimentação financeira (.xlsx) e metas acompanhando o desembolso (físico × financeiro).
@@ -64,7 +65,7 @@ const { NOMES, planilha } = require('./lib/planilha-convfin');
   p.on('request', r => { if (r.postData()) corpos.push(r.postData()); if (/xlsx\.mini/.test(r.url())) xlsxBaixado.push(r.url()); });
   await p.goto(amb.PAINEL);
   await p.waitForSelector('#pn-conteudo .pn-kpi', { timeout: 30000 });
-  await p.click('.pn-aba[data-aba=convenios]'); await p.waitForSelector('.pn-conv-etapa', { timeout: 20000 });
+  await abrirAba(p, 'convenios'); await p.waitForSelector('.pn-conv-etapa', { timeout: 20000 });
   await p.selectOption('#pn-conv-mes', '2026-10');
   await p.waitForFunction(() => { const s = Painel.aba('convenios').estado(); return s.R && s.R.mes === '2026-10'; }, null, { timeout: 20000 });
   await p.click('[data-conv=visao][data-v=fin]'); await p.waitForSelector('#pn-conv-portal');

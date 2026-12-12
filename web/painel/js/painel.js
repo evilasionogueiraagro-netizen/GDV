@@ -16,7 +16,20 @@ const Painel = (() => {
   // TF em preenchimento (apreensão em andamento): enquanto houver um, as barreiras ao vivo são consultadas a cada 25 s;
   // sem batimento do aparelho há mais de 10 min o TF é considerado encerrado (o servidor já filtra; aqui vale também sem conexão)
   const TF_RAPIDO_MS = 15 * 1000, TF_VALIDADE_MS = 10 * 60 * 1000;
-  const ORDEM_ABAS = ['geral', 'barreiras', 'escalas', 'tf', 'pce', 'convenios', 'relatorios', 'usuarios'];
+  const ORDEM_ABAS = ['geral', 'barreiras', 'pce', 'escalas', 'tf', 'relatorios', 'convenios', 'usuarios', 'publico'];
+  const PASTAS = [
+    { id: 'paineis', rotulo: 'Painéis', abas: ['geral', 'barreiras', 'pce'] },
+    { id: 'operacao', rotulo: 'Operação', abas: ['escalas', 'tf'], extra: 'bvas' },
+    { id: 'relatorios', rotulo: 'Relatórios', abas: ['relatorios'] },
+    { id: 'gestao', rotulo: 'Gestão', abas: ['convenios', 'usuarios', 'publico'] }
+  ];
+  const ICONE_ABA = {
+    geral: 'resumo', barreiras: 'rota', pce: 'broto',
+    escalas: 'calendario', tf: 'documento',
+    relatorios: 'lista',
+    convenios: 'administrativo', usuarios: 'pessoa', publico: 'publico'
+  };
+  const pl = (n, sing, plur) => `${fmt.int(n)} ${Number(n) === 1 ? sing : plur}`;
 
   /* ---------------- utilidades ---------------- */
   const $ = s => document.querySelector(s);
@@ -797,13 +810,31 @@ const Painel = (() => {
   /** Aba que a sessão pode abrir (def.visivel(): ex.: Usuários só para quem tem gerência). */
   const abaVisivel = a => !!a && (typeof a.visivel !== 'function' || a.visivel());
   const abasVisiveis = () => abasOrdenadas().filter(abaVisivel);
+  const pastaDeAba = id => PASTAS.find(p => p.abas.includes(id)) || PASTAS[0];
   function desenharAbas() {
     const lista = abasVisiveis(); if (!abaVisivel(S.abas[S.aba])) S.aba = 'geral';
+    const pastaAtiva = pastaDeAba(S.aba);
     const nav = $('#pn-abas');
-    nav.innerHTML = lista.map(a => {
-      const n = typeof a.contador === 'function' && S.dados ? (() => { try { return a.contador(S.dados); } catch (e) { return 0; } })() : 0;
-      return `<button type="button" role="tab" class="pn-aba" id="pn-aba-${esc(a.id)}" data-aba="${esc(a.id)}" aria-selected="${a.id === S.aba}" aria-controls="pn-conteudo">${esc(a.titulo)}${n ? `<span class="pn-aba-n" aria-label="${n} alertas">${n}</span>` : ''}</button>`;
+    const contaAba = a => typeof a.contador === 'function' && S.dados ? (() => { try { return a.contador(S.dados); } catch (e) { return 0; } })() : 0;
+    const pastasHtml = PASTAS.map(p => {
+      const abasP = p.abas.map(id => S.abas[id]).filter(abaVisivel);
+      const temBvas = p.extra === 'bvas' && pode('gerencia') && !!window.PainelBvas;
+      const qtd = abasP.length + (temBvas ? 1 : 0);
+      if (!qtd) return '';
+      const on = p.id === pastaAtiva.id;
+      const nPasta = abasP.reduce((s, a) => s + contaAba(a), 0);
+      return `<button type="button" role="tab" class="pn-pasta" id="pn-pasta-${esc(p.id)}" data-pasta="${esc(p.id)}" aria-selected="${on}">${icone(on ? 'pasta-aberta' : 'pasta', { tamanho: 15 })} ${esc(p.rotulo)}<span class="pn-pasta-qtd">${qtd}</span>${!on && nPasta ? `<span class="pn-aba-n" aria-label="${nPasta} alertas">${nPasta}</span>` : ''}</button>`;
     }).join('');
+    const abasAtivas = pastaAtiva.abas.map(id => S.abas[id]).filter(abaVisivel);
+    const extras = lista.filter(a => !PASTAS.some(p => p.abas.includes(a.id)));
+    const itensAtivos = pastaAtiva.id === 'gestao' ? abasAtivas.concat(extras) : abasAtivas;
+    const temBvasAtivo = pastaAtiva.extra === 'bvas' && pode('gerencia') && !!window.PainelBvas;
+    const itensHtml = itensAtivos.map(a => {
+      const n = contaAba(a), ic = ICONE_ABA[a.id];
+      return `<button type="button" role="tab" class="pn-aba" id="pn-aba-${esc(a.id)}" data-aba="${esc(a.id)}" aria-selected="${a.id === S.aba}" aria-controls="pn-conteudo">${ic ? icone(ic, { tamanho: 15 }) + ' ' : ''}${esc(a.titulo)}${n ? `<span class="pn-aba-n" aria-label="${n} alertas">${n}</span>` : ''}</button>`;
+    }).join('') + (temBvasAtivo ? `<button type="button" class="pn-aba" id="pn-bva-abrir" data-acao="bvas">${icone('editar', { tamanho: 15 })} Cadastro de BVAs</button>` : '');
+    nav.innerHTML = `<div class="pn-pastas-topo" role="tablist" aria-label="Pastas do Painel">${pastasHtml}</div>
+      <div class="pn-pasta-conteudo"><div class="pn-pasta-conteudo-in" role="tablist" aria-label="Módulos">${itensHtml}</div></div>`;
   }
   function irPara(id) { if (!abaVisivel(S.abas[id])) return; S.aba = id; ls.set(LS_ABA, id); desenharAbas(); renderAba(); window.scrollTo({ top: 0 }); }
   function renderAba(auto) {
@@ -847,7 +878,7 @@ const Painel = (() => {
       const clic = typeof k.aoClicar === 'function' && !emTV();
       const d = el('div', 'pn-kpi' + (k.status ? ' pn-st-' + k.status : '') + (clic ? ' pn-kpi-clicavel' : ''));
       if (k.chave) d.dataset.kpi = k.chave;
-      d.innerHTML = `<div class="pn-kpi-rot">${esc(k.rotulo)}</div><div class="pn-kpi-val">${esc(v)}</div>${k.detalhe ? `<div class="pn-kpi-det">${esc(k.detalhe)}</div>` : ''}`;
+      d.innerHTML = `<div class="pn-kpi-rot">${esc(k.rotulo)}</div><div class="pn-kpi-val">${esc(v)}</div>${k.detalhe ? `<div class="pn-kpi-det">${esc(k.detalhe)}</div>` : ''}${k.linkTexto ? `<span class="pn-kpi-link">${icone('lista', { tamanho: 13 })} ${esc(k.linkTexto)}</span>` : ''}`;
       if (k.titulo) d.title = k.titulo;
       if (clic) {
         d.setAttribute('role', 'button'); d.tabIndex = 0;
@@ -1180,8 +1211,14 @@ const Painel = (() => {
     const cab = el('div', 'pn-mapa-cab'); const tt = el('div');
     tt.appendChild(el('h3', null, esc(o.titulo || 'Mapa do Amazonas'))); if (o.subtitulo) tt.appendChild(el('p', 'pn-sub', esc(o.subtitulo)));
     const semc = el('div', 'pn-semcoord'); cab.appendChild(tt); cab.appendChild(semc);
-    const btCheia = el('button', 'pn-btn pn-btn-mini pn-mapa-cheia-bt'); btCheia.type = 'button'; cab.appendChild(btCheia); card.appendChild(cab);
-    const ctl = el('div', 'pn-mapa-ctl'); card.appendChild(ctl);
+    const acoesMapa = el('div', 'pn-mapa-acoes');
+    const btCam = el('button', 'pn-btn pn-btn-mini pn-mapa-camadas-bt'); btCam.type = 'button'; btCam.setAttribute('aria-expanded', 'false');
+    const btCheia = el('button', 'pn-btn pn-btn-mini pn-mapa-cheia-bt'); btCheia.type = 'button';
+    acoesMapa.appendChild(btCam); acoesMapa.appendChild(btCheia); cab.appendChild(acoesMapa); card.appendChild(cab);
+    const ctl = el('div', 'pn-mapa-ctl'); ctl.hidden = true; card.appendChild(ctl);
+    const atualizarBtCam = () => { btCam.innerHTML = `${icone('lista', { tamanho: 14 })} Camadas (${ativas.size})`; };
+    atualizarBtCam();
+    btCam.onclick = () => { ctl.hidden = !ctl.hidden; btCam.setAttribute('aria-expanded', String(!ctl.hidden)); };
     const div = el('div', 'pn-mapa-div pn-tiles-escuro'); if (o.altura) div.style.height = o.altura + 'px'; card.appendChild(div);
     const leg = el('div', 'pn-legenda'); card.appendChild(leg);
     container.appendChild(card);
@@ -1374,7 +1411,7 @@ const Painel = (() => {
     }
     ctl.addEventListener('change', e => {
       const c = e.target.dataset.camada, f = e.target.dataset.f;
-      if (c) { if (e.target.checked) ativas.add(c); else ativas.delete(c); }
+      if (c) { if (e.target.checked) ativas.add(c); else ativas.delete(c); atualizarBtCam(); }
       if (f) { st[f] = e.target.value; if (f === 'indicador') limites(); if ((f === 'praga' || f === 'cultura') && grupos.calor) grupos.calor.setLatLngs(pontosCalor()); }
       Object.assign(reg.memo, { ativas: [...ativas], praga: st.praga, cultura: st.cultura, indicador: st.indicador });
       aplicar();
@@ -1445,12 +1482,12 @@ const Painel = (() => {
       const g = a => `${a.grupo}/${a.ano}`;
       const conf = au.filter(a => a.conflitos || a.duplicados.length);
       if (conf.length) A.push({ nivel: 'critico', aba, titulo: `${nome}: conflito de numeração em ${conf.length === 1 ? g(conf[0]) : conf.length + ' sequências'}`,
-        detalhe: conf.map(a => `${g(a)}: ${a.duplicados.length ? 'repetidos ' + a.duplicados.slice(0, 8).join(', ') : ''}${a.duplicados.length && a.conflitos ? '; ' : ''}${a.conflitos ? a.conflitos + ' marcado(s) com conflito' : ''}`).join(' · ') });
+        detalhe: conf.map(a => `${g(a)}: ${a.duplicados.length ? 'repetidos ' + a.duplicados.slice(0, 8).join(', ') : ''}${a.duplicados.length && a.conflitos ? '; ' : ''}${a.conflitos ? pl(a.conflitos, 'marcado com conflito', 'marcados com conflito') : ''}`).join(' · ') });
       const ed = au.filter(a => a.editados.length || a.provisorios.length), nEd = ed.reduce((s, a) => s + a.editados.length + a.provisorios.length, 0);
-      if (ed.length) A.push({ nivel: 'atencao', aba, titulo: `${nome}: ${nEd} número(s) editado(s) à mão ou provisório(s)`,
+      if (ed.length) A.push({ nivel: 'atencao', aba, titulo: `${nome}: ${pl(nEd, 'número editado à mão ou provisório', 'números editados à mão ou provisórios')}`,
         detalhe: ed.map(a => `${g(a)}: ` + [...a.editados.map(r => `${r.numero} (editado${r.sugerido ? ', sugerido ' + r.sugerido : ''})`), ...a.provisorios.map(r => `${r.numero} (provisório)`)].slice(0, 8).join(', ')).join(' · ') });
       const lac = au.filter(a => a.lacunasTotal), nLac = lac.reduce((s, a) => s + a.lacunasTotal, 0);
-      if (lac.length) A.push({ nivel: 'atencao', aba, titulo: `${nome}: ${nLac} lacuna(s) na sequência`,
+      if (lac.length) A.push({ nivel: 'atencao', aba, titulo: `${nome}: ${pl(nLac, 'lacuna na sequência', 'lacunas na sequência')}`,
         detalhe: 'Números sem registro — ' + lac.map(a => `${g(a)}: ${a.lacunas.slice(0, 12).join(', ')}${a.lacunasTotal > 12 ? '…' : ''}`).join(' · ') });
     };
     // 3a. programa da propriedade não avaliado na visita (o fiscal desmarcou e justificou): um alerta por visita, com a justificativa
@@ -1466,7 +1503,7 @@ const Painel = (() => {
       titulo: `Amostra positiva: ${c.laboratorio.praga || c.pragaTermo || 'praga'} em ${c.municipio || 'município não informado'}`,
       detalhe: `Termo de colheita ${c.numeroTxt || ''} · ${c.cultura || ''} · ${[c.laboratorio.laboratorio, c.laboratorio.laudo && 'laudo ' + c.laboratorio.laudo, c.laboratorio.dataResultado && 'resultado em ' + fmt.data(c.laboratorio.dataResultado)].filter(Boolean).join(', ')}. Confirmar a delimitação do foco e as medidas.` }));
     const semLab = (d.colheitas || []).filter(c => c.laboratorio && c.laboratorio.resultado === 'aguardando' && c.laboratorio.envio && diasEntre(c.laboratorio.envio, hojeLab) > prazoLab);
-    if (semLab.length) A.push({ nivel: 'atencao', aba: 'pce', titulo: `${semLab.length} amostra(s) sem resultado há mais de ${prazoLab} dias do envio`,
+    if (semLab.length) A.push({ nivel: 'atencao', aba: 'pce', titulo: `${pl(semLab.length, 'amostra sem resultado', 'amostras sem resultado')} há mais de ${prazoLab} dias do envio`,
       detalhe: semLab.slice(0, 8).map(c => `Termo ${c.numeroTxt || ''} · ${c.pragaTermo || c.cultura || ''} · ${c.municipio || '?'} (enviada em ${fmt.data(c.laboratorio.envio)} ao ${c.laboratorio.laboratorio || 'laboratório'})`).join('; ') + '. Cobrar o laudo do laboratório.' });
     audit(d.auditoria.tf, 'TF', 'tf');
     audit(d.auditoria.pce, 'Termo de colheita', 'pce');
@@ -1479,7 +1516,7 @@ const Painel = (() => {
       detalhe: `Período de ${fmt.data(lim)} a ${fmt.data(d.ate)}: ${desc.slice(0, 25).join(', ')}${desc.length > 25 ? ` e mais ${desc.length - 25}` : ''}.` });
     // 5. reincidentes com nova apreensão
     const reinc = d.tfs.filter(t => t.reincidente && t.procedimento === 'apreensao');
-    if (reinc.length) A.push({ nivel: 'serio', aba: 'tf', titulo: `${reinc.length} reincidente(s) com nova apreensão no período`,
+    if (reinc.length) A.push({ nivel: 'serio', aba: 'tf', titulo: `${pl(reinc.length, 'reincidente com nova apreensão', 'reincidentes com nova apreensão')} no período`,
       detalhe: reinc.slice(0, 8).map(t => `TF ${t.numeroTxt || t.numero} · ${t.placa || 's/ placa'} · ${t.doc || ''} (${t.tfsAnteriores || '?'} TF anteriores)`).join('; ') });
     void ag;
     return A;
@@ -1541,12 +1578,12 @@ const Painel = (() => {
     const prop = new Set(d.levantamentos.map(l => l.chaveProp)).size;
     return [
       { chave: 'andamento', rotulo: 'Barreiras em andamento agora', valor: vivos.length, detalhe: vivos.length ? (ruins ? `${ruins} com alerta (sem sinal ou > 12 h)` : 'todas com sinal') : 'nenhuma aberta', status: ruins ? 'serio' : (vivos.length ? 'bom' : null) },
-      { chave: 'horas', rotulo: 'Horas de barreira', valor: Math.round(horas / 60), detalhe: `${fmt.int(d.turnos.length)} turno(s)${nLim ? ` · ${nLim} aberto(s) há mais de 12 h contado(s) com 12 h` : ''}` },
+      { chave: 'horas', rotulo: 'Horas de barreira', valor: Math.round(horas / 60), detalhe: `${pl(d.turnos.length, 'turno', 'turnos')}${nLim ? ` · ${pl(nLim, 'aberto há mais de 12 h contado com 12 h', 'abertos há mais de 12 h contados com 12 h')}` : ''}` },
       { chave: 'veiculos', rotulo: 'Veículos abordados', valor: d.veiculos.length, detalhe: horas ? `${fmt.num(d.veiculos.length / (horas / 60), 1)} por hora de barreira` : null },
-      { chave: 'pessoas', rotulo: 'Pessoas impactadas', valor: pessoas, detalhe: 'educação sanitária · ver origem por documento', titulo: 'Clique para ver a origem de cada quantidade por documento', aoClicar: () => dialogoOrigemPessoas(d) },
-      { chave: 'tfs', rotulo: 'TFs lavrados', valor: d.tfs.length, detalhe: `${fmt.int(proc('apreensao'))} apreensões · ${fmt.int(proc('rechaco'))} rechaços${d.tfsCancelados.length ? ` · ${d.tfsCancelados.length} cancelado(s)` : ''}`, apreensoes: proc('apreensao') },
-      { chave: 'levantamentos', rotulo: 'Levantamentos PCE', valor: d.levantamentos.length, detalhe: `${fmt.int(prop)} propriedade(s)` },
-      { chave: 'deteccoes', rotulo: 'Detecções de pragas', valor: det, detalhe: d.levantamentos.length ? `${fmt.pct(comPraga / d.levantamentos.length)} dos levantamentos${susp ? ` · ${fmt.int(susp)} suspeita(s)` : ''} · ${fmt.int(neg)} negativo(s)` : null, status: det ? 'critico' : null,
+      { chave: 'pessoas', rotulo: 'Pessoas impactadas', valor: pessoas, detalhe: 'educação sanitária', linkTexto: 'Ver origem por documento', titulo: 'Clique para ver a origem de cada quantidade por documento', aoClicar: () => dialogoOrigemPessoas(d) },
+      { chave: 'tfs', rotulo: 'TFs lavrados', valor: d.tfs.length, detalhe: `${pl(proc('apreensao'), 'apreensão', 'apreensões')} · ${pl(proc('rechaco'), 'rechaço', 'rechaços')}${d.tfsCancelados.length ? ` · ${pl(d.tfsCancelados.length, 'cancelado', 'cancelados')}` : ''}`, apreensoes: proc('apreensao') },
+      { chave: 'levantamentos', rotulo: 'Levantamentos PCE', valor: d.levantamentos.length, detalhe: pl(prop, 'propriedade', 'propriedades') },
+      { chave: 'deteccoes', rotulo: 'Detecções de pragas', valor: det, detalhe: d.levantamentos.length ? `${fmt.pct(comPraga / d.levantamentos.length)} dos levantamentos${susp ? ` · ${pl(susp, 'suspeita', 'suspeitas')}` : ''} · ${pl(neg, 'negativo', 'negativos')}` : null, status: det ? 'critico' : null,
         titulo: 'Culturas com praga detectada ou suspeita (a suspeita conta como detecção)' },
       { chave: 'amostras', rotulo: 'Amostras / termos de colheita', valor: `${fmt.int(amostras)} / ${fmt.int(d.colheitas.length)}`, detalhe: 'culturas com coleta / termos emitidos' }
     ];
@@ -1669,11 +1706,24 @@ const Painel = (() => {
     s0.style.marginTop = '4px'; c.appendChild(s0);
     if (celular) secaoAoVivo(c, vivos, d.tfsSemTurno);                    // no celular: consulta rápida do que está acontecendo, antes de tudo
     const k = secao(c, 'Resumo do período');
-    kpis(k, indicadoresGerais(d));
+    const todosKpis = indicadoresGerais(d);
+    const gruposWrap = el('div', 'pn-kpi-grupos pn-kpis');
+    [
+      { tit: 'Trânsito · Barreiras', chaves: ['andamento', 'horas', 'veiculos', 'pessoas'] },
+      { tit: 'Termos de fiscalização', chaves: ['tfs'] },
+      { tit: 'Vigilância · PCE', chaves: ['levantamentos', 'deteccoes', 'amostras'] }
+    ].forEach(gr => {
+      const box = el('div', 'pn-kpi-grupo');
+      box.appendChild(el('div', 'pn-kpi-grupo-tit', esc(gr.tit)));
+      const grid = kpis(box, todosKpis.filter(x => gr.chaves.includes(x.chave)));
+      grid.className = 'pn-kpi-grupo-grid';
+      gruposWrap.appendChild(box);
+    });
+    k.appendChild(gruposWrap);
 
     const lista = alertasGerais(d), duo = el('div', 'pn-duo'); c.appendChild(duo);
     const nCrit = lista.filter(a => a.nivel === 'critico').length;
-    const sa = secao(duo, 'Alertas para decisão', lista.length ? `${lista.length} alerta(s)${nCrit ? `, ${nCrit} crítico(s)` : ''} · ordem: crítico → sério → atenção.` : null);
+    const sa = secao(duo, 'Alertas para decisão', lista.length ? `${pl(lista.length, 'alerta', 'alertas')}${nCrit ? `, ${pl(nCrit, 'crítico', 'críticos')}` : ''} · ordem: crítico → sério → atenção.` : null);
     const ca = el('div', 'pn-cartao pn-alertas-caixa'); sa.appendChild(ca); alertas(ca, lista, { max: matchMedia('(max-width: 700px)').matches ? 4 : 6 });
     sa.parentNode.classList.add('pn-duo-alertas');
     const sm = secao(duo, 'Mapa do Amazonas', 'Barreiras em tempo real, levantamentos, termos de colheita, calor de detecções e indicadores por município. Toque nos pontos para detalhes.');
@@ -1740,14 +1790,17 @@ const Painel = (() => {
   function desenharTroca() {
     const t = !!S.troca, tv = emTV();
     $('#pn-senha-campos').hidden = t; $('#pn-troca').hidden = !t; $('#pn-troca-voltar').hidden = !t; $('#pn-senha-txt').hidden = t;
-    $('#pn-senha-tit').textContent = t ? 'Crie a sua senha' : tv ? 'Modo TV: entrar' : 'Entrar no painel';
+    if ($('#pn-login-manual')) $('#pn-login-manual').hidden = t || tv;
+    $('#pn-senha-tit').innerHTML = `${icone('chave', { tamanho: 20 })} ${esc(t ? 'Crie a sua senha' : tv ? 'Modo TV: entrar' : 'Entrar no painel')}`;
     $('#pn-senha-txt').textContent = tv ? 'Entre com o usuário da TV: a matrícula e a senha que o gerente criou só para ela (permissão Painel).'
       : 'Use a matrícula e a senha que o gerente criou para você.';
-    $('#pn-entrar-senha').textContent = t ? 'Salvar a senha e entrar' : 'Entrar';
+    $('#pn-entrar-senha').innerHTML = `${icone('check', { tamanho: 18 })} ${esc(t ? 'Salvar a senha e entrar' : 'Entrar')}`;
     $('#pn-troca-repete').hidden = !!(S.troca && S.troca.link);           // pelo link: um campo só, com "Mostrar a senha"
     $('#pn-troca-txt').textContent = textoTroca(S.troca);
     CAMPOS_SENHA.forEach(q => { $(q).type = 'password'; });
-    $('#pn-ver-senha').textContent = 'Mostrar a senha';
+    $('#pn-ver-senha').innerHTML = icone('olho', { tamanho: 18 });
+    $('#pn-ver-senha').setAttribute('aria-label', 'Mostrar a senha');
+    if ($('#pn-ver-senha-troca')) $('#pn-ver-senha-troca').textContent = 'Mostrar a senha';
   }
   function mostrar(qual) {
     $('#pn-login').hidden = qual !== 'login'; $('#pn-app').hidden = qual !== 'app'; $('#pn-usuario').hidden = qual !== 'app';
@@ -1800,7 +1853,7 @@ const Painel = (() => {
       if (j.trocarSenha) { S.troca = { token: j.token, nome: nomeDeLogin(j), perm: j.permissoes || [], atual: senha }; $('#pn-senha').value = ''; desenharTroca(); focarLogin(); return; }
       guardarEntrada(j.token, nomeDeLogin(j), j.permissoes);
     } catch (e) { avisoLogin(e.message); }
-    finally { b.disabled = false; b.textContent = S.troca ? 'Salvar a senha e entrar' : 'Entrar'; }
+    finally { b.disabled = false; b.innerHTML = `${icone('check', { tamanho: 18 })} ${esc(S.troca ? 'Salvar a senha e entrar' : 'Entrar')}`; }
   }
   /** "Cancelar" na criação da senha nova: encerra a sessão provisória no servidor e volta a pedir matrícula e senha. */
   function cancelarTroca() {
@@ -1834,7 +1887,9 @@ const Painel = (() => {
   function alternarSenha() {
     const ver = $('#pn-senha').type === 'password';
     CAMPOS_SENHA.forEach(q => { $(q).type = ver ? 'text' : 'password'; });
-    $('#pn-ver-senha').textContent = ver ? 'Esconder a senha' : 'Mostrar a senha';
+    $('#pn-ver-senha').innerHTML = icone(ver ? 'olho-fechado' : 'olho', { tamanho: 18 });
+    $('#pn-ver-senha').setAttribute('aria-label', ver ? 'Esconder a senha' : 'Mostrar a senha');
+    if ($('#pn-ver-senha-troca')) $('#pn-ver-senha-troca').textContent = ver ? 'Esconder a senha' : 'Mostrar a senha';
   }
   /** Relê permissões e situação no servidor (o gerente pode ter mudado ou encerrado a sessão). Falha de rede não derruba. */
   async function atualizarSessao() {
@@ -1859,6 +1914,7 @@ const Painel = (() => {
     $('#pn-login-senha').addEventListener('submit', entrarSenha);
     $('#pn-troca-voltar').onclick = cancelarTroca;
     $('#pn-ver-senha').onclick = alternarSenha;
+    if ($('#pn-ver-senha-troca')) $('#pn-ver-senha-troca').onclick = alternarSenha;
     $('#pn-sair').onclick = async () => {
       const tok = S.token;
       if (!confirm('Sair do painel? Será preciso entrar de novo com a matrícula e a senha.')) return;
@@ -1880,7 +1936,19 @@ const Painel = (() => {
     $('#pn-fiscal').onchange = e => { F.fiscal = e.target.value; salvarFiltro(); recalcular(); };
     $('#pn-local').onchange = e => { F.local = e.target.value; salvarFiltro(); recalcular(); };
     $('#pn-atualizar').onclick = () => carregar();
-    $('#pn-abas').addEventListener('click', e => { const b = e.target.closest('[data-aba]'); if (b) irPara(b.dataset.aba); });
+    $('#pn-abas').addEventListener('click', e => {
+      const p = e.target.closest('[data-pasta]');
+      if (p) {
+        const pasta = PASTAS.find(x => x.id === p.dataset.pasta);
+        if (pasta) {
+          const primeira = pasta.abas.find(id => abaVisivel(S.abas[id]));
+          if (primeira) irPara(primeira);
+        }
+        return;
+      }
+      if (e.target.closest('[data-acao="bvas"]')) { if (window.PainelBvas) window.PainelBvas.abrir(); return; }
+      const b = e.target.closest('[data-aba]'); if (b) irPara(b.dataset.aba);
+    });
     $('#pn-abas').addEventListener('keydown', e => {
       if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return; const l = abasVisiveis(), i = l.findIndex(a => a.id === S.aba);
       const n = l[(i + (e.key === 'ArrowRight' ? 1 : -1) + l.length) % l.length]; irPara(n.id); const b = document.getElementById('pn-aba-' + n.id); if (b) b.focus();

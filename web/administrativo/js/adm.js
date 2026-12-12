@@ -141,11 +141,15 @@ const Adm = (() => {
   }
 
   /* ---------------- abas ---------------- */
+  const ICONE_ABA = { convenio: 'administrativo', relatorios: 'lista', vigifito: 'rota', escalas: 'calendario', historico: 'historico' };
   function registrarAba(a) { S.abas.push(a); }
   function desenharAbas() {
     const nav = $('#adm-abas');
     if (!S.abas.some(a => a.id === S.aba)) S.aba = S.abas[0].id;
-    nav.innerHTML = S.abas.map(a => `<button type="button" class="pn-aba" role="tab" data-aba="${a.id}" aria-selected="${a.id === S.aba}">${esc(a.titulo)}</button>`).join('');
+    nav.innerHTML = S.abas.map(a => {
+      const ic = ICONE_ABA[a.id];
+      return `<button type="button" class="pn-aba" role="tab" data-aba="${a.id}" aria-selected="${a.id === S.aba}">${ic ? icone(ic, { tamanho: 15 }) + ' ' : ''}${esc(a.titulo)}</button>`;
+    }).join('');
   }
   function irPara(id) { S.aba = id; ls.set(LS_ABA, id); desenharAbas(); renderAba(); }
   function renderAba() {
@@ -168,11 +172,14 @@ const Adm = (() => {
   function desenharTroca() {
     const t = !!S.troca;
     $('#adm-senha-campos').hidden = t; $('#adm-troca').hidden = !t; $('#adm-troca-voltar').hidden = !t; $('#adm-login-txt').hidden = t;
-    $('#adm-login-tit').textContent = t ? 'Crie a sua senha' : 'Acesso do Administrativo';
-    $('#adm-entrar-senha').textContent = t ? 'Salvar a senha e entrar' : 'Entrar';
+    $('#adm-login-tit').innerHTML = `${icone('administrativo', { tamanho: 20 })} ${esc(t ? 'Crie a sua senha' : 'Acesso do Administrativo')}`;
+    $('#adm-entrar-senha').innerHTML = `${icone('check', { tamanho: 18 })} ${esc(t ? 'Salvar a senha e entrar' : 'Entrar')}`;
     $('#adm-troca-repete').hidden = !!(S.troca && S.troca.link);          // pelo link: um campo só, com "Mostrar a senha"
     $('#adm-troca-txt').textContent = textoTroca(S.troca);
-    SENHAS.forEach(q => { $(q).type = 'password'; }); $('#adm-ver-senha').textContent = 'Mostrar a senha';
+    SENHAS.forEach(q => { $(q).type = 'password'; });
+    $('#adm-ver-senha').innerHTML = icone('olho', { tamanho: 18 });
+    $('#adm-ver-senha').setAttribute('aria-label', 'Mostrar a senha');
+    if ($('#adm-ver-senha-troca')) $('#adm-ver-senha-troca').textContent = 'Mostrar a senha';
   }
   function focarLogin() { const i = $('#adm-login').hidden ? null : $(S.troca ? '#adm-senha-nova' : '#adm-matricula'); if (i && !i.closest('[hidden]')) i.focus(); }
   function mostrar(qual) {
@@ -214,7 +221,7 @@ const Adm = (() => {
       if (j.trocarSenha) { S.troca = { token: j.token, nome, atual: senha }; $('#adm-senha').value = ''; desenharTroca(); focarLogin(); return; }
       entrou({ sessao: j.token, nome });
     } catch (e) { erroLogin(e.message); }
-    finally { b.disabled = false; b.textContent = S.troca ? 'Salvar a senha e entrar' : 'Entrar'; }
+    finally { b.disabled = false; b.innerHTML = `${icone('check', { tamanho: 18 })} ${esc(S.troca ? 'Salvar a senha e entrar' : 'Entrar')}`; }
   }
   /** "Cancelar" na criação da senha nova: encerra a sessão provisória no servidor e volta a pedir matrícula e senha. */
   function cancelarTroca() {
@@ -244,7 +251,10 @@ const Adm = (() => {
   }
   function alternarSenha() {
     const ver = $('#adm-senha').type === 'password';
-    SENHAS.forEach(q => { $(q).type = ver ? 'text' : 'password'; }); $('#adm-ver-senha').textContent = ver ? 'Esconder a senha' : 'Mostrar a senha';
+    SENHAS.forEach(q => { $(q).type = ver ? 'text' : 'password'; });
+    $('#adm-ver-senha').innerHTML = icone(ver ? 'olho-fechado' : 'olho', { tamanho: 18 });
+    $('#adm-ver-senha').setAttribute('aria-label', ver ? 'Esconder a senha' : 'Mostrar a senha');
+    if ($('#adm-ver-senha-troca')) $('#adm-ver-senha-troca').textContent = ver ? 'Esconder a senha' : 'Mostrar a senha';
   }
   /** Sessão encerrada pelo servidor (encerrada pela gerência, conta desativada) ou pelo botão Sair. */
   function encerrar(msg) {
@@ -269,6 +279,7 @@ const Adm = (() => {
     $('#adm-senha-form').addEventListener('submit', entrarSenha);
     $('#adm-troca-voltar').onclick = cancelarTroca;
     $('#adm-ver-senha').onclick = alternarSenha;
+    if ($('#adm-ver-senha-troca')) $('#adm-ver-senha-troca').onclick = alternarSenha;
     $('#adm-sair').onclick = sair;
     $('#adm-abas').addEventListener('click', e => { const b = e.target.closest('[data-aba]'); if (b) irPara(b.dataset.aba); });
     window.addEventListener('hashchange', () => { if (linkDaPagina()) abrirLink(); });

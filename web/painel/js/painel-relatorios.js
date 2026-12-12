@@ -200,7 +200,7 @@
         <div class="pn-conv-sel">
           <label>Relatório<select id="pn-rg-rel">${RELS.map(([k, t]) => `<option value="${k}" ${E.rel === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
           ${ctl}
-          <div class="pn-conv-botoes"><button type="button" class="pn-btn" data-rg="atualizar" id="pn-rg-atualizar">Atualizar</button>${E.rel === 'vigifito' && P.gerencia ? '<button type="button" class="pn-btn" data-rg="postos" id="pn-vig-postos">Postos do VIGIFITO</button>' : ''}</div>
+          <div class="pn-conv-botoes"><button type="button" class="pn-btn" data-rg="atualizar" id="pn-rg-atualizar">${icone('sincronizar', { tamanho: 15 })} Atualizar</button>${E.rel === 'vigifito' && P.gerencia ? `<button type="button" class="pn-btn" data-rg="postos" id="pn-vig-postos">${icone('editar', { tamanho: 15 })} Postos do VIGIFITO</button>` : ''}</div>
         </div>
         <h3 class="pn-conv-nome" id="pn-rg-titulo">${esc(titulo())}</h3>
         <p class="pn-sub">${esc(sub)} Apuração no servidor, independente do período carregado nas outras abas; números manuais lançados no <a href="../administrativo/" target="_blank" rel="noopener">Portal do Administrativo</a>.${ap && ap.apuradoEm ? ` Apurado em ${esc(P.fmt.dataHora(ap.apuradoEm))}.` : ''}</p>
@@ -235,7 +235,9 @@
       { rotulo: 'Levantamentos', valor: R.resumo.levantamentos || 0, detalhe: `${F.int(R.resumo.deteccoes || 0)} detecção(ões)/suspeita(s)` },
       { rotulo: 'Termos de colheita', valor: R.lab.total.termos, detalhe: `${F.int(R.lab.total.amostras)} amostra(s) · ${F.int(R.lab.total.positivo)} positiva(s)`, status: R.lab.total.positivo ? 'critico' : null }
     ].concat(soPce ? [] : [{ rotulo: 'Veículos abordados', valor: Number(String(M.veiculos).replace(/\./g, '')) || 0, detalhe: `${M.tfs} TF(s) · ${M.pessoas} medida(s) de educação sanitária` }]));
-    P.alertas(P.secao(c, 'Avisos de consistência', 'Antes de gerar: linhas manuais vazias, amostras sem resultado, campos opcionais e unidades sem conversão.'), soPce ? R.avisos.filter(a => !/VIGIFITO|Liberações/.test(a.titulo)) : R.avisos, { vazio: 'Nenhum aviso. ✓', max: 6 });
+    const sAv = P.secao(c, 'Avisos de consistência', 'Antes de gerar: linhas manuais vazias, amostras sem resultado, campos opcionais e unidades sem conversão.');
+    sAv.classList.add('pn-rg-avisos');
+    P.alertas(sAv, soPce ? R.avisos.filter(a => !/VIGIFITO|Liberações/.test(a.titulo)) : R.avisos, { vazio: 'Nenhum aviso. ✓', max: 6 });
 
     const s1 = P.secao(c, 'Seção I — Levantamentos por grupo de pragas', 'Tabelas por município (propriedades distintas; detecções por praga; "–" = zero). O total fecha por construção (soma das linhas). Colunas † por município: lançadas no Portal do Administrativo.');
     R.grupos.forEach(G => {
@@ -318,11 +320,11 @@
   }
   function barra(c, xlsx, semTextos) {
     const bar = P.el('div', 'pn-cartao pn-conv-rel-acoes pn-rg-acoes');
-    bar.innerHTML = `${semTextos || !P.gerencia ? '' : '<button type="button" class="pn-btn" data-rg="salvar" id="pn-rg-salvar">Salvar textos</button>'}
-      <button type="button" class="pn-btn pn-btn-prim" data-rg="docx" id="pn-rg-docx">Baixar Word (.docx)</button>
-      <button type="button" class="pn-btn pn-btn-prim" data-rg="pdf" id="pn-rg-pdf">Baixar PDF</button>
-      ${xlsx ? '<button type="button" class="pn-btn pn-btn-prim" data-rg="xlsx" id="pn-rg-xlsx">Baixar Excel (.xlsx)</button>' : ''}
-      <button type="button" class="pn-btn" data-rg="imprimir" id="pn-rg-imprimir">Imprimir</button>
+    bar.innerHTML = `${semTextos || !P.gerencia ? '' : `<button type="button" class="pn-btn" data-rg="salvar" id="pn-rg-salvar">${icone('salvar', { tamanho: 15 })} Salvar textos</button>`}
+      <button type="button" class="pn-btn pn-btn-prim" data-rg="docx" id="pn-rg-docx">${icone('baixar', { tamanho: 15 })} Baixar Word (.docx)</button>
+      <button type="button" class="pn-btn" data-rg="pdf" id="pn-rg-pdf">${icone('documento', { tamanho: 15 })} Baixar PDF</button>
+      ${xlsx ? `<button type="button" class="pn-btn" data-rg="xlsx" id="pn-rg-xlsx">${icone('baixar', { tamanho: 15 })} Baixar Excel (.xlsx)</button>` : ''}
+      <button type="button" class="pn-btn" data-rg="imprimir" id="pn-rg-imprimir">${icone('imprimir', { tamanho: 15 })} Imprimir</button>
       ${semTextos ? '' : '<button type="button" class="pn-link" data-rg="padrao">Usar textos-padrão</button>'}
       <span class="pn-pub-msg${E.msg.cls ? ' ' + E.msg.cls : ''}" data-msg="rg" role="status">${esc(E.msg.t)}</span>`;
     c.appendChild(bar);
@@ -339,7 +341,9 @@
       { rotulo: 'Postos', valor: R.postos.length, detalhe: `${R.fixas.length} fixo(s) · ${R.volantes.length} volante(s)` },
       { rotulo: 'Substituições do e-GDV', valor: R.substituicoes.length, detalhe: 'valores lançados no lugar do apurado', status: R.substituicoes.length ? 'atencao' : null }
     ]);
-    P.alertas(P.secao(c, 'Avisos de consistência', 'Postos não mapeados, valores fora do padrão (t muito acima da média do posto), unidades sem conversão, substituições e linhas manuais vazias.'), R.avisos, { vazio: 'Nenhum aviso. ✓', max: 8 });
+    const sAvVig = P.secao(c, 'Avisos de consistência', 'Postos não mapeados, valores fora do padrão (t muito acima da média do posto), unidades sem conversão, substituições e linhas manuais vazias.');
+    sAvVig.classList.add('pn-rg-avisos');
+    P.alertas(sAvVig, R.avisos, { vazio: 'Nenhum aviso. ✓', max: 8 });
     const s = P.secao(c, `Quadro por posto — ${R.rotulo}`, 'Sem marca: e-GDV. † lançado pelo Administrativo. ‡ lançado no lugar do e-GDV. "—" sem lançamento.');
     const cab = [{ r: 'Indicador' }, { r: 'Unid.' }].concat(R.grupos.map(g => ({ r: g.rotulo, num: true })));
     const k = P.el('div', 'pn-cartao'); k.id = 'pn-vig-quadro';

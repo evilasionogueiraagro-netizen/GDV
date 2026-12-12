@@ -1,3 +1,4 @@
+const { abrirAba, listarAbas } = require('./lib/painel-nav');
 const amb = require('./lib/amb');
 const Login = require('./lib/login');
 // Acessos com matrícula e senha (a antiga aba Servidores, com códigos de ativação, saiu): lista de usuários e aparelhos (sessões),
@@ -88,14 +89,14 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     await p.goto(o.url || PAINEL); return p;
   }
   const esperarDados = p => p.waitForSelector('#pn-conteudo .pn-kpi', { timeout: 20000 }).then(() => p.waitForTimeout(300));
-  const aba = async (p, id) => { await p.click(`.pn-aba[data-aba=${id}]`); await p.waitForFunction(i => document.querySelector(`.pn-aba[data-aba=${i}]`).getAttribute('aria-selected') === 'true', id); await p.waitForTimeout(300); };
+  const aba = async (p, id) => { await abrirAba(p, id); await p.waitForTimeout(300); };
   const linhas = p => p.$$eval('#pn-us-lista tbody tr', trs => trs.map(t => t.textContent.replace(/\s+/g, ' ')));
   const trDe = m => `#pn-us-lista tbody tr:has-text("${m}")`;
   const semRolagem = p => p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
 
   const p = await abrir({ ls: Login.lsPainel(GER) });
   await esperarDados(p);
-  const abas = await p.$$eval('.pn-aba', a => a.map(x => x.dataset.aba));
+  const abas = await listarAbas(p);
   ok(abas.includes('usuarios') && !abas.includes('acessos'), 'gerência vê a aba Usuários (e não há mais a aba Servidores)', abas);
   await aba(p, 'usuarios'); await p.waitForSelector('#pn-us-lista table', { timeout: 20000 });
   let R = await linhas(p);
@@ -128,7 +129,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   console.log('6. Visitante (só Painel): sem a aba Usuários');
   const pv = await abrir({ ls: Login.lsPainel(VIS) });
   await esperarDados(pv);
-  const abasV = await pv.$$eval('.pn-aba', a => a.map(x => x.dataset.aba));
+  const abasV = await listarAbas(pv);
   ok(!abasV.includes('usuarios') && !abasV.includes('publico') && abasV.includes('geral'), 'só leitura: não vê Usuários nem Dashboard público', abasV);
   ok(!(await pv.$('#pn-us')), 'o bloco Usuários nem existe na página');
 

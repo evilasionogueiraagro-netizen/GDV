@@ -1,3 +1,4 @@
+const { abrirAba } = require('./lib/painel-nav');
 const amb = require('./lib/amb');
 // Portal do Administrativo (web/administrativo/ + actions adm* do Code.gs real via fakegas), com matrícula e senha (permissão
 // `administracao`, token em `sessao`): entrada com `entrar` (aplicativo administracao), senha errada, bloqueio após 10 recusas, conta só
@@ -211,7 +212,7 @@ const SRV = 'Servidora Diarista Secreta';      // nome de servidor das diárias:
     await c.addInitScript(([ls, url]) => { if (!sessionStorage.getItem('__i')) { sessionStorage.setItem('__i', 1); localStorage.setItem('gdv.url', url); for (const [k, v] of Object.entries(ls)) localStorage.setItem(k, v); } }, [LOGIN.lsPainel(GER), amb.API_URL]);
     await c.route('https://tile.openstreetmap.org/**', rt => rt.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64') }));
     const x = await c.newPage(); x.on('dialog', d => d.accept()); await x.goto(amb.PAINEL); await x.waitForSelector('#pn-conteudo .pn-kpi', { timeout: 30000 }); return x; });
-  await pp.click('.pn-aba[data-aba=convenios]'); await pp.waitForSelector('.pn-conv-etapa', { timeout: 30000 });
+  await abrirAba(pp, 'convenios'); await pp.waitForSelector('.pn-conv-etapa', { timeout: 30000 });
   await pp.click('[data-conv=visao][data-v=lanc]'); await pp.waitForSelector('#pn-conv-portal');
   ok(!(await pp.$('#pn-conv-lanc-form')) && /Lançado pelo Administrativo/.test(await pp.textContent('#pn-conv-visao')), 'painel → Lançamentos: sem formulário, aviso com link para o portal e quem lançou');
   await pp.click('[data-conv=visao][data-v=fin]'); await pp.waitForSelector('#pn-conv-portal');

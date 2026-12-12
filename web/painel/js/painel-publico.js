@@ -97,7 +97,7 @@
         </section>
       </div>
       <div class="pn-cartao pn-pub-rodape">
-        <button type="submit" class="pn-btn pn-btn-prim" id="pn-pub-salvar">Salvar</button>
+        <button type="submit" class="pn-btn pn-btn-prim" id="pn-pub-salvar">${icone('salvar', { tamanho: 15 })} Salvar</button>
         <span class="pn-pub-msg${E.msgCls ? ' ' + E.msgCls : ''}" id="pn-pub-msg" role="status">${esc(E.msg)}</span>
         <span class="pn-sub" id="pn-pub-quem">${c.atualizadoEm ? `Salvo por ${esc(c.atualizadoPor || '—')} em ${esc(fmt.dataHora(c.atualizadoEm))}` : 'Ainda não configurado (padrão: desligado).'}</span>
       </div>

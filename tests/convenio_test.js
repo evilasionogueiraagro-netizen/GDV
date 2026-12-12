@@ -1,3 +1,4 @@
+const { abrirAba } = require('./lib/painel-nav');
 const amb = require('./lib/amb');
 const U = require('./lib/usuarios');
 // Convênios (aba "Convênios" do painel + actions painelConv* do Code.gs real via fakegas): Convênio SUASA nº 991272/2025 – MAPA/ADAF.
@@ -154,8 +155,8 @@ const NOVO = visitaId => ({ visitaId, programaVisita: 'Monilíase do Cacaueiro e
   }
   const semRolagem = p => p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
   const p = await abrir();
+  await abrirAba(p, 'convenios');
   ok(await p.isVisible('.pn-aba[data-aba=convenios]'), 'aba "Convênios" no painel do administrador');
-  await p.click('.pn-aba[data-aba=convenios]');
   await p.waitForSelector('.pn-conv-etapa', { timeout: 20000 });
   ok(await p.isHidden('.pn-filtros'), 'aba sem filtros de período (independe do período carregado)');
   ok(await p.inputValue('#pn-conv-mes') === new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 7) || await p.inputValue('#pn-conv-mes') === '2027-04', 'mês de referência padrão = mês corrente', await p.inputValue('#pn-conv-mes'));
@@ -425,7 +426,7 @@ print(json.dumps({'nomes':nomes,'tabelas':x.count('<w:tbl>'),'bordas':x.count('w
   console.log('7. Celular (390 px), claro e escuro');
   for (const [tema, esquema] of [['claro', 'light'], ['escuro', 'dark']]) {
     const pc = await abrir({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: esquema });
-    await pc.click('.pn-aba[data-aba=convenios]'); await pc.waitForSelector('.pn-conv-etapa', { timeout: 20000 });
+    await abrirAba(pc, 'convenios'); await pc.waitForSelector('.pn-conv-etapa', { timeout: 20000 });
     await pc.selectOption('#pn-conv-mes', '2026-09');
     await pc.waitForFunction(() => Painel.aba('convenios').estado().R && Painel.aba('convenios').estado().R.mes === '2026-09', null, { timeout: 20000 });
     await pc.click('.pn-conv-etapa[data-etapa="1.10"] summary'); await pc.waitForSelector('.pn-conv-etapa[data-etapa="1.10"] canvas');
@@ -444,7 +445,7 @@ print(json.dumps({'nomes':nomes,'tabelas':x.count('<w:tbl>'),'bordas':x.count('w
     await pc.context().close();
   }
   const pe = await abrir({ colorScheme: 'dark' });
-  await pe.click('.pn-aba[data-aba=convenios]'); await pe.waitForSelector('.pn-conv-etapa', { timeout: 20000 });
+  await abrirAba(pe, 'convenios'); await pe.waitForSelector('.pn-conv-etapa', { timeout: 20000 });
   await pe.selectOption('#pn-conv-mes', '2026-09'); await pe.waitForFunction(() => Painel.aba('convenios').estado().R.mes === '2026-09', null, { timeout: 20000 });
   await pe.click('.pn-conv-etapa[data-etapa="1.4"] summary'); await pe.waitForSelector('.pn-conv-etapa[data-etapa="1.4"] canvas');
   await shot(pe, 'metas_escuro');

@@ -34,19 +34,19 @@ const CI = !!process.env.CI;
 // Teste novo sem entrada aqui conta como 60 s.
 const PESO = {
   acessos_test: 8, adm_test: 5, adm_filtro_escalas_test: 3, desempenho_server_test: 3, pc_troca_login_test: 9, aparelho_compartilhado_test: 2, arquivo_test: 2, auto_infracao_test: 8,
-  bgsync_test: 5, bva_ponto_test: 3, bvas_test: 4, cargo_outro_test: 2, colunas_dup_test: 1, colunas_test: 1,
-  convenio_test: 23, convfin_test: 8, design_test: 1, docs_sistema_test: 1, docs_tamanho_test: 1,
-  dois_aparelhos_test: 6, e2e: 7, educacao_test: 9, encerrar_test: 9, escala_turno_test: 4, escalas_test: 9,
-  gps_pedidos_test: 7, historico_recuperar_test: 4, impressao_celular_test: 8, inicio_test: 2, install_check: 6,
+  bgsync_test: 5, bva_ponto_test: 5, bvas_test: 4, cargo_outro_test: 2, colunas_dup_test: 1, colunas_test: 1,
+  convenio_test: 23, convfin_test: 8, dados_servidor_test: 6, design_test: 1, docs_sistema_test: 1, docs_tamanho_test: 1,
+  dois_aparelhos_test: 6, e2e: 7, educacao_origem_test: 2, educacao_test: 9, encerrar_test: 14, escala_turno_test: 4, escalas_test: 9,
+  gps_pedidos_test: 7, historico_recuperar_test: 4, impressao_celular_test: 8, inicio_test: 2, injecao_todas_acoes_test: 4, install_check: 6,
   invasao_test: 2, invasao_xss_test: 5, letra_turno_test: 1, login_campo_test: 7, login_painel_test: 7,
-  manual_prints_test: 17, migra_db: 6, nomes_painel_test: 3, ordem_arquivos_test: 1, painel_test: 12,
+  manual_prints_test: 17, manual_topo_test: 2, mesmo_login_test: 5, migra_db: 6, nomes_painel_test: 3, ordem_arquivos_test: 1, painel_test: 12,
   pareamento_test: 9, pce_antigo_test: 14, pce_banco_test: 3, pce_busca_test: 8, pce_cadastros_test: 7,
-  pce_campo_test: 8, pce_catalogo_test: 5, pce_citros_test: 5, pce_e2e: 8, pce_fichas_test: 55, pce_gerenciar_server_test: 1, pce_gerenciar_test: 6,
+  pce_campo_test: 8, pce_catalogo_test: 5, pce_citros_test: 5, pce_e2e: 8, pce_excluir_produtor_test: 3, pce_fichas_test: 55, pce_gerenciar_server_test: 1, pce_gerenciar_test: 6,
   pce_hospedeiros_test: 2, pce_laudo_test: 3, pce_legislacao_test: 3, pce_moniliase_test: 10,
   pce_naoassina_test: 4, pce_opcionais_test: 6, pce_server_test: 1, pce_visita_test: 5, pce_visitas_test: 1,
-  permissoes_campo_test: 8, permissoes_test: 5, placa_tf_test: 9, plantao_test: 2, proprio_test: 3,
+  permissoes_campo_test: 8, permissoes_test: 5, placa_tf_test: 9, planilha_gravacao_estatica_test: 1, plantao_test: 2, proprio_test: 3,
   publico_test: 10, reincidencia_test: 1, relatorio_equipe_test: 3, relgdv_test: 27, responsivo_test: 2,
-  rolagem_test: 1, rotinas_test: 8, sem_emoji_test: 1, semplaca_test: 8, server_painel_test: 1, sinal_test: 9,
+  rolagem_test: 1, rotinas_test: 8, sem_emoji_test: 1, semplaca_test: 8, server_painel_test: 1, sinal_test: 13, sync_cache_test: 4,
   tabatinga_test: 9, termo_aeroporto_test: 6, tf_alerta_test: 16, tf_anexos_test: 11, tf_barreira_turno_test: 5, tf_e2e: 10,
   tf_modelos_test: 2, tf_paginas: 4, tf_papel_test: 3, tf_server_test: 1, tf_textos_test: 14,
   turno_cancelar_test: 4, turno_papel_test: 5, tv_test: 15, usuarios_server_test: 1, vigifito_test: 30
@@ -101,16 +101,16 @@ function testesMudados() {
       if (todos.includes(n)) sel.add(n);
       if (/^tests\/(fakegas|lib\/)/.test(f)) return todos;
     }
-    if (/web\/js\/(campo|pce|pce-cadastros|moniliase|pce-visita|citros)|apps-script\/pce/.test(f)) add(['pce_e2e', 'pce_busca_test', 'pce_campo_test', 'pce_cadastros_test', 'pce_visita_test', 'pce_server_test', 'pce_visitas_test']);
+    if (/web\/js\/(campo|pce|pce-cadastros|pce-visita|citros)|apps-script\/pce/.test(f)) add(['pce_e2e', 'pce_busca_test', 'pce_campo_test', 'pce_cadastros_test', 'pce_visita_test', 'pce_server_test', 'pce_visitas_test', 'pce_excluir_produtor_test']);
     if (/web\/js\/tf|apps-script\/tf/.test(f)) add(['tf_e2e', 'tf_server_test', 'tf_anexos_test', 'tf_alerta_test', 'tf_papel_test', 'tf_modelos_test', 'tf_textos_test']);
-    if (/web\/js\/educacao|apps-script\/educacao/.test(f)) add(['educacao_test']);
+    if (/web\/js\/educacao|apps-script\/educacao/.test(f)) add(['educacao_test', 'educacao_origem_test']);
     if (/web\/js\/escala|apps-script\/escalas|relatorio-equipe/.test(f)) add(['escalas_test', 'escala_turno_test', 'relatorio_equipe_test']);
-    if (/web\/js\/(app|sync|envio|store|login)/.test(f)) add(['e2e', 'bgsync_test', 'login_campo_test', 'permissoes_campo_test', 'rolagem_test']);
-    if (/web\/painel\//.test(f)) add(['painel_test', 'login_painel_test', 'tv_test', 'nomes_painel_test']);
+    if (/web\/js\/(app|sync|envio|store|login)/.test(f)) add(['e2e', 'bgsync_test', 'login_campo_test', 'permissoes_campo_test', 'rolagem_test', 'dados_servidor_test', 'manual_topo_test', 'mesmo_login_test', 'sync_cache_test']);
+    if (/web\/painel\//.test(f)) add(['painel_test', 'login_painel_test', 'tv_test', 'nomes_painel_test', 'injecao_todas_acoes_test']);
     if (/web\/administrativo\//.test(f)) add(['adm_test', 'convenio_test', 'convfin_test', 'vigifito_test']);
     if (/web\/dashboard\//.test(f)) add(['publico_test']);
     if (/web\/documentos\//.test(f)) add(['pce_fichas_test', 'tf_paginas', 'auto_infracao_test', 'impressao_celular_test', 'termo_aeroporto_test']);
-    if (/apps-script\/(Code|acessos|usuarios)/.test(f)) add(['usuarios_server_test', 'invasao_test', 'permissoes_test', 'server_painel_test']);
+    if (/apps-script\/(Code|acessos|usuarios|planilha)/.test(f)) add(['usuarios_server_test', 'invasao_test', 'permissoes_test', 'server_painel_test', 'injecao_todas_acoes_test', 'planilha_gravacao_estatica_test']);
   }
   return todos.filter(t => sel.has(t));
 }

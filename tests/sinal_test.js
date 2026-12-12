@@ -1,7 +1,8 @@
 const amb = require('./lib/amb');
 const U = require('./lib/usuarios');
+const { abrirAba } = require('./lib/painel-nav');
 // Sinal do aparelho (heartbeat) em toda sincronização, "ping" de erro, estado "Encerrado no celular, aguardando envio" no painel,
-// aba Servidores (último sinal / versão / pendentes / erro) e o status do encerramento no app (/ / + Tentar enviar agora).
+// sinal dos aparelhos em usuariosListar (aba Usuários) e o status do encerramento no app (+ Tentar enviar agora).
 const { chromium } = require('playwright-core');
 const { API, PAINEL: WEB, APP } = amb;
 const post = b => fetch(API + '/', { method: 'POST', body: JSON.stringify(b) }).then(r => r.json());
@@ -192,9 +193,9 @@ const editar = (aba, col, valor, onde) => fetch(`${API}/__editar?aba=${aba}&col=
   ok(await pn.inputValue('#pn-enc-fim') === fimCel && /Encerrado no celular \(/.test(await pn.textContent('#pn-encerrar .pn-dlg-rapidos')), 'Encerrar turno: sugere o horário do celular', await pn.inputValue('#pn-enc-fim'));
   await pn.click('#pn-enc-cancelar'); await pn.waitForSelector('#pn-encerrar', { state: 'detached' });
   // aba Barreiras
-  await pn.click('.pn-aba[data-aba=barreiras]'); await pn.waitForSelector('.pn-bar-vivo');
+  await abrirAba(pn, 'barreiras'); await pn.waitForSelector('.pn-bar-vivo');
   ok(/Encerrado no celular, aguardando envio/.test(await pn.textContent('.pn-bar-vivo')), 'aba Barreiras: estado na lista em andamento');
-  await pn.click('.pn-aba[data-aba=geral]'); await pn.waitForFunction(() => document.querySelector('.pn-aba[data-aba=geral]').getAttribute('aria-selected') === 'true');
+  await abrirAba(pn, 'geral');
 
   // o servidor volta: Tentar enviar agora → 
   console.log('4. Envio confirmado');

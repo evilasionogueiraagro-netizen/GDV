@@ -1,6 +1,7 @@
 const amb = require('./lib/amb');
 const sincronizar = require('./lib/sincronizar');
 const U = require('./lib/usuarios');
+const { abrirAba } = require('./lib/painel-nav');
 // "Encerrar turno" pela gerência: action painelEncerrarTurno (Code.gs real via fakegas), proteção contra reabertura no sync,
 // botão/diálogo no painel (Visão geral, aba Barreiras, celular; nunca no Modo TV) e o aviso no app do fiscal.
 const { chromium } = require('playwright-core');
@@ -143,7 +144,7 @@ const linhaTurno = async id => (await aba('Turnos')).find(t => t.id === id);
   ok(d0 && d0.enc && !d0.and && d0.min === esperado && dd.min === esperado && dd.sit === 'encerrada', `horas param de contar: duração fixa em ${esperado} min (início → fim informado)`, [d0, dd]);
   await p.screenshot({ path: DIR + 'encerrar_geral.png', fullPage: false });
   // aba Barreiras
-  await p.click('.pn-aba[data-aba=barreiras]'); await p.waitForFunction(() => document.querySelector('.pn-aba[data-aba=barreiras]').getAttribute('aria-selected') === 'true'); await assentar(p);
+  await abrirAba(p, 'barreiras'); await assentar(p);
   ok(await p.locator('.pn-bar-vivo .pn-vivo-item[data-turno=p3] [data-encerrar=p3]').count() === 1, 'aba Barreiras: botão "Encerrar turno" na lista em andamento');
   ok(await p.locator('.pn-bar-vivo [data-encerrar=p1]').count() === 0, 'aba Barreiras: p1 não está mais na lista');
   await p.click('.pn-bar-vivo [data-encerrar=p3]'); await p.waitForSelector('#pn-encerrar[open]');

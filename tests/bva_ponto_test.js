@@ -45,7 +45,7 @@ const hoje = new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10);
   ok(T2['tp-longe'] && T2['tp-longe'].lat === -3.119 && T2['tp-longe'].d > 10 && T2['tp-longe'].d < 12 && !T2['tp-longe'].cad, 'com GPS longe: no ponto da BVA, distância ~11 km', T2['tp-longe']);
   ok(T2['tp-perto'] && T2['tp-perto'].d < 0.2, 'com GPS perto: distância < 200 m', T2['tp-perto']);
   ok(T2['tp-movel'] && T2['tp-movel'].lat === -2.9 && T2['tp-movel'].d === null, 'volante: fica com o GPS do celular', T2['tp-movel']);
-  await G.click('.pn-aba[data-aba=barreiras]'); await G.waitForSelector('.pn-alertas-caixa .pn-alerta', { timeout: 15000 });
+  await abrirAba(G, 'barreiras'); await G.waitForSelector('.pn-alertas-caixa .pn-alerta', { timeout: 15000 });
   const al = (await G.textContent('.pn-alertas-caixa')).replace(/\s+/g, ' ');
   ok(/1 turno iniciado a mais de 2 km da BVA \(no período\)/.test(al) && /BVA - CEASA \(1[01],\d km/.test(al), 'alerta: turno aberto a mais de 2 km da BVA, com a distância', al.slice(0, 600));
   ok(/\d+ turnos? de BVA fixa sem GPS no ponto da BVA/.test(al) && !/sem coordenada GPS/.test(al), 'alerta informativo do turno sem GPS no ponto da BVA (não conta como "sem coordenada")', al.slice(0, 600));

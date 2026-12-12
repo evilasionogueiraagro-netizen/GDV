@@ -1,5 +1,6 @@
 const amb = require('./lib/amb');
 const U = require('./lib/usuarios');
+const { abrirAba } = require('./lib/painel-nav');
 // gdv:relogio dia=15 hora=10:00   (relatório mensal = mês anterior; nos dias 1–2 os dados do "mês seguinte" cairiam em hoje/ontem e no painel)
 // Rotinas automáticas: encerramento de turno esquecido (> 12 h), gatilhos, backup diário e relatório mensal.
 // Code.gs real via fakegas (ScriptApp/MailApp/DriveApp.getFileById/Session falsos) + painel e app do fiscal no navegador.
@@ -258,7 +259,7 @@ const AUTO = 'Automático (12 h)';
   const ub = (await post({ action: 'painelDados', key: ADM })).rotinas.ultimoBackup;
   const esperadoRod = `Último backup: ${diaM(ub).slice(8, 10)}/${diaM(ub).slice(5, 7)} ${hmM(ub)}`;
   ok(rod.includes(esperadoRod), 'rodapé: "Último backup: dd/mm hh:mm"', rod.slice(-80));
-  await p.click('.pn-aba[data-aba=barreiras]');
+  await abrirAba(p, 'barreiras');
   await p.waitForFunction(() => [...document.querySelectorAll('#pn-conteudo table tr')].some(tr => /Barreira Auto Encerrada/.test(tr.textContent)), null, { timeout: 10000 }).catch(() => {});
   const linhaC1 = await p.evaluate(() => [...document.querySelectorAll('#pn-conteudo table tr')].map(tr => tr.textContent).find(t => /Barreira Auto Encerrada/.test(t) && /\d\d:\d\d/.test(t)) || '');
   ok(/\(automático\)/.test(linhaC1) && !/gerência/.test(linhaC1), 'tabela de turnos: fim com "(automático)"', linhaC1.slice(0, 160));

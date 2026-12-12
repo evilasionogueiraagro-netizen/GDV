@@ -1,5 +1,7 @@
 const amb = require('./lib/amb');
 const U = require('./lib/usuarios');
+const { abrirAba } = require('./lib/painel-nav');
+// gdv:relogio dia=15 hora=15:00
 // Teste genérico A05 (injeção de fórmulas em todas as áreas de gravação + round-trip + limites de tamanho)
 // e verificação de XSS (PCE, Educação Sanitária e Painel). Code.gs real no fakegas + Playwright. Dados fictícios.
 const B = amb.API;
@@ -36,7 +38,7 @@ function celulaPerigosa(v) {
 }
 
 (async () => {
-  const hoje = new Date().toISOString().slice(0, 10);
+  const hoje = new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10);
   const ANO = Number(hoje.slice(0, 4));
   const agora = Date.now();
   const CPF = '52998224725';
@@ -193,10 +195,11 @@ function celulaPerigosa(v) {
     await page.fill('#pn-senha', gerente.senha);
     await page.click('#pn-entrar-senha');
     await page.waitForSelector('#pn-app:not([hidden])', { timeout: 15000 });
-    // abrir aba PCE no Painel
-    const abaPce = page.locator('#pn-abas button', { hasText: 'PCE' });
-    if (await abaPce.count()) await abaPce.click();
+    // abrir aba PCE no Painel (navegação pelas 4 pastas)
+    await abrirAba(page, 'pce');
     await page.waitForTimeout(500);
+    const pceAberta = await page.getAttribute('.pn-aba[data-aba=pce]', 'aria-selected');
+    ok(pceAberta === 'true', 'aba PCE aberta no Painel para conferência de XSS', pceAberta);
     const xssPainel = await page.evaluate(() => window.__xss || 0);
     ok(xssPainel === 0, 'Painel (Visão geral + PCE) não executou XSS', xssPainel);
   } finally {

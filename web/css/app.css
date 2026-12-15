@@ -151,8 +151,11 @@ nav button span { font-size:11px; line-height:1.1; } nav button.on { color:var(-
 .pce-res-cultura th { white-space:normal; font-weight:700; color:var(--ink); background:var(--sf2); border-top:2px solid var(--base); } .pce-res-cultura small { font-weight:400; color:var(--mut); }
 .pce-pdfs .botao { margin-top:8px; }
 
-.pce-arquivo { position:relative; flex-direction:row; align-items:center; justify-content:center; background:var(--sf); color:var(--link); border:2px dashed var(--marca2); border-radius:10px; padding:12px; font-size:15px; font-weight:600; cursor:pointer; }
+.pce-arquivo { position:relative; flex-direction:row; align-items:center; justify-content:center; gap:6px; background:var(--sf); color:var(--link); border:2px dashed var(--marca2); border-radius:10px; padding:12px; font-size:15px; font-weight:600; cursor:pointer; }
 .pce-arquivo input { position:absolute; width:1px; height:1px; opacity:0; }
+.pce-arquivo-grupo { display:flex; flex-direction:column; gap:8px; margin-bottom:8px; }
+.pce-arquivo-grupo .pce-arquivo { margin:0; }
+.pce-arquivo-sec { padding:8px 12px; font-size:13.5px; font-weight:500; border-width:1.5px; border-style:solid; border-color:var(--grade); color:var(--ink); background:var(--sf2); }
 .pce-fotos { display:grid; grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:8px; }
 .pce-foto { position:relative; aspect-ratio:1; border-radius:8px; overflow:hidden; background:var(--sf2); display:flex; align-items:center; justify-content:center; text-align:center; font-size:11px; color:var(--mut); }
 .pce-foto img { width:100%; height:100%; object-fit:cover; display:block; }

@@ -295,7 +295,7 @@ a obrigatoriedade da apresentação da documentação fitossanitária quando exi
       }
       const src = imgSegura(arquivos[ass[papel]]);
       if (src) { const im = d.createElement('img'); im.src = src; im.alt = 'Assinatura'; area.append(im); b.classList.add('assinada'); }
-      else if (ass[papel]) area.textContent = '(assinatura arquivada no Drive)';   // colhida em outro aparelho
+      else if (ass[papel]) area.textContent = '(assinatura arquivada no Drive — conecte à internet para baixar)';   // sem cópia local e sem internet
     });
   }
   /** Anexo fotográfico: folha(s) no fim, depois das vias, com as fotos em grade (2 por linha) e legenda nº/data. */
@@ -308,7 +308,7 @@ a obrigatoriedade da apresentação da documentação fitossanitária quando exi
     ids.forEach((fid, i) => {
       const fig = d.createElement('figure'), src = imgSegura(arquivos[fid]);
       if (src) { const im = d.createElement('img'); im.src = src; im.alt = 'Foto ' + (i + 1); fig.append(im); }
-      else { const sm = d.createElement('div'); sm.className = 'sem-foto'; sm.textContent = 'foto arquivada no Drive'; fig.append(sm); }
+      else { const sm = d.createElement('div'); sm.className = 'sem-foto'; sm.textContent = 'Foto arquivada no Drive — conecte à internet para baixar'; fig.append(sm); }
       const c = d.createElement('figcaption'); c.textContent = `Foto ${i + 1} de ${ids.length} — ${t.data ? dataBR(t.data) : ''}`; fig.append(c);
       grade.append(fig);
     });
@@ -431,7 +431,7 @@ a obrigatoriedade da apresentação da documentação fitossanitária quando exi
       const fig = d.createElement('figure'); fig.className = 'foto';
       const src = imgSegura(arquivos[id]);
       if (src) { const im = d.createElement('img'); im.src = src; im.alt = ''; fig.append(im); }
-      else { const s = d.createElement('div'); s.className = 'sem-foto'; s.textContent = 'foto arquivada no Drive'; fig.append(s); }
+      else { const s = d.createElement('div'); s.className = 'sem-foto'; s.textContent = 'Foto arquivada no Drive — conecte à internet para baixar'; fig.append(s); }
       const c = d.createElement('figcaption'); c.textContent = 'Foto ' + (i + 1); fig.append(c);
       alvo.append(fig);
     });
@@ -446,12 +446,13 @@ a obrigatoriedade da apresentação da documentação fitossanitária quando exi
         area.classList.add('doc');
         const src = imgSegura(arquivos[docId]);
         if (src) { const im = d.createElement('img'); im.src = src; im.alt = 'Foto com documento de identificação'; area.append(im); }
-        else area.textContent = '(foto arquivada no Drive)';
+        else area.textContent = '(foto arquivada no Drive — conecte à internet para baixar)';
         b.querySelector('.linha').textContent = 'Não assina: identificado(a) por foto com documento de identificação oficial';
         return;
       }
       const src = imgSegura(arquivos[ass[papel]]);
       if (src) { const im = d.createElement('img'); im.src = src; im.alt = ''; area.append(im); }
+      else if (ass[papel]) area.textContent = '(assinatura arquivada no Drive — conecte à internet para baixar)';
     });
   }
   const listaIds = v => { const a = jsonPce(v, []); return Array.isArray(a) ? a.filter(x => typeof x === 'string' && x) : []; };

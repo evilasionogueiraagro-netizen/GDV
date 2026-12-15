@@ -8,16 +8,66 @@ const Anexos = (() => {
   const idsArquivos = rec => new Set(rec ? [...lerJSON(rec.fotos, []), ...(Array.isArray(lerJSON(rec.documentos, null)) ? lerJSON(rec.documentos, []) : []),
     ...(Array.isArray(lerJSON(rec.pdfs, null)) ? lerJSON(rec.pdfs, []) : []),                      // TF digitado do papel: PDFs escaneados
     ...Object.values(lerJSON(rec.assinaturas, {}))].filter(x => typeof x === 'string' && x) : []);
+  /** Ids de imagens (fotos e assinaturas) ligadas a um registro — usadas na impressão e elegíveis para download do Drive. */
+  const idsImagens = rec => new Set(rec ? [...(Array.isArray(lerJSON(rec.fotos, null)) ? lerJSON(rec.fotos, []) : []),
+    ...Object.values(lerJSON(rec.assinaturas, {}))].filter(x => typeof x === 'string' && x) : []);
   /** Apaga do aparelho os arquivos ainda não enviados (os já enviados ficam: o Drive guarda para auditoria). */
   async function apagarSeNaoEnviado(ids) {
     const fora = [];
     for (const id of ids) { const a = await Store.obter('arquivos', id); if (a && !a.enviado) fora.push(id); }
     await Store.apagar('arquivos', fora);
   }
-  /** {id: arquivo} dos arquivos do registro que ainda estão no aparelho (para imprimir). */
-  async function arquivosPorId(rec) {
-    const m = {};
-    for (const id of idsArquivos(rec)) { const a = await Store.obter('arquivos', id); if (a) m[id] = a; }
+  const emVoo = new Map();
+  /**
+   * Baixa uma foto/assinatura do Drive quando ela não está no aparelho (ex.: limpeza do navegador ou outro aparelho)
+   * e guarda de volta no IndexedDB usando Store.mesclar (sem sobrescrever cópia local nem disputar com o envio).
+   * Deduplica chamadas simultâneas para o mesmo id e aplica tempo-limite sem travar o documento.
+   */
+  async function baixarDoDrive(id, limiteMs) {
+    if (!id) return null;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
+    if (typeof Sync === 'undefined' || !Sync.ativado || !Sync.ativado() || typeof Sync.baixarArquivo !== 'function') return null;
+    if (emVoo.has(id)) return emVoo.get(id);
+    const p = (async () => {
+      try {
+        const r = await Sync.baixarArquivo(id, limiteMs || 15000);
+        if (!r || !r.ok || typeof r.base64 !== 'string' || !r.base64 || !/^image\/(jpeg|png|webp|gif)$/i.test(r.mime || '')) return null;
+        const dados = `data:${r.mime};base64,${r.base64}`;
+        const baixado = {
+          id: r.id || id, dono: r.dono || '', donoId: r.donoId || '', tipo: r.tipo || 'foto', papel: r.papel || '',
+          mime: r.mime, dados, tamanho: Number(r.tamanho) || tamanhoDataURL(dados), criadoEm: Date.now(),
+          enviado: 1, url: r.url || '', driveId: r.driveId || '', rotulo: r.rotulo || ''
+        };
+        let resultado = baixado;
+        await Store.mesclar('arquivos', [baixado], (atual, novo) => {
+          if (atual && atual.dados) {
+            resultado = { ...atual, url: atual.url || novo.url, driveId: atual.driveId || novo.driveId };
+            return resultado;
+          }
+          resultado = { ...(atual || {}), ...novo, enviado: 1 };
+          return resultado;
+        });
+        if (Store.pedirPersistencia) Store.pedirPersistencia();
+        return resultado;
+      } catch (e) { return null; }
+    })();
+    emVoo.set(id, p);
+    try { return await p; } finally { emVoo.delete(id); }
+  }
+  /** {id: arquivo} dos arquivos do registro (para imprimir): lê do aparelho e, se faltar alguma foto/assinatura e houver internet, baixa do Drive e salva no aparelho. */
+  async function arquivosPorId(rec, opts) {
+    const m = {}, ids = [...idsArquivos(rec)], imgs = idsImagens(rec);
+    const locais = await Promise.all(ids.map(id => Store.obter('arquivos', id)));
+    const faltando = [];
+    ids.forEach((id, i) => {
+      const a = locais[i];
+      if (a) m[id] = a;
+      if (imgs.has(id) && (!a || (!a.dados && a.tipo !== 'documento'))) faltando.push(id);
+    });
+    if (faltando.length && !(opts && opts.soLocal)) {
+      const baixados = await Promise.all(faltando.map(id => baixarDoDrive(id, opts && opts.limiteMs)));
+      faltando.forEach((id, i) => { if (baixados[i]) m[id] = baixados[i]; });
+    }
     return m;
   }
   const tamanhoDataURL = d => Math.round((String(d).length - String(d).indexOf(',') - 1) * 3 / 4);
@@ -42,10 +92,21 @@ const Anexos = (() => {
     if (!el) return;
     const itens = await Promise.all(ids.map(id => Store.obter('arquivos', id)));
     if (!el.isConnected) return;
-    el.innerHTML = ids.length ? ids.map((id, i) => { const a = itens[i];
-      return `<div class="pce-foto" data-id="${escA(id)}">${a && a.dados ? `<img src="${escA(a.dados)}" alt="Foto ${i + 1}">` : '<span>foto arquivada no Drive</span>'}
-        <button type="button" class="pce-foto-del" ${attrs} data-id="${escA(id)}" aria-label="Remover foto ${i + 1}">${icone('fechar')}</button></div>`; }).join('')
-      : '<div class="dica" style="grid-column:1/-1">Nenhuma foto.</div>';
+    const desenhar = lista => {
+      el.innerHTML = ids.length ? ids.map((id, i) => { const a = lista[i];
+        return `<div class="pce-foto" data-id="${escA(id)}">${a && a.dados ? `<img src="${escA(a.dados)}" alt="Foto ${i + 1}">` : '<span>Foto no Drive (conecte à internet)</span>'}
+          <button type="button" class="pce-foto-del" ${attrs} data-id="${escA(id)}" aria-label="Remover foto ${i + 1}">${icone('fechar')}</button></div>`; }).join('')
+        : '<div class="dica" style="grid-column:1/-1">Nenhuma foto.</div>';
+    };
+    desenhar(itens);
+    const faltando = ids.map((id, i) => (!itens[i] || !itens[i].dados ? i : -1)).filter(i => i >= 0);
+    if (faltando.length) {
+      const baixados = await Promise.all(faltando.map(i => baixarDoDrive(ids[i])));
+      if (!el.isConnected) return;
+      let mudou = false;
+      faltando.forEach((idx, k) => { if (baixados[k]) { itens[idx] = baixados[k]; mudou = true; } });
+      if (mudou) desenhar(itens);
+    }
   }
 
   /**
@@ -83,5 +144,5 @@ const Anexos = (() => {
     return { mapa, novos };
   }
 
-  return { idsArquivos, apagarSeNaoEnviado, arquivosPorId, tamanhoDataURL, novoArquivo, reduzirFoto, miniaturas, ligarCanvas, limparCanvas, prepararAssinaturas };
+  return { idsArquivos, apagarSeNaoEnviado, baixarDoDrive, arquivosPorId, tamanhoDataURL, novoArquivo, reduzirFoto, miniaturas, ligarCanvas, limparCanvas, prepararAssinaturas };
 })();

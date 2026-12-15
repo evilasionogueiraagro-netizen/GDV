@@ -306,6 +306,7 @@ function atender_(e) {
     if (req.action === 'pceDocRegistrar') return json_(pceDocRegistrar_(req, usuario));
     if (req.action === 'pceBaixarMunicipio') return json_(lido_(req, pceBaixarMunicipio_(req, usuario)));
     if (req.action === 'arquivoEnviar') return json_(arquivoEnviar_(req, usuario));
+    if (req.action === 'arquivoBaixar') return json_(arquivoBaixar_(req, usuario));
     if (req.action === 'tfAndamento') return json_(tfAndamento_(req, usuario));
     if (req.action === 'tfIndiceReincidencia') return json_(tfIndiceReincidencia_(req));
     if (req.action === 'turnoConvidar') return json_(turnoConvidar_(req, usuario));

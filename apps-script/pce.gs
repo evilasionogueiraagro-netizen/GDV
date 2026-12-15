@@ -589,6 +589,31 @@ function arquivoEnviar_(req, usuario) {
   }
 }
 
+/**
+ * Baixa UMA foto ou assinatura do Drive pelo id (UUID v4 registrado na aba Arquivos) em base64 (sem o prefixo "data:").
+ * Usado pelo app quando a cópia local no aparelho não existe mais (limpeza do navegador, outro aparelho) e há internet,
+ * guardando de volta no IndexedDB para futuras reimpressões offline. Só entrega imagens (JPEG/PNG) com permissão do módulo.
+ */
+function arquivoBaixar_(req, usuario) {
+  const id = String(req.id || '');
+  if (!ARQ_RE_UUID.test(id)) throw new Error('Identificador de arquivo inválido.');
+  const reg = lerLeitura_('Arquivos').filter(function (r) { return r.id === id; })[0];
+  if (!reg || !reg.driveId) throw new Error('Arquivo não encontrado.');
+  const modulo = reg.dono === 'tfs' ? 'tf' : reg.dono === 'turnos' ? 'veiculos' : 'pce';
+  exigirModulo_(usuario, modulo);
+  if ((reg.tipo !== 'foto' && reg.tipo !== 'assinatura') || (reg.mime !== 'image/jpeg' && reg.mime !== 'image/png')) {
+    throw new Error('Somente fotos e assinaturas podem ser baixadas por esta ação.');
+  }
+  const arq = DriveApp.getFileById(reg.driveId);
+  if (arq.isTrashed && arq.isTrashed()) throw new Error('Arquivo removido do Drive.');
+  const bytes = arq.getBlob().getBytes();
+  return {
+    ok: true, id: reg.id, dono: reg.dono, donoId: reg.donoId, tipo: reg.tipo, papel: reg.papel || '',
+    mime: reg.mime, tamanho: bytes.length, driveId: reg.driveId, url: reg.url || '', rotulo: reg.rotulo || '',
+    base64: Utilities.base64Encode(bytes)
+  };
+}
+
 /* ---------- PCE: levantamento por praga/doença ----------
  * Coluna "pragas" (JSON [{praga, culturas:[{cultura, area, espLinha, espPlanta, espUnidade (m | cm; vazio = registro anterior), resultado, coleta, tipoMaterial, codigoAmostra, destinoAmostra, fotos}]}]),
  * resultado = detectada | nao_detectada | suspeita. Registro anterior (sem "pragas"): cada cultura da coluna "culturas" vira um item da praga

@@ -100,17 +100,26 @@ const TFUI = (() => {
   /* ---------- fotos e assinatura na tela (núcleo comum em anexos.js, o mesmo do PCE) ---------- */
   const MAX_FOTOS = T.maxFotos || 10;
   const PAPEIS = { fiscalizado: 'Fiscalizado', servidor: 'Servidor' };
-  async function adicionarFotos(input) {
+  let fotosFila = Promise.resolve();
+  function adicionarFotos(input) {
     const files = [...(input.files || [])], st = S; input.value = '';
-    for (const file of files) {
-      if (st.fotos.length >= MAX_FOTOS) { toast(`Limite de ${MAX_FOTOS} fotos por TF.`, true); break; }
-      if (!/^image\//.test(file.type || 'image/')) { toast(`"${file.name}" não é uma imagem.`, true); continue; }
-      let a; try { a = Anexos.novoArquivo('tfs', st.id, 'foto', '', 'image/jpeg', await Anexos.reduzirFoto(file, T.fotoLado || CONFIG.PCE.fotoLado, T.fotoQualidade || CONFIG.PCE.fotoQualidade)); }
-      catch (e) { toast(e.message, true); continue; }
-      if (S !== st) return;                                                      // o formulário foi fechado enquanto a foto era processada
-      await Store.gravar('arquivos', a); st.fotos.push(a.id);
-    }
-    await renderFotos(); salvarRascunho(0);                                       // grava já: as fotos novas ficam ligadas ao rascunho
+    if (!files.length || !st) return fotosFila;
+    fotosFila = fotosFila.catch(() => {}).then(async () => {
+      for (const file of files) {
+        if (S !== st) return;                                                    // o formulário foi fechado enquanto a foto era processada
+        if (st.fotos.length >= MAX_FOTOS) { toast(`Limite de ${MAX_FOTOS} fotos por TF.`, true); break; }
+        if (!/^image\//.test(file.type || 'image/')) { toast(`"${file.name}" não é uma imagem.`, true); continue; }
+        let a; try { a = Anexos.novoArquivo('tfs', st.id, 'foto', '', 'image/jpeg', await Anexos.reduzirFoto(file, T.fotoLado || CONFIG.PCE.fotoLado, T.fotoQualidade || CONFIG.PCE.fotoQualidade)); }
+        catch (e) { toast(e.message, true); continue; }
+        if (S !== st) return;
+        await Store.gravar('arquivos', a);
+        if (Store.pedirPersistencia) Store.pedirPersistencia();
+        st.fotos.push(a.id);
+      }
+      if (S !== st) return;
+      await renderFotos(); salvarRascunho(0);                                    // grava já: as fotos novas ficam ligadas ao rascunho
+    });
+    return fotosFila;
   }
   const renderFotos = () => S && !S.antigo && Anexos.miniaturas($('#tf-fotos-prev'), S.fotos, 'data-tf="delfoto"');
   /* PDF escaneado do TF do papel (mesmas regras do PCE: começa com %PDF-, até 10 MB, sobe ao Drive como "documento") */
@@ -298,8 +307,11 @@ const TFUI = (() => {
       <label class="pce-arquivo">${icone('anexo')} Anexar PDF<input type="file" id="tf-pdfs" accept="application/pdf,.pdf" multiple></label>
       <p class="dica" style="text-align:left">Até ${MAX_PDFS} PDFs, 10 MB cada. Vão para o Drive ao sincronizar; depois ficam só no Drive.</p>
       <div id="tf-pdfs-lista"></div></div>` : `<div class="card"><h3>${icone('camera')} Fotos (opcional)</h3>
-      <label class="pce-arquivo">${icone('camera')} Tirar foto / escolher da galeria<input type="file" id="tf-fotos" accept="image/*" multiple></label>
-      <p class="dica" style="text-align:left">Até ${MAX_FOTOS} fotos. Saem num anexo fotográfico no fim do PDF e vão para o Drive ao sincronizar.</p>
+      <div class="pce-arquivo-grupo">
+        <label class="pce-arquivo">${icone('camera')} Tirar foto<input type="file" id="tf-fotos-cam" accept="image/*" capture="environment"></label>
+        <label class="pce-arquivo pce-arquivo-sec">${icone('anexo')} Escolher da galeria<input type="file" id="tf-fotos" accept="image/*" multiple></label>
+      </div>
+      <p class="dica" style="text-align:left">Até ${MAX_FOTOS} fotos. Ficam salvas no aparelho (offline), saem no fim do PDF e sobem ao Drive ao sincronizar.</p>
       <div id="tf-fotos-prev" class="pce-fotos"></div></div>
     ${assCardHTML(S)}`}
 
@@ -437,7 +449,7 @@ const TFUI = (() => {
       if (e.target.id === 'tf-pdfs') return adicionarPDFs(e.target);
       if (e.target.name === 'tf-proc') { aplicarModelo(e.target.value); if (!S.antigo) mudouAndamento(); }
       if (e.target.id === 'tf-doc') { e.target.value = fmtDoc(digitos(e.target.value)); }
-      if (e.target.id === 'tf-fotos') return adicionarFotos(e.target);
+      if (e.target.id === 'tf-fotos' || e.target.id === 'tf-fotos-cam') return adicionarFotos(e.target);
       if (e.target.id === 'tf-recusa') { S.recusa = e.target.checked; if (S.recusa) delete S.assNovas.fiscalizado; await desenharAss(S); }
       if (e.target.id === 'tf-auto' && S && !S.antigo) abrirAuto(e.target.checked);
       salvarRascunho();
@@ -662,6 +674,7 @@ const TFUI = (() => {
   }
 
   async function gerar() {
+    await fotosFila.catch(() => {});                                             // garante que fotos recém-tiradas terminaram de gravar no aparelho
     completarTextos();
     const D = coletar(), a = anoAtual(), bar = (await barreiras()).find(x => x.id === D.barreira), doc = digitos(D.doc);
     if (!bar || !S) return toast('Escolha a barreira.', true);

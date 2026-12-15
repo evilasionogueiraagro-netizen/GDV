@@ -163,13 +163,17 @@ const TFUI = (() => {
   }
   /** Cartão das assinaturas: no formulário (st = S) e na tela do TF gerado (st = estado do TF salvo). */
   // assinatura na tela desligada (CONFIG.assinaturaNaTela): fica só a marcação da recusa, que o TF impresso registra
+  // TF já enviado à planilha (st.travado): assinaturas e recusa só aparecem, não mudam (o que está na planilha é o que vale)
+  const TRAVADO_MSG = 'TF já enviado: não pode ser alterado.';
+  const avisoTravado = st => st.travado ? `<div class="tf-novo" id="tf-travado">${icone('proibido')} ${TRAVADO_MSG} Só o cancelamento continua possível.</div>` : '';
+  const recusaHTML = st => `<label class="chk"><input type="checkbox" id="tf-recusa" ${st.recusa ? 'checked' : ''}${st.travado ? ' disabled' : ''}> Fiscalizado se recusou a assinar</label>`;
   const assCardHTML = st => !CONFIG.assinaturaNaTela ? `<div class="card" id="tf-ass-card"><h3>${icone('assinatura')} Assinaturas</h3>
       <p class="dica" style="text-align:left">As assinaturas são feitas no papel: o TF sai com as linhas em branco.</p>
-      <label class="chk"><input type="checkbox" id="tf-recusa" ${st.recusa ? 'checked' : ''}> Fiscalizado se recusou a assinar</label></div>`
+      ${avisoTravado(st)}${recusaHTML(st)}</div>`
     : `<div class="card" id="tf-ass-card"><h3>${icone('assinatura')} Assinaturas (opcional)</h3>
-      <p class="dica" style="text-align:left">Assine na tela, se quiser. Sem assinatura na tela, o TF sai com a linha em branco para assinar no papel.</p>
+      ${st.travado ? avisoTravado(st) : '<p class="dica" style="text-align:left">Assine na tela, se quiser. Sem assinatura na tela, o TF sai com a linha em branco para assinar no papel.</p>'}
       ${Object.keys(PAPEIS).map(p => `<div class="tf-ass" id="tf-ass-${p}"></div>`).join('')}
-      <label class="chk"><input type="checkbox" id="tf-recusa" ${st.recusa ? 'checked' : ''}> Fiscalizado se recusou a assinar</label></div>`;
+      ${recusaHTML(st)}</div>`;
   async function desenharAss(st) {
     for (const p of Object.keys(PAPEIS)) {
       const el = $('#tf-ass-' + p); if (!el) continue;
@@ -177,8 +181,8 @@ const TFUI = (() => {
       el.innerHTML = `<div class="pce-ass-topo"><span>${PAPEIS[p]}</span></div>
         ${recusou ? '<div class="tf-novo">Recusou-se a assinar: o TF registra a recusa no lugar da assinatura.</div>'
           : `${src ? `<img class="tf-ass-img" src="${esc(src)}" alt="Assinatura: ${PAPEIS[p]}">` : '<div class="dica" style="text-align:left">Sem assinatura na tela (linha em branco no papel).</div>'}
-        <div class="duas"><button type="button" class="botao sec" data-tf="assinar" data-papel="${p}">${icone('assinatura')} ${src ? 'Assinar de novo' : 'Assinar na tela'}</button>
-        ${src ? `<button type="button" class="botao sec" data-tf="delass" data-papel="${p}">Remover</button>` : ''}</div>`}`;
+        ${st.travado ? '' : `<div class="duas"><button type="button" class="botao sec" data-tf="assinar" data-papel="${p}">${icone('assinatura')} ${src ? 'Assinar de novo' : 'Assinar na tela'}</button>
+        ${src ? `<button type="button" class="botao sec" data-tf="delass" data-papel="${p}">Remover</button>` : ''}</div>`}`}`;
     }
   }
   /** Janela com o canvas: devolve a assinatura (dataURL PNG) ou null (cancelado). */
@@ -807,7 +811,7 @@ const TFUI = (() => {
   let PR = null;                                                                   // TF aberto na tela de detalhes: { id, ass, assNovas, recusa }
   async function pronto(id) {
     const t = await Store.obter('tfs', id); if (!t || !(await Sync.visiveis('tfs', [t])).length) return go('tf');   // TF de outro login: não abre
-    PR = { id: t.id, ass: lerJSON(t.assinaturas, {}) || {}, assNovas: {}, recusa: Number(t.recusaAssinatura) === 1 };
+    PR = { id: t.id, ass: lerJSON(t.assinaturas, {}) || {}, assNovas: {}, recusa: Number(t.recusaAssinatura) === 1, travado: !t.pendente };   // enviado: não muda mais
     const nF = (lerJSON(t.fotos, []) || []).length, pap = Number(t.registroAntigo) === 1, pdfs = pap ? lerJSON(t.pdfs, []) || [] : [];
     view(`<div class="card"><h3>${icone('ok')} ${pap ? 'TF do papel gravado' : 'TF gerado'}</h3><div class="tf-num"><b>${esc(t.numeroTxt)}</b></div>
       <p>${esc(t.nome)} · ${esc(fmtDoc(t.doc))}</p><p>${dBR(t.data)} ${esc(t.hora)}${t.placa ? ' · ' + esc(t.placa) : ''}${t.embarcacao ? ' · ' + esc(t.embarcacao) : ''}</p>
@@ -832,6 +836,7 @@ const TFUI = (() => {
   /** Tela de detalhes: grava na hora a assinatura (img = dataURL; null = remover) e/ou a recusa; o TF volta a ficar pendente e sobe. */
   async function gravarAssinatura(st, papel, img, recusa) {
     const t = await Store.obter('tfs', st.id); if (!t || t.cancelado) return;
+    if (!t.pendente) { st.travado = true; if (PR === st) await desenharAss(st); return toast(TRAVADO_MSG, true); }   // já na planilha: o servidor também recusa
     const ass = lerJSON(t.assinaturas, {}) || {}, antigo = ass[papel];
     if (img) { const a = Anexos.novoArquivo('tfs', t.id, 'assinatura', papel, 'image/png', img); await Store.gravar('arquivos', a); ass[papel] = a.id; }
     else delete ass[papel];

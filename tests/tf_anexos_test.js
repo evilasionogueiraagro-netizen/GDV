@@ -119,20 +119,22 @@ r = pypdf.PdfReader(sys.argv[1])
 print(json.dumps([[('Testemunha' in pg.extract_text()), ('Anexo fotogr' in pg.extract_text())] for pg in r.pages]))`, amb.saida('tf_anexos.pdf')]).toString()); } catch (e) { console.log('   (pypdf indisponível: ' + e.message.split('\n')[0] + ')'); }
     if (pags) ok(pags.length === 3 && pags[0][0] && pags[1][0] && !pags[2][0] && pags[2][1], 'PDF: via 1 e via 2 numa folha cada (com testemunhas) + anexo na 3ª folha: ' + JSON.stringify(pags)); }
 
-  console.log('C) recusa de assinatura e assinatura na tela de detalhes (depois de gerar)');
+  console.log('C) recusa de assinatura; depois de gerado (já na planilha) o TF não muda mais: assinatura só no formulário');
   await A.click('[data-tf=novo]'); await A.waitForSelector('#tfForm'); await A.waitForFunction(() => document.querySelector('#tf-numero b'));
   await preencher(A, { doc: '111.444.777-35', nome: 'Maria Souza', proc: 'liberacao', produto: 'CAJU' });
   await A.check('#tf-recusa'); await A.waitForTimeout(300);
   ok(await A.locator('[data-tf=assinar][data-papel=fiscalizado]').count() === 0 && /Recusou-se a assinar/.test(await A.textContent('#tf-ass-fiscalizado')), 'com a recusa marcada, o fiscalizado não assina na tela');
+  await assinar(A, 'servidor');
   await gerar(A);
-  ok(await A.locator('#tf-ass-card').count() === 1 && await A.locator('[data-tf=assinar][data-papel=servidor]').count() === 1, 'tela do TF gerado: assinaturas antes de imprimir');
-  await assinar(A, 'servidor'); await A.waitForFunction(() => document.querySelectorAll('#tf-ass-card .tf-ass-img').length === 1);
+  ok(await A.locator('#tf-ass-card').count() === 1 && await A.locator('#tf-ass-card .tf-ass-img').count() === 1 && await A.locator('[data-tf=assinar], [data-tf=delass]').count() === 0
+    && await A.locator('#tf-recusa').isDisabled() && /TF já enviado: não pode ser alterado/.test(await A.textContent('#tf-travado')),
+    'tela do TF gerado (já na planilha): mostra a assinatura, sem "Assinar"/"Remover", recusa travada e o aviso "TF já enviado: não pode ser alterado"');
   const pr2 = await imprimir(A);
-  ok(pr2.paginas === 2 && pr2.assImgs === 2 && (pr2.texto.match(/Recusou-se a assinar/g) || []).length === 2 && pr2.texto.includes('Atestado por Pessoa Ficticia Alfa'), 'PDF: "Recusou-se a assinar" + servidor e hora no lugar da assinatura do fiscalizado (2 vias) e a assinatura do servidor feita depois');
+  ok(pr2.paginas === 2 && pr2.assImgs === 2 && (pr2.texto.match(/Recusou-se a assinar/g) || []).length === 2 && pr2.texto.includes('Atestado por Pessoa Ficticia Alfa'), 'PDF: "Recusou-se a assinar" + servidor e hora no lugar da assinatura do fiscalizado (2 vias) e a assinatura do servidor');
   await sync(A);
   const t2 = (await tfsPlanilha()).find(t => t.doc === '11144477735');
-  ok(t2 && t2.recusaAssinatura === 1 && json(t2.assinaturas, {}).servidor && !json(t2.assinaturas, {}).fiscalizado, 'planilha: recusaAssinatura = 1 e a assinatura do servidor (feita na tela de detalhes) chegou');
-  ok((await get('/__drive')).arquivos.filter(x => x.caminho === `GDV - Arquivos/TF/${ANO}`).length === 5, 'assinatura feita depois também foi para o Drive');
+  ok(t2 && t2.recusaAssinatura === 1 && json(t2.assinaturas, {}).servidor && !json(t2.assinaturas, {}).fiscalizado, 'planilha: recusaAssinatura = 1 e a assinatura do servidor chegou');
+  ok((await get('/__drive')).arquivos.filter(x => x.caminho === `GDV - Arquivos/TF/${ANO}`).length === 5, 'assinatura do servidor também foi para o Drive');
   // sem foto: o PDF não ganha anexo
   ok(!/Anexo fotográfico/.test(pr2.texto), 'TF sem fotos: sem folha de anexo');
 

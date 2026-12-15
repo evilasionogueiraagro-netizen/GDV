@@ -625,7 +625,7 @@ const PCEVisita = (() => {
   const frutoDe = fid => CA().frutosDe(V.p).find(f => f.id === fid) || null;
   const salvarRascunho = (atraso = 400) => {
     clearTimeout(tV); const st = V; if (!st || !st.vivo) return;
-    tV = setTimeout(() => { if (V === st && st.vivo) { const { p, pe, serv, vivo, salvando, ...resto } = st; Store.setMeta(RV, { ...resto, em: Date.now() }); } }, atraso);
+    tV = setTimeout(() => { if (V === st && st.vivo) { const { p, pe, serv, vivo, salvando, fotosFila, ...resto } = st; Store.setMeta(RV, { ...resto, em: Date.now() }); } }, atraso);
   };
   /** Pragas que o fruto avalia: as do catálogo para a cultura dele (família e hospedeiros) e as que o fiscal acrescentou. */
   function pragasDoFruto(fid) {
@@ -1043,7 +1043,7 @@ const PCEVisita = (() => {
       col.forEach(fid => { st.colheitaIds[fid] = st.colheitaIds[fid] || Store.novoId(); });
       if (!st.assMapa) { const { mapa, novos } = Anexos.prepararAssinaturas({ ass: st.ass, assNovas: st.assNovas, dono: 'termosPce', id: st.id }); await Store.gravarVarios('arquivos', novos); st.assMapa = mapa; }
       const ctx = { mapa: st.assMapa };
-      await Store.setMeta(RV, { ...(({ p, pe, serv, vivo, salvando, ...r }) => r)(st), em: Date.now() });           // ids dos Termos guardados: repetir não cria outro
+      await Store.setMeta(RV, { ...(({ p, pe, serv, vivo, salvando, fotosFila, ...r }) => r)(st), em: Date.now() });           // ids dos Termos guardados: repetir não cria outro
       const avisos = [];
       for (const pg of pgs) {
         const rec = montarTermo(pg, ctx);

@@ -216,6 +216,106 @@ print(json.dumps([[('Testemunha' in pg.extract_text()), ('Anexo fotogr' in pg.ex
   for (let i = 0; i < 70 && !bloqueou; i++) { const r = await post({ action: 'tfVerificar', id: 'nao-existe-' + i }); if (!r.ok && /Muitas consultas/.test(r.erro)) bloqueou = i + 1; }
   ok(bloqueou >= 29 && bloqueou <= 61, `tfVerificar: depois de 30 consultas inválidas no minuto (somando a do item E), recusa ("Muitas consultas") — bloqueou na ${bloqueou}ª`);
 
+  console.log('I) recuperação de fotos/assinaturas do Drive, botão câmera direto e casos de corrida');
+  // 1) Botão Tirar foto (capture="environment") + Escolher da galeria (multiple sem capture)
+  await irTF(A); await novoTF(A);
+  const camInfo = await A.evaluate(() => {
+    const cam = document.querySelector('#tf-fotos-cam'), gal = document.querySelector('#tf-fotos');
+    return { camCap: cam && cam.getAttribute('capture'), camMult: !!(cam && cam.multiple), galCap: gal && gal.getAttribute('capture'), galMult: !!(gal && gal.multiple) };
+  });
+  ok(camInfo.camCap === 'environment' && !camInfo.camMult && !camInfo.galCap && camInfo.galMult,
+    'TF tem botão Tirar foto (capture="environment", 1 por vez) e Escolher da galeria (multiple, sem capture): ' + JSON.stringify(camInfo));
+  // Tocar em Tirar foto várias vezes seguidas: fila grava todas sem perda
+  const imgC1 = await imagem(A, 600, 400, '#c33'), imgC2 = await imagem(A, 600, 400, '#3c3');
+  await Promise.all([
+    A.setInputFiles('#tf-fotos-cam', { name: 'cam1.jpg', mimeType: 'image/jpeg', buffer: imgC1 }),
+    A.setInputFiles('#tf-fotos-cam', { name: 'cam2.jpg', mimeType: 'image/jpeg', buffer: imgC2 })
+  ]);
+  await A.waitForFunction(() => document.querySelectorAll('#tf-fotos-prev .pce-foto img').length === 2, null, { timeout: 10000 });
+  ok(await A.locator('#tf-fotos-prev .pce-foto img').count() === 2, 'múltiplos toques seguidos em Tirar foto gravam todas as fotos em fila sem perda');
+  await A.click('[data-tf=descartar]'); await A.waitForSelector('button[data-tf=novo]');
+
+  // 2) Servidor: arquivoBaixar valida permissão do módulo, UUID e tipo
+  const rBxOk = await post({ action: 'arquivoBaixar', key: fA.token, id: fotos1[0] });
+  ok(rBxOk.ok && rBxOk.mime === 'image/jpeg' && rBxOk.base64 && rBxOk.base64.length > 50, 'arquivoBaixar devolve foto JPEG em base64 para quem tem módulo TF');
+  const rBxSemPerm = await post({ action: 'arquivoBaixar', key: fB.token, id: fotos1[0] });
+  ok(!rBxSemPerm.ok && rBxSemPerm.semPermissao === 'tf', 'arquivoBaixar recusa foto de TF sem permissão do módulo TF');
+  const rBxInv = await post({ action: 'arquivoBaixar', key: fA.token, id: 'nao-e-uuid' });
+  ok(!rBxInv.ok && /inválido/.test(rBxInv.erro), 'arquivoBaixar recusa id inválido');
+
+  // 3) Aparelho sem cópia local (simulando limpeza de IndexedDB / outro aparelho):
+  //    a) Offline sem cópia local -> aviso claro em fotos e assinaturas
+  await A.evaluate(async ids => { await Store.apagar('arquivos', ids); }, [...fotos1, ass1.fiscalizado, ass1.servidor]);
+  await A.ctx.setOffline(true); await A.evaluate(() => window.dispatchEvent(new Event('offline')));
+  const prOffSemCopia = await A.evaluate(async tid => {
+    window.__prints = [];
+    await Docs.tf(tid);
+    return window.__prints[0];
+  }, t1.id);
+  ok(prOffSemCopia && prOffSemCopia.anexo === 0 && prOffSemCopia.assImgs === 0
+    && /Foto arquivada no Drive — conecte à internet para baixar/.test(prOffSemCopia.texto)
+    && /assinatura arquivada no Drive — conecte à internet para baixar/.test(prOffSemCopia.texto),
+    'offline sem cópia local: mostra aviso claro nas fotos e assinaturas sem travar');
+
+  //    b) Corrida: duas buscas simultâneas do mesmo arquivo fazem apenas 1 chamada ao servidor (deduplicação emVoo)
+  await A.ctx.setOffline(false); await A.evaluate(() => window.dispatchEvent(new Event('online')));
+  const corridaDup = await A.evaluate(async fid => {
+    let chamadas = 0;
+    const orig = Sync.baixarArquivo;
+    Sync.baixarArquivo = (...a) => { chamadas++; return orig(...a); };
+    try {
+      const [x1, x2] = await Promise.all([Anexos.baixarDoDrive(fid), Anexos.baixarDoDrive(fid)]);
+      const salvo = await Store.obter('arquivos', fid);
+      return { chamadas, ok1: !!(x1 && x1.dados), ok2: !!(x2 && x2.dados), salvoOk: !!(salvo && salvo.dados && salvo.enviado === 1) };
+    } finally { Sync.baixarArquivo = orig; }
+  }, fotos1[0]);
+  ok(corridaDup.chamadas === 1 && corridaDup.ok1 && corridaDup.ok2 && corridaDup.salvoOk,
+    'corrida de duas buscas simultâneas: 1 única chamada ao servidor e salvo no IndexedDB: ' + JSON.stringify(corridaDup));
+
+  //    c) Falha/timeout parcial numa foto não trava o termo nem impede a outra foto
+  await A.evaluate(async ids => { await Store.apagar('arquivos', ids); }, [fotos1[0], fotos1[1]]);
+  const prParcial = await A.evaluate(async ([tid, fFalha]) => {
+    const orig = Sync.baixarArquivo;
+    Sync.baixarArquivo = (id, ms) => (id === fFalha ? Promise.reject(new Error('AbortError')) : orig(id, ms));
+    try {
+      window.__prints = [];
+      await Docs.tf(tid);
+      return window.__prints[0];
+    } finally { Sync.baixarArquivo = orig; }
+  }, [t1.id, fotos1[0]]);
+  ok(prParcial && prParcial.anexo === 1 && /Foto arquivada no Drive — conecte à internet para baixar/.test(prParcial.texto),
+    'falha parcial no Drive: imprime a foto que chegou e mostra aviso só na que falhou');
+
+  //    d) Online: baixa tudo que falta (fotos + assinaturas), imprime e guarda de volta no aparelho para offline
+  const prRecup = await A.evaluate(async tid => {
+    window.__prints = [];
+    await Docs.tf(tid);
+    return window.__prints[0];
+  }, t1.id);
+  ok(prRecup && prRecup.anexo === 2 && prRecup.assImgs === 4, 'online após perda local: baixa fotos e assinaturas do Drive e imprime completas (anexo=' + (prRecup && prRecup.anexo) + ', ass=' + (prRecup && prRecup.assImgs) + ')');
+
+  //    e) Offline DEPOIS de recuperado: continua imprimindo todas as fotos e assinaturas sem internet
+  await A.ctx.setOffline(true); await A.evaluate(() => window.dispatchEvent(new Event('offline')));
+  const prOffDepois = await A.evaluate(async tid => {
+    window.__prints = [];
+    await Docs.tf(tid);
+    return window.__prints[0];
+  }, t1.id);
+  ok(prOffDepois && prOffDepois.anexo === 2 && prOffDepois.assImgs === 4, 'offline após recuperação: fotos e assinaturas seguem saindo do IndexedDB local');
+  await A.ctx.setOffline(false); await A.evaluate(() => window.dispatchEvent(new Event('online')));
+
+  //    f) Store.mesclar: baixarDoDrive não sobrescreve dados locais já existentes
+  const preservou = await A.evaluate(async fid => {
+    const localAntes = await Store.obter('arquivos', fid);
+    const marca = localAntes.dados;
+    await Store.gravar('arquivos', { ...localAntes, dados: 'data:image/jpeg;base64,/9j/LOCALMARCA' });
+    await Anexos.baixarDoDrive(fid);
+    const depois = await Store.obter('arquivos', fid);
+    await Store.gravar('arquivos', { ...depois, dados: marca });
+    return depois && depois.dados === 'data:image/jpeg;base64,/9j/LOCALMARCA';
+  }, fotos1[0]);
+  ok(preservou, 'Store.mesclar preserva dados locais existentes sem sobrescrever durante download simultâneo');
+
   ok(![A, Bd].some(p => p.err.length), 'sem erros de console/página: ' + JSON.stringify([...A.err, ...Bd.err]));
   console.log('FALHOU=' + falhas);
   await b.close();

@@ -245,18 +245,25 @@ const PCEUI = (() => {
   /** Reduz a foto no aparelho: lado maior até 1600 px, JPEG ~0,7. */
   const reduzirFoto = file => Anexos.reduzirFoto(file, P.fotoLado, P.fotoQualidade);
   const MAX_FOTOS = P.maxFotos || 60;
-  async function adicionarFotos(F, input, prev) {
+  function adicionarFotos(F, input, prev) {
     const files = [...(input.files || [])]; input.value = '';
-    for (const file of files) {
-      if (F.fotos.length >= MAX_FOTOS) { toast(`Limite de ${MAX_FOTOS} fotos por registro.`, true); break; }
-      if (!/^image\//.test(file.type || 'image/')) { toast(`"${file.name}" não é uma imagem.`, true); continue; }
-      let a; try { a = novoArquivo(F.dono, F.id, 'foto', '', 'image/jpeg', await reduzirFoto(file)); } catch (e) { toast(e.message, true); continue; }
-      if (!F.vivo) return;                                               // o formulário foi fechado enquanto a foto era processada
-      await Store.gravar('arquivos', a);
-      F.fotos.push(a.id);
-    }
-    await renderFotos(F, prev);
-    agendarRascunho(0);                                                  // grava já: os arquivos novos ficam ligados ao rascunho
+    if (!files.length || !F) return F && F.fotosFila ? F.fotosFila : Promise.resolve();
+    F.fotosFila = (F.fotosFila || Promise.resolve()).catch(() => {}).then(async () => {
+      for (const file of files) {
+        if (!F.vivo) return;                                             // o formulário foi fechado enquanto a foto era processada
+        if (F.fotos.length >= MAX_FOTOS) { toast(`Limite de ${MAX_FOTOS} fotos por registro.`, true); break; }
+        if (!/^image\//.test(file.type || 'image/')) { toast(`"${file.name}" não é uma imagem.`, true); continue; }
+        let a; try { a = novoArquivo(F.dono, F.id, 'foto', '', 'image/jpeg', await reduzirFoto(file)); } catch (e) { toast(e.message, true); continue; }
+        if (!F.vivo) return;
+        await Store.gravar('arquivos', a);
+        if (Store.pedirPersistencia) Store.pedirPersistencia();
+        F.fotos.push(a.id);
+      }
+      if (!F.vivo) return;
+      await renderFotos(F, prev);
+      agendarRascunho(0);                                                // grava já: os arquivos novos ficam ligados ao rascunho
+    });
+    return F.fotosFila;
   }
   const renderFotos = (F, prev) => Anexos.miniaturas($(prev), F.fotos, 'data-pce="delfoto"');
   async function removerFoto(F, id, prev) {
@@ -497,7 +504,10 @@ const PCEUI = (() => {
       <button type="button" class="botao sec" data-pce="gerartexto" id="pce-t-gerartexto">${icone('formulario')} Gerar texto oficial</button></div>
     ${pdfHTML('pce-t-')}
     <div class="card"><h3>3. Fotos da amostra</h3>
-      <label class="pce-arquivo">${icone('camera')} Adicionar fotos<input type="file" id="pce-t-fotos" accept="image/*" multiple></label>
+      <div class="pce-arquivo-grupo">
+        <label class="pce-arquivo">${icone('camera')} Tirar foto<input type="file" id="pce-t-fotos-cam" accept="image/*" capture="environment"></label>
+        <label class="pce-arquivo pce-arquivo-sec">${icone('anexo')} Escolher da galeria<input type="file" id="pce-t-fotos" accept="image/*" multiple></label>
+      </div>
       <div id="pce-t-fotos-prev" class="pce-fotos"></div></div>
     <div class="card"><h3>4. Testemunhas</h3>
       <div class="duas">${c('t1nome', 'Testemunha 1 – nome', D.testemunha1Nome)}${c('t1doc', 'Testemunha 1 – CPF/RG', D.testemunha1Doc)}</div>
@@ -541,7 +551,7 @@ const PCEUI = (() => {
     });
     f.addEventListener('change', async e => {
       const t = e.target;
-      if (t.id === 'pce-t-fotos') return adicionarFotos(F, t, '#pce-t-fotos-prev');
+      if (t.id === 'pce-t-fotos' || t.id === 'pce-t-fotos-cam') return adicionarFotos(F, t, '#pce-t-fotos-prev');
       if (t.id === 'pce-t-pdfs') return adicionarPDFs(F, t, '#pce-t-pdfs-lista');
       if (t.id === 'pce-t-snome') await completarServidor('pce-t-');
       if (t.id === 'pce-t-doc') t.value = fmtDoc(digitos(t.value));
@@ -642,6 +652,7 @@ const PCEUI = (() => {
     const btns = ['#pce-t-gerar', '#pce-t-gravar-outro'].map(x => $(x)).filter(Boolean);
     F.gerando = true; btns.forEach(b => { b.disabled = true; });
     try {
+      if (F.fotosFila) await F.fotosFila.catch(() => {});
       const n = num.n, a = num.ano, id = F.id, t0 = Date.now(), nome = D.nome.trim().replace(/\s+/g, ' ').toUpperCase();
       const local = (await Store.todos('colheitas')).find(t => unid(t.unidade) === u && Number(t.ano) === a && Number(t.numero) === n && t.id !== id);
       if (local) return avisoNumero(`<div class="tf-alerta">${icone('alerta')} O nº ${esc(numTxt(n, a, u))} já está registrado neste aparelho (${esc(local.nome)}, ${esc(dBR(local.data))}). Confira o número no papel.</div>`);

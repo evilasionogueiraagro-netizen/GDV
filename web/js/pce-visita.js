@@ -625,7 +625,7 @@ const PCEVisita = (() => {
   const frutoDe = fid => CA().frutosDe(V.p).find(f => f.id === fid) || null;
   const salvarRascunho = (atraso = 400) => {
     clearTimeout(tV); const st = V; if (!st || !st.vivo) return;
-    tV = setTimeout(() => { if (V === st && st.vivo) { const { p, pe, serv, vivo, salvando, ...resto } = st; Store.setMeta(RV, { ...resto, em: Date.now() }); } }, atraso);
+    tV = setTimeout(() => { if (V === st && st.vivo) { const { p, pe, serv, vivo, salvando, fotosFila, ...resto } = st; Store.setMeta(RV, { ...resto, em: Date.now() }); } }, atraso);
   };
   /** Pragas que o fruto avalia: as do catálogo para a cultura dele (família e hospedeiros) e as que o fiscal acrescentou. */
   function pragasDoFruto(fid) {
@@ -793,7 +793,10 @@ const PCEVisita = (() => {
             <label>Quantidade de amostras<input class="v-qtd" inputmode="numeric" maxlength="4" value="${esc(st.qtd)}" autocomplete="off"></label></div>
           <label>Destino da amostra<input class="v-destinoAmostra" maxlength="120" value="${esc(st.destinoAmostra)}" autocomplete="off"></label></div>
         ${qs.length ? `<div class="vi-deteccao"><p class="mon-sub">Detecção</p>${qs.map(q => CA().perguntaHTML(q, v, `vq-${fid}-`)).join('')}</div>` : ''}
-        <label class="pce-arquivo pce-arquivo-cult">${icone('camera')} Fotos deste fruto<input type="file" class="v-fotos" data-fruto="${esc(fid)}" accept="image/*" multiple></label>
+        <div class="pce-arquivo-grupo">
+          <label class="pce-arquivo pce-arquivo-cult">${icone('camera')} Tirar foto<input type="file" class="v-fotos-cam" data-fruto="${esc(fid)}" accept="image/*" capture="environment"></label>
+          <label class="pce-arquivo pce-arquivo-cult pce-arquivo-sec">${icone('anexo')} Escolher da galeria<input type="file" class="v-fotos" data-fruto="${esc(fid)}" accept="image/*" multiple></label>
+        </div>
         <div id="vi-fotos-${esc(fid)}" class="pce-fotos pce-fotos-cult"></div></div>`;
     }).join('');
   }
@@ -897,20 +900,29 @@ const PCEVisita = (() => {
 
   /* ---------- fotos e produtor que não assina ---------- */
   const reduzirFoto = file => Anexos.reduzirFoto(file, P.fotoLado, P.fotoQualidade);
-  async function adicionarFotos(fid, input) {
-    const files = [...(input.files || [])]; input.value = '';
-    const st = fruto(fid), f = frutoDe(fid);
-    for (const file of files) {
-      const total = V.sel.reduce((n, x) => n + fruto(x).fotos.length, 0);
-      if (total >= (P.maxFotos || 60)) { toast(`Limite de ${P.maxFotos || 60} fotos por visita.`, true); break; }
-      if (!/^image\//.test(file.type || 'image/')) { toast(`"${file.name}" não é uma imagem.`, true); continue; }
-      let a; try { a = Anexos.novoArquivo('termosPce', V.id, 'foto', '', 'image/jpeg', await reduzirFoto(file)); } catch (e) { toast(e.message, true); continue; }
-      if (!V || !V.vivo) return;
-      Object.assign(a, { praga: '', cultura: f.cultura, rotulo: f.cultura });
-      await Store.gravar('arquivos', a); st.fotos.push(a.id);
-    }
-    await Anexos.miniaturas($('#vi-fotos-' + fid), st.fotos, `data-mon="delfoto" data-fruto="${fid}"`);
-    salvarRascunho(0);
+  function adicionarFotos(fid, input) {
+    const files = [...(input.files || [])], stV = V; input.value = '';
+    if (!files.length || !stV) return stV && stV.fotosFila ? stV.fotosFila : Promise.resolve();
+    stV.fotosFila = (stV.fotosFila || Promise.resolve()).catch(() => {}).then(async () => {
+      if (V !== stV || !stV.vivo) return;
+      const st = fruto(fid), f = frutoDe(fid);
+      for (const file of files) {
+        if (V !== stV || !stV.vivo) return;
+        const total = V.sel.reduce((n, x) => n + fruto(x).fotos.length, 0);
+        if (total >= (P.maxFotos || 60)) { toast(`Limite de ${P.maxFotos || 60} fotos por visita.`, true); break; }
+        if (!/^image\//.test(file.type || 'image/')) { toast(`"${file.name}" não é uma imagem.`, true); continue; }
+        let a; try { a = Anexos.novoArquivo('termosPce', V.id, 'foto', '', 'image/jpeg', await reduzirFoto(file)); } catch (e) { toast(e.message, true); continue; }
+        if (V !== stV || !stV.vivo) return;
+        Object.assign(a, { praga: '', cultura: f.cultura, rotulo: f.cultura });
+        await Store.gravar('arquivos', a);
+        if (Store.pedirPersistencia) Store.pedirPersistencia();
+        st.fotos.push(a.id);
+      }
+      if (V !== stV || !stV.vivo) return;
+      await Anexos.miniaturas($('#vi-fotos-' + fid), st.fotos, `data-mon="delfoto" data-fruto="${fid}"`);
+      salvarRascunho(0);
+    });
+    return stV.fotosFila;
   }
 
   /* ---------- abrir, rascunho e cancelar ---------- */
@@ -1024,13 +1036,14 @@ const PCEVisita = (() => {
     const st = V; if (!st || st.salvando) return;
     const btn = $('#vi-concluir'); st.salvando = true; if (btn) btn.disabled = true;
     try {
+      if (st.fotosFila) await st.fotosFila.catch(() => {});
       const pgs = programas();
       const col = st.sel.filter(fid => fruto(fid).coleta === 'Sim');
       pgs.forEach(pg => { st.termoIds[pg.programa] = st.termoIds[pg.programa] || Store.novoId(); });
       col.forEach(fid => { st.colheitaIds[fid] = st.colheitaIds[fid] || Store.novoId(); });
       if (!st.assMapa) { const { mapa, novos } = Anexos.prepararAssinaturas({ ass: st.ass, assNovas: st.assNovas, dono: 'termosPce', id: st.id }); await Store.gravarVarios('arquivos', novos); st.assMapa = mapa; }
       const ctx = { mapa: st.assMapa };
-      await Store.setMeta(RV, { ...(({ p, pe, serv, vivo, salvando, ...r }) => r)(st), em: Date.now() });           // ids dos Termos guardados: repetir não cria outro
+      await Store.setMeta(RV, { ...(({ p, pe, serv, vivo, salvando, fotosFila, ...r }) => r)(st), em: Date.now() });           // ids dos Termos guardados: repetir não cria outro
       const avisos = [];
       for (const pg of pgs) {
         const rec = montarTermo(pg, ctx);
@@ -1090,7 +1103,7 @@ const PCEVisita = (() => {
       fruto(b.dataset.fruto).coleta = sim ? 'Sim' : 'Não';
     } else if (el.id === 'pce-naoassina') await U().naoAssina(V, el.checked, salvarRascunho, () => { const t = $('#vi-testemunhas'); if (t) t.hidden = !el.checked; });
     else if (el.id === 'pce-docprod-in') await U().fotoDocProdutor(V, el, salvarRascunho);
-    else if (el.classList && el.classList.contains('v-fotos')) await adicionarFotos(el.dataset.fruto, el);
+    else if (el.classList && (el.classList.contains('v-fotos') || el.classList.contains('v-fotos-cam'))) await adicionarFotos(el.dataset.fruto, el);
     salvarRascunho();
   }
   document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#pceVisitaForm')) { if (e.target.classList.contains('r-res')) return; visitaMudou(e.target, 'input').catch(() => {}); } });

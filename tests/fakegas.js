@@ -75,6 +75,7 @@ function mkArqApi(a) {
   a.criado = a.criado || (Date.now() + (++relogioDrive));
   a.api = { getId: () => a.id, getUrl: () => 'https://drive.google.com/file/d/' + a.id + '/view', getName: () => a.nome, setName: n => { a.nome = String(n); return a.api; }, setTrashed: v => { a.trashed = !!v; },
     isTrashed: () => a.trashed, getDateCreated: () => new Date(a.criado), setSharing: () => { a.compartilhado = true; },
+    getBlob: () => ({ getBytes: () => a.bytes, getContentType: () => a.mime, getName: () => a.nome }),
     moveTo: pasta => { a.pai = pasta.getId(); return a.api; },
     makeCopy: (nome, pasta) => { if (driveFalha) throw new Error('Drive indisponível (teste)'); const fid = 'arq-' + (++drive.seq), c = { kind: 'arquivo', id: fid, nome, mime: a.mime, bytes: [], pai: pasta.getId(), trashed: false, compartilhado: false, copiaDe: a.id };
       drive.itens[fid] = c; return mkArqApi(c); } };
@@ -113,6 +114,7 @@ const ctx = {
       return String(fmt || 'yyyy-MM-dd').replace(/yyyy|MM|dd|HH|mm|ss/g, k => ({ yyyy: p.year, MM: p.month, dd: p.day, HH: p.hour, mm: p.minute, ss: p.second })[k]);
     }, getUuid: () => require('crypto').randomUUID(),
     base64Decode: s => { if (!/^[A-Za-z0-9+/]*={0,2}$/.test(s)) throw new Error('Could not decode string.'); return Array.from(Buffer.from(s, 'base64')).map(b => (b > 127 ? b - 256 : b)); },
+    base64Encode: bytes => Buffer.from((bytes || []).map(b => (b < 0 ? b + 256 : b))).toString('base64'),
     newBlob: (bytes, mime, nome) => ({ bytes, getName: () => nome, getContentType: () => mime, getBytes: () => bytes }),
     DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },   // computeDigest devolve bytes com sinal (-128..127), como no Apps Script
     computeDigest: (alg, txt) => Array.from(require('crypto').createHash(alg).update(String(txt), 'utf8').digest()).map(b => (b > 127 ? b - 256 : b)) },

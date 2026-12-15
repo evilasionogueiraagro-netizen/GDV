@@ -54,7 +54,10 @@ const PCEDocs = (() => {
       if (docId) {
         area.classList.add('doc');
         const linha = b.querySelector('.linha'); if (linha) linha.textContent = 'Não assina: identificado(a) por foto com documento de identificação oficial';
-        if (!src) { area.textContent = '(foto arquivada no Drive)'; return; }
+        if (!src) { area.textContent = '(foto arquivada no Drive — conecte à internet para baixar)'; return; }
+      } else if ((mapa || {})[papel] && !src) {
+        area.textContent = '(assinatura arquivada no Drive — conecte à internet para baixar)';
+        return;
       }
       if (src) { const im = raiz.ownerDocument.createElement('img'); im.src = src; im.alt = docId ? 'Foto com documento de identificação' : 'Assinatura'; area.append(im); }
     });

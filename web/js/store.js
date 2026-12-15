@@ -25,6 +25,7 @@ const Store = (() => {
           aviso('');
           // uma versão mais nova do app (em outra janela) precisa atualizar o banco: libera a conexão em vez de travá-la
           d.onversionchange = () => { d.close(); dbp = null; aviso('O e-GDV foi atualizado em outra janela. Recarregue esta página.'); };
+          pedirPersistencia();
           ok(d);
         };
         rq.onerror = () => {
@@ -119,5 +120,18 @@ const Store = (() => {
   let aoPendente = null;
   const quandoPendente = f => { aoPendente = f; };
 
-  return { todos, obter, gravar, gravarVarios, mesclar, apagar, chaves, meta, setMeta, salvar, quandoPendente, novoId: uuid };
+  /** Pede ao navegador armazenamento persistente (sem atrasar a abertura), para o Android não apagar o IndexedDB por falta de espaço. */
+  let persistenciaPedida = false;
+  function pedirPersistencia() {
+    if (persistenciaPedida) return;
+    persistenciaPedida = true;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.persist === 'function') {
+        const checar = typeof navigator.storage.persisted === 'function' ? navigator.storage.persisted() : Promise.resolve(false);
+        Promise.resolve(checar).then(ok => { if (!ok) return navigator.storage.persist(); }).catch(() => {});
+      }
+    } catch (e) { /* ambiente sem storage.persist */ }
+  }
+
+  return { todos, obter, gravar, gravarVarios, mesclar, apagar, chaves, meta, setMeta, salvar, quandoPendente, pedirPersistencia, novoId: uuid };
 })();

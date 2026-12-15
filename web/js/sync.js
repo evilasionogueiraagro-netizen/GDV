@@ -132,6 +132,7 @@ const Sync = (() => {
   }
   function desativar() {
     ['gdv.key', 'gdv.nome', 'gdv.revogado'].forEach(k => localStorage.removeItem(k)); espelharCred();
+    try { sessionStorage.removeItem('gdv.tela'); } catch (e) {}
     Store.setMeta('escalaDados', null).catch(() => {});                 // última leitura das escalas (coordenação): não fica para o próximo
   }
   /** Credencial de versões anteriores (código de ativação, sem token de sessão): apaga e deixa o aparelho em "entrar". Os registros pendentes não são tocados. */

@@ -120,11 +120,36 @@ const moduloDaView = v => VIEWS_VEICULOS.includes(v) ? 'veiculos' : /^tf/.test(v
 const SEM_AUT = 'Sem autorização — fale com a gerência';
 const MODS_LIBERADOS = () => ['veiculos', 'tf', 'pce', 'educacao'].some(m => Sync.pode(m));
 /** A gerência tirou o módulo (painel → Servidores): a tela não abre e volta para a tela de módulos. Os dados do aparelho ficam guardados. */
-function semPermissaoPara(view) {
+function semPermissaoPara(view, mod = MODULO) {
   const m = moduloDaView(view);
   if (m && !Sync.pode(m)) return m;
-  if (MODULO === 'veiculos' && m === 'tf' && view !== 'tf' && !Sync.pode('veiculos')) return 'veiculos';   // TF embutido na Fiscalização de Trânsito
+  if (mod === 'veiculos' && m === 'tf' && view !== 'tf' && !Sync.pode('veiculos')) return 'veiculos';   // TF embutido na Fiscalização de Trânsito
   return '';
+}
+const SS_TELA = 'gdv.tela';
+const TELAS_NAO_SALVAR = new Set(['senhalink']);
+function salvarTela(view, arg, mod) {
+  if (TELAS_NAO_SALVAR.has(view)) return;
+  try { sessionStorage.setItem(SS_TELA, JSON.stringify({ v: view, e: arg == null ? null : arg, m: mod })); } catch (e) {}
+}
+function lerTelaSalva() {
+  try {
+    const x = JSON.parse(sessionStorage.getItem(SS_TELA) || 'null');
+    return x && typeof x.v === 'string' && !TELAS_NAO_SALVAR.has(x.v) ? x : null;
+  } catch (e) { return null; }
+}
+function limparTelaSalva() { try { sessionStorage.removeItem(SS_TELA); } catch (e) {} }
+function telasMapa() {
+  return { modulos, senhalink: () => Login.telaLink(), home, registrar, editar: registrar, lista, resumo, fechado, historico, config, turnopapel, termoaero, tf: () => TFUI.lista(), tfnovo: () => TFUI.novo(EDIT), tfpronto: () => TFUI.pronto(EDIT),
+    // PCE: produtores (busca e dados offline), cadastro com frutos, tela do produtor, fichas, nova visita e Termos
+    pce: () => Campo.telaProdutores(), pcecampo: () => Campo.telaBaixar(), pceprodutor: () => PCECads.produtor(EDIT), pceprodform: () => PCECads.produtorForm(EDIT),
+    pceficha: () => PCECads.ficha(EDIT), pcevisita: () => PCEVisita.visita(EDIT), pcevisitapronto: () => PCEVisita.visitaPronta(EDIT), pcelevver: () => PCEUI.verLev(EDIT),
+    pcetfs: () => PCECads.termos(EDIT), pcenovotermo: () => Campo.telaNovoTermo(),
+    pcetermos: () => PCEUI.termos(), pcetermo: () => PCEUI.termo(EDIT), pcepronto: () => PCEUI.pronto(EDIT), pceservidor: () => PCEUI.servidor(EDIT),
+    pcetf: () => PCEVisita.termo(EDIT), pcetfpronto: () => PCEVisita.pronto(EDIT), pcerel: () => PCEVisita.relatorio(),
+    educacao: () => EducacaoUI.lista(), educacaonovo: () => EducacaoUI.novo(), educacaotermo: () => EducacaoUI.termo(EDIT), educacaoservidor: () => EducacaoUI.servidor(EDIT),
+    escalas: () => EscalaUI.lista(), escala: () => EscalaUI.form(EDIT), escalagerar: () => EscalaUI.gerar(EDIT),
+    relequipes: () => EscalaUI.relLista(), relequipe: () => EscalaUI.rel(EDIT) };
 }
 function renderNav(view) {
   const semNav = !Sync.ativado() || !!localStorage.getItem('gdv.revogado') || view === 'senhalink';
@@ -143,12 +168,18 @@ function renderNav(view) {
 }
 /** Abre a tela. o.manterRolagem: redesenho da mesma tela (sincronização), sem voltar ao topo. Devolve a promessa do desenho. */
 function go(view, arg, o) {
+  const rotas = telasMapa();
+  if (!rotas[view]) { view = 'modulos'; arg = null; }
   if (VIEW === 'fechado' && view !== 'fechado' && EDIT) avisarSaidaPendente(EDIT);   // aviso não bloqueante: encerramento ainda não chegou
-  const bloq = semPermissaoPara(view);
+  const modIni = o && o.modulo && NAVS[o.modulo] ? o.modulo : MODULO;
+  const bloq = semPermissaoPara(view, modIni);
   if (bloq) { toast(`${SEM_AUT}: ${Sync.MODULOS[bloq]}.`, true); view = 'modulos'; arg = null; }
   if (VIEW === 'tfnovo' && view !== 'tfnovo' && typeof TFUI !== 'undefined') TFUI.saiu();   // saiu do formulário de TF sem gerar
   if (typeof Docs !== 'undefined' && !(o && o.manterRolagem)) Docs.limparImpressao();   // documento da última impressão (celular) sai da página
-  VIEW = view; EDIT = arg || null;
+  const proxEdit = arg || null;
+  const mudou = view !== VIEW || JSON.stringify(proxEdit) !== JSON.stringify(EDIT);
+  VIEW = view; EDIT = proxEdit;
+  if (o && o.modulo && NAVS[o.modulo]) MODULO = o.modulo;
   if (view === 'modulos' || view === 'config' || view === 'senhalink') MODULO = 'hub';
   else if (view === 'tf') MODULO = 'tf';
   else if (VIEWS_VEICULOS.includes(view)) MODULO = 'veiculos';
@@ -156,17 +187,18 @@ function go(view, arg, o) {
   else if (/^escala/.test(view)) MODULO = 'escala';
   else if (/^educacao/.test(view)) MODULO = 'educacao';
   else if (/^tf/.test(view) && MODULO === 'hub') MODULO = 'tf';          // TF aberto a partir do veículo continua no módulo de veículos (embutido)
+  if (!(o && o.manterRolagem)) {
+    if (Sync.situacao() === 'ok') salvarTela(view, EDIT, MODULO);
+    if (!(o && o.doHistorico) && !TELAS_NAO_SALVAR.has(view) && !Login.linkDaPagina()) {
+      const st = { gdvTela: { v: view, e: EDIT, m: MODULO } };
+      try {
+        if ((o && o.substituir) || !mudou || !history.state || !history.state.gdvTela) history.replaceState(st, '');
+        else history.pushState(st, '');
+      } catch (e) {}
+    }
+  }
   renderNav(view); GER++;
-  const r = ({ modulos, senhalink: () => Login.telaLink(), home, registrar, editar: registrar, lista, resumo, fechado, historico, config, turnopapel, termoaero, tf: () => TFUI.lista(), tfnovo: () => TFUI.novo(EDIT), tfpronto: () => TFUI.pronto(EDIT),
-    // PCE: produtores (busca e dados offline), cadastro com frutos, tela do produtor, fichas, nova visita e Termos
-    pce: () => Campo.telaProdutores(), pcecampo: () => Campo.telaBaixar(), pceprodutor: () => PCECads.produtor(EDIT), pceprodform: () => PCECads.produtorForm(EDIT),
-    pceficha: () => PCECads.ficha(EDIT), pcevisita: () => PCEVisita.visita(EDIT), pcevisitapronto: () => PCEVisita.visitaPronta(EDIT), pcelevver: () => PCEUI.verLev(EDIT),
-    pcetfs: () => PCECads.termos(EDIT), pcenovotermo: () => Campo.telaNovoTermo(),
-    pcetermos: () => PCEUI.termos(), pcetermo: () => PCEUI.termo(EDIT), pcepronto: () => PCEUI.pronto(EDIT), pceservidor: () => PCEUI.servidor(EDIT),
-    pcetf: () => PCEVisita.termo(EDIT), pcetfpronto: () => PCEVisita.pronto(EDIT), pcerel: () => PCEVisita.relatorio(),
-    educacao: () => EducacaoUI.lista(), educacaonovo: () => EducacaoUI.novo(), educacaotermo: () => EducacaoUI.termo(EDIT), educacaoservidor: () => EducacaoUI.servidor(EDIT),
-    escalas: () => EscalaUI.lista(), escala: () => EscalaUI.form(EDIT), escalagerar: () => EscalaUI.gerar(EDIT),
-    relequipes: () => EscalaUI.relLista(), relequipe: () => EscalaUI.rel(EDIT) }[view])();
+  const r = rotas[view]();
   if (!(o && o.manterRolagem)) window.scrollTo(0, 0);
   return r;
 }
@@ -685,6 +717,7 @@ async function registrar() {
   const t = await turnoAtual();
   if (!t) { toast('Inicie um turno primeiro.', true); return go('home'); }
   const v = EDIT ? await Store.obter('veiculos', EDIT) : null;
+  if (VIEW === 'editar' && (!v || v.excluido)) return go('lista', null, { substituir: true });
   // tipos do turno: Embarcação (soVolante) só no volante; no turno só de educação sanitária (porto) a embarcação vem marcada
   const tiposTurno = Object.entries(CONFIG.tipos).filter(([c, x]) => !x.soVolante || t.posto === 'Móvel' || (v && v.tipo === c));
   const soPes = soPessoas(t), tipo = v ? v.tipo : soPes && CONFIG.tipos.EM ? 'EM' : 'PA', semPlaca = !!Number(t.semPlaca);    // turno com placa opcional (ex.: Jundiá)
@@ -1199,8 +1232,25 @@ if ('serviceWorker' in navigator) {
 (async () => {
   await Sync.prepararFundo();                                               // envio em segundo plano (credencial para o service worker)
   await Sync.carregarPermissoes();                                          // última permissão conhecida (sem internet também)
-  go(Login.linkDaPagina() ? 'senhalink' : 'modulos');
-  window.addEventListener('hashchange', () => { if (Login.linkDaPagina()) go('senhalink'); });   // link tocado com o app já aberto
+  if (Login.linkDaPagina()) {
+    go('senhalink', null, { substituir: true });
+  } else {
+    const salva = lerTelaSalva(), rotas = telasMapa();
+    if (salva && rotas[salva.v] && Sync.situacao() === 'ok' && !semPermissaoPara(salva.v, salva.m)) {
+      go(salva.v, salva.e, { substituir: true, modulo: salva.m });
+    } else {
+      limparTelaSalva();
+      go('modulos', null, { substituir: true });
+    }
+  }
+  window.addEventListener('hashchange', () => { if (Login.linkDaPagina()) go('senhalink', null, { doHistorico: true }); });   // link tocado com o app já aberto
+  window.addEventListener('popstate', ev => {
+    if (Login.linkDaPagina()) return go('senhalink', null, { doHistorico: true });
+    const st = ev.state && ev.state.gdvTela;
+    if (!st || typeof st.v !== 'string') return;
+    if (Sync.situacao() !== 'ok') return go('modulos', null, { doHistorico: true });
+    go(st.v, st.e, { doHistorico: true, modulo: st.m });
+  });
   await Sync.atualizarContagem();
   Sync.iniciar();
 })();

@@ -33,8 +33,7 @@ const ok = (c, m, x) => { console.log((c ? '  ✓ ' : '  ✗ ') + m + (x !== und
 
   // rascunho: recarregar e continuar mantém a opção e a foto
   await espera(() => p.evaluate(async () => { const r = await Store.meta('pceVisitaRascunho'); return !!(r && r.naoAssina && r.ass && r.ass.produtorDoc); }));   // rascunho gravado com a foto
-  await p.reload(); await p.waitForSelector('.modulo[data-v=pce]');
-  await p.evaluate(async () => { const r = await Store.meta('pceVisitaRascunho'); go('pcevisita', { doc: r.doc, propId: r.propId }); }); await p.waitForSelector('#pceVisitaForm');
+  await p.reload(); await p.waitForSelector('#pceVisitaForm');
   ok(/Passo 5 de 5/.test(await p.textContent('.pce-passos')) && await p.isChecked('#pce-naoassina') && await p.locator('#pce-docprod-prev img').count() === 1 && await p.isHidden('#pce-ass-produtor'), 'rascunho retomado no passo 5: "não assina" marcado e a foto continua');
 
   // desmarcar volta a assinatura na tela e a foto sai; marcar de novo e refazer

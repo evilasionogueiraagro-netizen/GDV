@@ -54,8 +54,7 @@ const linhas = async aba => { const d = await (await fetch(API + '/__tudo')).jso
   await p.selectOption('#nLocal', 'BVA - HUMAITÁ');
   ok(/obrigatória/.test(await p.textContent('#nPlacaInfo')) && (await p.inputValue('#nUnidade')) === 'BVA - HUMAITÁ', 'BVA nova: placa obrigatória e unidade = a BVA');
   await p.screenshot({ path: amb.saida('bvas_app.png') });
-  await c.setOffline(true); await p.reload(); await p.waitForSelector('.modulo[data-v=home]', { timeout: 20000 });
-  await p.click('.modulo[data-v=home]'); await p.waitForSelector('#fTurno #nLocal', { timeout: 15000 });
+  await c.setOffline(true); await p.reload(); await p.waitForSelector('#fTurno #nLocal', { timeout: 20000 });
   ok((await p.$$eval('#nLocal option', o => o.map(x => x.textContent))).includes('BVA - HUMAITÁ'), 'sem internet: a lista guardada no aparelho');
   await c.setOffline(false);
 

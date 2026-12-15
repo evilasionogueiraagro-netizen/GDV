@@ -114,8 +114,7 @@ const ok = (c, m, x) => { console.log((c ? '  ✓ ' : '  ✗ ') + m + (c || x ==
     const r = await Store.meta('pceVisitaRascunho'), f = Object.values(r.F)[0];
     f.pragas = { [idsPragas[0]]: { resultado: '', haQuantoTempo: '', controle: '', qualControle: '' }, [idsPragas[2]]: { resultado: '' } }; await Store.setMeta('pceVisitaRascunho', r);
   }, idsPragas);
-  await p.reload(); await p.waitForSelector('.modulo[data-v=pce]');
-  await p.evaluate(async () => { const r = await Store.meta('pceVisitaRascunho'); go('pcevisita', { doc: r.doc, propId: r.propId }); }); await p.waitForSelector('#pceVisitaForm');
+  await p.reload(); await p.waitForSelector('#pceVisitaForm');
   ok(/Passo 2 de 5/.test(await p.textContent('.pce-passos')) && await p.locator('.pce-pr[data-opcional] .pce-res-nao_detectada input:checked').count() === 2, 'rascunho retomado: Moko e Sigatoka (vazia e sem registro) abrem como "Não tem"; a Fusariose continua pedindo resposta');
   await naoTem('Fusarium R4T');
   await p.click('#vi-continuar'); await p.waitForSelector('.v-plantas'); await p.click('#vi-continuar'); await p.waitForSelector('#vi-local');

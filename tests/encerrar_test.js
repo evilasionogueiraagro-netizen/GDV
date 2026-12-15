@@ -213,10 +213,9 @@ const linhaTurno = async id => (await aba('Turnos')).find(t => t.id === id);
   ok(await p.evaluate(() => Store.meta('turnoAtual')) === '', 'app: turnoAtual limpo');
   ok((await aba('Veiculos')).some(v => v.placa === 'BBB2B22' && v.turnoId === id1), 'veículo pendente (offline) subiu para o turno encerrado');
   await p.screenshot({ path: DIR + 'encerrar_app_aviso.png' });
-  await p.reload(); await p.waitForSelector('.modulo');
-  ok(/encerrado pela gerência/.test(await p.textContent('#view')), 'app: o aviso continua depois de recarregar (tela de módulos)');
+  await p.reload(); await p.waitForSelector('#avisoEncerrado');
+  ok(/encerrado pela gerência/.test(await p.textContent('#view')), 'app: o aviso continua depois de recarregar (mantendo a tela)');
   // Histórico: turno encerrado com o Termo
-  await p.click('.modulo[data-v=home]'); await p.waitForSelector('#avisoEncerrado');
   await p.click('#avisoEncerrado [data-go=historico]'); await p.waitForSelector('.turno-linha');
   const linhaH = await p.evaluate(id => { const b = document.querySelector(`.turno-linha [data-doc=termo][data-id="${id}"]`); return b ? b.closest('.turno-linha').textContent.replace(/\s+/g, ' ') : ''; }, id1);
   ok(linhaH.includes('–' + fimG) && /encerrado pela gerência/.test(linhaH), 'Histórico: turno encerrado (fim da gerência) com o botão do Termo', linhaH);

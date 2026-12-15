@@ -121,7 +121,7 @@ const gravarIDB = (pg, store, rec) => pg.evaluate(([s, r]) => new Promise((ok, n
 
   // reabrir o app SEM internet: o selo já mostra 0 pendentes (o que o SW enviou)
   await A.c.setOffline(true); await fetch(API + '/__off');
-  await p.goto(APP); await p.waitForSelector('.modulo');
+  await p.goto(APP); await p.waitForFunction(() => typeof Envio !== 'undefined' && document.querySelector('#view') && document.querySelector('#view').children.length);   // volta na última tela aberta
   const selo = await p.textContent('#sync');
   ok(/Offline/.test(selo) && !/a enviar/.test(selo), 'app reaberto (offline): selo sem pendentes', selo);
   ok(await p.evaluate(async () => (await Envio.pendentes()).total) === 0, 'reaberto: 0 pendentes');

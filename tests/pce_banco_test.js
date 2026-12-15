@@ -88,8 +88,8 @@ const planilha = async aba => { const d = await (await fetch(API + '/__tudo')).j
   ok(pdfs.length === 2 && pdfs.some(x => /Pragas da Soja/.test(x)) && pdfs.some(x => /Mosca-da-Carambola/.test(x)), 'um PDF por programa, como o Termo', pdfs);
   const pr = await A.imprimir(p, '.pce-pdfs [data-pce=imprimirlev] >> nth=0');
   ok(pr.paginas >= 1 && /PRODUTOR FICTICIO BANCO/.test(pr.texto), 'PDF do levantamento antigo abre no modelo próprio dele', pr.texto.slice(0, 200));
-  const rota = await p.evaluate(() => { try { go('pcelev', 'lev-v5-1'); return 'abriu'; } catch (e) { return 'sem rota'; } });
-  ok(rota === 'sem rota' && await p.locator('#pceLevForm').count() === 0, 'a rota antiga de edição do levantamento não existe mais');
+  const rota = await p.evaluate(async () => { try { await go('pcelev', 'lev-v5-1'); return VIEW; } catch (e) { return 'erro'; } });   // tela desconhecida: cai em Módulos
+  ok(rota === 'modulos' && await p.locator('#pceLevForm').count() === 0, 'a rota antiga de edição do levantamento não existe mais (abre Módulos)', rota);
 
   console.log('4) LGPD: módulo PCE retirado apaga o catálogo do aparelho, mas os levantamentos ficam');
   await sincronizar(p);

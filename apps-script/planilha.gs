@@ -120,6 +120,8 @@ function podeLancarNoTurno_(usuario) {
   return function (turnoId) { return !(turnoId in dono) || mesmoDono_(dono[turnoId], usuario) || !!colega[turnoId]; };
 }
 
+// Documentos que não mudam depois de gravados na planilha (só o cancelamento): gravar_ mantém a linha da planilha
+const DOCS_IMUTAVEIS_ = ['TFs', 'TermosEducacao'];
 const CAMPOS_ENCERRAMENTO_ = ['encerrado', 'fim', 'latFim', 'lngFim', 'precFim', 'encerradoPor', 'encerradoEm'];
 /**
  * Grava os registros do app (a última edição vence). Devolve os ids NÃO gravados porque o registro é de outro login (ABAS_COM_DONO_;
@@ -171,6 +173,16 @@ function gravar_(nome, recebidos, ts, usuario) {
       if (o.atualizadoEm >= atual.atualizadoEm) {   // última edição vence
         // campo que o app NÃO enviou (ex.: TF não conhece o e-mail da pessoa, versão antiga do app) mantém o valor da planilha
         cols.forEach(function (c, i) { if (c !== 'srv_ts' && c !== 'usuario' && !(c in r)) linha[i] = t.valores[idx[id]][i]; });
+        // documento já enviado (TF, Termo de Educação): o que está na planilha é o que vale, o app não altera mais nada (conteúdo, fotos,
+        // assinaturas, recusa, número, emissão). Só o cancelamento entra, uma vez (cancelado + motivo); cancelado não volta. A linha ganha
+        // srv_ts novo e a versão da planilha volta ao aparelho, que fica igual à planilha (sem reenvio sem fim)
+        if (DOCS_IMUTAVEIS_.indexOf(nome) >= 0) {
+          const cancela = Number(atual.cancelado) !== 1 && Number(o.cancelado) === 1;
+          cols.forEach(function (c, i) {
+            if (c === 'srv_ts' || (cancela && (c === 'cancelado' || c === 'motivoCancel' || c === 'atualizadoEm'))) return;
+            linha[i] = t.valores[idx[id]][i];
+          });
+        }
         if (nome === 'Turnos') { const ic = cols.indexOf('colegas'); linha[ic] = t.valores[idx[id]][ic]; }   // colegas: só o pareamento grava
         // turno cancelado não volta: um envio antigo do aparelho (sem o cancelamento) mantém cancelado e o encerramento
         if (nome === 'Turnos' && Number(atual.cancelado) === 1) ['cancelado', 'canceladoEm'].concat(CAMPOS_ENCERRAMENTO_).forEach(function (c) { const i = cols.indexOf(c); if (i >= 0) linha[i] = t.valores[idx[id]][i]; });

@@ -11,6 +11,7 @@ function mkSheet(name) {
   const rows = []; // rows[0] = header
   let extraLinhas = 0;
   const sh = {
+    getName: () => name,
     getLastRow: () => rows.length,
     getMaxRows: () => Math.max(1000, rows.length) + extraLinhas,
     getMaxColumns: () => 13,
@@ -75,6 +76,7 @@ function mkArqApi(a) {
   a.criado = a.criado || (Date.now() + (++relogioDrive));
   a.api = { getId: () => a.id, getUrl: () => 'https://drive.google.com/file/d/' + a.id + '/view', getName: () => a.nome, setName: n => { a.nome = String(n); return a.api; }, setTrashed: v => { a.trashed = !!v; },
     isTrashed: () => a.trashed, getDateCreated: () => new Date(a.criado), setSharing: () => { a.compartilhado = true; },
+    getSize: () => (a.bytes ? a.bytes.length : 0), getMimeType: () => a.mime || '',
     getBlob: () => ({ getBytes: () => a.bytes, getContentType: () => a.mime, getName: () => a.nome }),
     moveTo: pasta => { a.pai = pasta.getId(); return a.api; },
     makeCopy: (nome, pasta) => { if (driveFalha) throw new Error('Drive indisponível (teste)'); const fid = 'arq-' + (++drive.seq), c = { kind: 'arquivo', id: fid, nome, mime: a.mime, bytes: [], pai: pasta.getId(), trashed: false, compartilhado: false, copiaDe: a.id };

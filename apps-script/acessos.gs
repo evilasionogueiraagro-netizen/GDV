@@ -16,7 +16,7 @@ function nomeServidor_(v) {
 
 /* ---------- Módulos do campo (permissões do usuário: PermissoesDosUsuarios) ---------- */
 
-const NOME_MODULO = { veiculos: 'Fiscalização de Trânsito', tf: 'TF de Barreira', pce: 'PCE', educacao: 'Educação Sanitária' };
+const NOME_MODULO = { veiculos: 'Fiscalização de Trânsito', tf: 'TF de Barreira', pce: 'PCE', educacao: 'Educação Sanitária', checklist: 'Check-list de veículo' };
 // actions do app que pertencem a um módulo (o servidor recusa se o módulo não estiver liberado para quem chama)
 const MODULO_DA_ACAO = { tfConsultar: 'tf', tfProximoNumero: 'tf', tfEmitir: 'tf', tfAndamento: 'tf', tfIndiceReincidencia: 'tf',
                          pceProximoNumero: 'pce', pceEmitir: 'pce', pceConsultar: 'pce', pceBuscarTexto: 'pce', pceBaixarMunicipio: 'pce', arquivoEnviar: 'pce',
@@ -30,7 +30,7 @@ const MSG_SEM_ANTIGO = 'Sem autorização para digitar registros antigos (do pap
  * por autenticar_ a cada chamada). Sem sessão, nada liberado. O parâmetro é só o nome (assinatura antiga); não muda o resultado.
  */
 function permissoesDe_(usuario) {
-  return USUARIO_ATUAL_ ? Object.assign({}, USUARIO_ATUAL_.modulos) : { veiculos: 0, tf: 0, pce: 0, antigo: 0, educacao: 0 };
+  return USUARIO_ATUAL_ ? Object.assign({}, USUARIO_ATUAL_.modulos) : { veiculos: 0, tf: 0, pce: 0, antigo: 0, educacao: 0, checklist: 0 };
 }
 
 /** Recusa registro antigo (digitado do papel) / PDF escaneado sem a permissão "antigo" (rótulo "Gerenciar termos realizados"). Mensagem sem "revogado"/"inválido". */

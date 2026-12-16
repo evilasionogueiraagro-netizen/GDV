@@ -2,7 +2,7 @@
 // Também é carregado pelo service worker (envio em segundo plano): não depende de window/document.
 const Store = (() => {
   let dbp;
-  const STORES = ['turnos', 'veiculos', 'tfs', 'pessoas', 'placas', 'levantamentos', 'colheitas', 'propriedades', 'cadastrosPce', 'termosPce', 'termosEducacao'];
+  const STORES = ['turnos', 'veiculos', 'tfs', 'pessoas', 'placas', 'levantamentos', 'colheitas', 'propriedades', 'cadastrosPce', 'termosPce', 'termosEducacao', 'checklists'];
   function db() {
     if (!dbp) dbp = new Promise((ok, no) => {
       // v6: termosEducacao (Termo de Educação Sanitária). v2: tfs, pessoas, placas · v3: módulo PCE (levantamentos, colheitas, propriedades, arquivos) · v4: PCE (cadastrosPce = fichas oficiais,
@@ -33,7 +33,7 @@ const Store = (() => {
           no(rq.error);
         };
       };
-      abrir(6);
+      abrir(7);
     });
     return dbp;
   }

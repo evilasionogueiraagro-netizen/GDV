@@ -1,0 +1,185 @@
+/* Folha de inspeção Check-list de Veículo (ADAF/AM) — 1 folha A4 retrato + anexo fotográfico opcional */
+@page { size: A4 portrait; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #fff; color: #000; font: 9pt/1.25 Arial, Helvetica, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+.a4.chk-doc {
+  width: 210mm;
+  min-height: 296mm;
+  max-height: 297mm;
+  padding: 9mm 11mm 9mm;
+  position: relative;
+  overflow: hidden;
+  page-break-after: auto;
+}
+.chk-fotos-pg { page-break-before: always; }
+.chk-fotos-pg[hidden] { display: none !important; }
+
+.cancelado-faixa {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1.5px solid #991b1b;
+  text-align: center;
+  font-weight: 700;
+  font-size: 9.5pt;
+  padding: 3px 6px;
+  margin-bottom: 5px;
+}
+
+.chk-quadro {
+  border: 1.2px solid #000;
+}
+
+/* Cabeçalho */
+.chk-cab {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  align-items: center;
+  padding: 5px 10px 4px;
+  border-bottom: 1px solid #000;
+}
+.chk-cab-esq { display: flex; align-items: center; }
+.chk-logo-adaf { height: 34px; width: auto; object-fit: contain; }
+.chk-cab-centro { display: flex; align-items: center; justify-content: flex-start; gap: 8px; }
+.chk-logo-brasao { height: 34px; width: auto; object-fit: contain; }
+.chk-am-tit { font-size: 16pt; font-weight: 800; letter-spacing: 0.5px; line-height: 1; }
+.chk-am-sub { font-size: 7.5pt; font-weight: 700; letter-spacing: 1px; text-align: center; }
+.chk-cab-tit {
+  grid-column: 1 / -1;
+  text-align: center;
+  font-size: 12pt;
+  font-weight: 700;
+  letter-spacing: 1px;
+  padding-top: 2px;
+}
+
+/* Tabelas internas */
+.chk-tab { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.chk-tab td, .chk-tab th { border: 0.8px solid #000; padding: 3px 5px; vertical-align: top; word-wrap: break-word; overflow-wrap: break-word; }
+.chk-ident td { border-left: 0; border-right: 0; border-bottom: 0.8px solid #000; }
+.chk-ident td + td { border-left: 0.8px solid #000; }
+.lbl { font-weight: 700; font-size: 8.5pt; }
+.val { font-size: 8.5pt; }
+
+/* 5 vistas do veículo */
+.chk-vistas-box {
+  padding: 6px 8px 4px;
+  border-bottom: 1px solid #000;
+  text-align: center;
+}
+.chk-vistas-box svg { width: 100%; max-width: 178mm; height: auto; display: block; margin: 0 auto; }
+.chk-legenda-avarias {
+  display: flex;
+  justify-content: center;
+  gap: 22px;
+  margin-top: 3px;
+  font-size: 8.5pt;
+  font-weight: 700;
+}
+.sym-o, .sym-t, .sym-x { display: inline-block; font-size: 10pt; margin-right: 2px; }
+
+/* Avarias 6 linhas */
+.chk-avarias td { border-left: 0; border-right: 0; min-height: 18px; height: 20px; padding: 2.5px 5px; }
+
+/* Bloco central */
+.chk-meio {
+  display: grid;
+  grid-template-columns: 31% 45% 24%;
+  border-bottom: 1px solid #000;
+}
+.chk-col-pneus, .chk-col-acess, .chk-col-comb { padding: 4px 5px; }
+.chk-col-pneus, .chk-col-acess { border-right: 0.8px solid #000; }
+.chk-subtit { font-weight: 700; font-size: 8.8pt; text-align: center; margin-bottom: 4px; border-bottom: 0.8px solid #000; padding-bottom: 2px; }
+
+.chk-tab-pneus { width: 100%; border-collapse: collapse; font-size: 8pt; }
+.chk-tab-pneus th { font-weight: 700; text-align: center; padding: 1px 2px; }
+.chk-tab-pneus td { padding: 2px 2px; vertical-align: middle; }
+.chk-tab-pneus td.pneu-lbl { text-align: left; white-space: nowrap; font-size: 7.8pt; }
+.chk-tab-pneus td.pneu-cx { text-align: center; width: 16px; }
+.cx-box {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  line-height: 11px;
+  border: 0.9px solid #000;
+  text-align: center;
+  font-weight: 700;
+  font-size: 8.5pt;
+  vertical-align: middle;
+}
+
+/* Acessórios */
+.chk-acess-cols { display: grid; grid-template-columns: 1fr 1.15fr; gap: 4px; font-size: 7.7pt; }
+.chk-ac-item { display: flex; align-items: center; gap: 4px; margin-bottom: 2.5px; line-height: 1.15; }
+.chk-ac-livre-txt { flex: 1; border-bottom: 0.7px solid #444; min-height: 11px; font-size: 7.5pt; padding-left: 2px; }
+
+/* Legenda pneus + Combustível */
+.chk-leg-pneus { font-size: 7.4pt; text-align: center; margin-bottom: 6px; line-height: 1.3; }
+.chk-comb-box { text-align: center; }
+.chk-comb-box svg { width: 100%; max-width: 128px; height: auto; display: block; margin: 0 auto; }
+.chk-comb-lbl { font-size: 7.5pt; font-weight: 700; margin-top: 1px; }
+
+/* Observações */
+.chk-obs th { background: #f3f4f6; font-size: 8.2pt; text-align: center; padding: 3px 4px; border-top: 0; }
+.chk-obs td { border-bottom: 0; min-height: 54px; height: auto; padding: 3px 5px; }
+.chk-obs th:first-child, .chk-obs td:first-child { border-left: 0; }
+.chk-obs th:last-child, .chk-obs td:last-child { border-right: 0; }
+.chk-obs-txt { font-size: 7.8pt; line-height: 1.22; white-space: pre-wrap; min-height: 46px; }
+
+/* Modo compacto quando observações ou avarias são muito longas */
+.chk-doc.compacta { padding: 6mm 10mm 6mm; font-size: 7.8pt; }
+.chk-doc.compacta .chk-cab { padding: 3px 8px 2px; }
+.chk-doc.compacta .chk-logo-adaf, .chk-doc.compacta .chk-logo-brasao { height: 28px; }
+.chk-doc.compacta .chk-am-tit { font-size: 14pt; }
+.chk-doc.compacta .chk-cab-tit { font-size: 10.5pt; }
+.chk-doc.compacta .chk-vistas-box { padding: 3px 6px 2px; }
+.chk-doc.compacta .chk-vistas-box svg { max-width: 148mm; }
+.chk-doc.compacta .chk-avarias td { height: auto; min-height: 14px; padding: 1.5px 4px; font-size: 7.4pt; line-height: 1.15; }
+.chk-doc.compacta .chk-obs td { padding: 2px 4px; }
+.chk-doc.compacta .chk-obs-txt { font-size: 6.4pt; line-height: 1.12; min-height: 36px; }
+.chk-doc.compacta .chk-assins { margin-top: 6px; }
+.chk-doc.compacta .chk-ass-img { height: 18px; }
+
+/* Assinaturas */
+.chk-assins {
+  display: grid;
+  grid-template-columns: 44% 56%;
+  gap: 14px;
+  margin-top: 10px;
+}
+.chk-ass { text-align: center; }
+.chk-ass-tit { font-size: 7.8pt; min-height: 22px; display: flex; align-items: flex-end; justify-content: center; }
+.chk-ass-img { height: 28px; display: flex; align-items: center; justify-content: center; }
+.chk-ass-img img { max-height: 26px; max-width: 100%; }
+.chk-ass-linha { border-bottom: 0.9px solid #000; margin: 0 8px 3px; }
+.chk-ass-nome { font-size: 8pt; font-weight: 700; }
+
+/* Página 2 (fotos de avarias) */
+.chk-fotos-cab {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1.2px solid #000;
+  padding-bottom: 4px;
+  margin-bottom: 8px;
+  font-size: 9pt;
+}
+.chk-fotos-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.chk-foto-card {
+  border: 0.8px solid #555;
+  padding: 4px;
+  text-align: center;
+  break-inside: avoid;
+}
+.chk-foto-card img {
+  width: 100%;
+  height: 54mm;
+  object-fit: contain;
+  background: #fafafa;
+  display: block;
+}
+.chk-foto-leg { font-size: 8pt; font-weight: 700; margin-top: 3px; }

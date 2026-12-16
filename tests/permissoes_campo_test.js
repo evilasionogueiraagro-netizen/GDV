@@ -27,7 +27,7 @@ const linhas = async aba => (await get('/__aba?nome=' + aba)) || [];
   const perm = (v, t, pc) => U.permissoes(C.usuario.id, U.lista({ veiculos: v, tf: t, pce: pc }));
   await a.goto(APP); await a.waitForSelector('.modulo'); await sync();
   ok(await a.locator('.modulo[data-v]').count() === 4, 'tudo liberado: três módulos e a Educação Sanitária no menu');
-  ok(JSON.stringify(await a.evaluate(() => Store.meta('permissoes'))) === '{"veiculos":1,"tf":1,"pce":1,"antigo":0,"escala":0,"educacao":1}', 'permissões guardadas no aparelho (meta "permissoes")');
+  ok(JSON.stringify(await a.evaluate(() => Store.meta('permissoes'))) === '{"veiculos":1,"tf":1,"pce":1,"antigo":0,"escala":0,"educacao":1,"checklist":0}', 'permissões guardadas no aparelho (meta "permissoes")');
   ok(await a.evaluate(() => Sync.pode('antigo') === false), 'app: Gerenciar termos realizados desligado por padrão');
   // turno + veículo
   await a.click('.modulo[data-v=home]'); await a.waitForSelector('#fTurno');

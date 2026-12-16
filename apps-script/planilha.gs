@@ -104,7 +104,7 @@ function semApostrofo_(v) {
 }
 
 /** Abas em que o registro tem dono: quem não gravou não altera (IDOR). Pessoas, Placas, Propriedades e CadastrosPCE são cadastros comuns. */
-const ABAS_COM_DONO_ = ['TFs', 'Veiculos', 'Levantamentos', 'Colheitas', 'TermosPCE', 'TermosEducacao'];
+const ABAS_COM_DONO_ = ['TFs', 'Veiculos', 'Levantamentos', 'Colheitas', 'TermosPCE', 'TermosEducacao', 'ChecklistsVeiculos'];
 const MSG_REGISTRO_ALHEIO_ = 'Este registro foi gravado por outro servidor e não pode ser alterado por você.';
 /** Mesmo autor? (nome do login; sem diferença de maiúscula/espaço). Linha sem autor (antiga) não tem dono. */
 function mesmoDono_(dono, usuario) { return !dono || nomeChave_(dono) === nomeChave_(usuario); }
@@ -121,7 +121,7 @@ function podeLancarNoTurno_(usuario) {
 }
 
 // Documentos que não mudam depois de gravados na planilha (só o cancelamento): gravar_ mantém a linha da planilha
-const DOCS_IMUTAVEIS_ = ['TFs', 'TermosEducacao'];
+const DOCS_IMUTAVEIS_ = ['TFs', 'TermosEducacao', 'ChecklistsVeiculos'];
 const CAMPOS_ENCERRAMENTO_ = ['encerrado', 'fim', 'latFim', 'lngFim', 'precFim', 'encerradoPor', 'encerradoEm'];
 /**
  * Grava os registros do app (a última edição vence). Devolve os ids NÃO gravados porque o registro é de outro login (ABAS_COM_DONO_;

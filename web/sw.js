@@ -9,6 +9,7 @@ const ARQUIVOS = [
   'documentos/pce-docs.js', 'documentos/pce-termo.html', 'documentos/pce-ficha.html', 'documentos/pce-ficha.css', 'documentos/documento-base.css', 'documentos/documento-base.js',
   'documentos/pce-relatorio.html', 'documentos/rel-equipe.html', 'documentos/rel-equipe-docs.js', 'documentos/termo-repasse.html',
   'documentos/educacao-termo.html', 'documentos/educacao-termo.css', 'documentos/educacao-docs.js', 'js/educacao.js',
+  'documentos/checklist-veiculo.html', 'documentos/checklist-veiculo.css', 'documentos/checklist-docs.js', 'js/checklist.js',
   'img/logo-adaf.png', 'img/brasao.png', 'img/sepror.png', 'img/icone-egdv-192.png', 'img/icone-egdv-512.png'
 ];
 

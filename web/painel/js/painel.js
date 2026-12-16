@@ -21,7 +21,7 @@ const Painel = (() => {
     { id: 'paineis', rotulo: 'Painéis', abas: ['geral', 'barreiras', 'pce'] },
     { id: 'operacao', rotulo: 'Operação', abas: ['escalas', 'tf', 'checklist'], extra: 'bvas' },
     { id: 'relatorios', rotulo: 'Relatórios', abas: ['relatorios'] },
-    { id: 'gestao', rotulo: 'Gestão', abas: ['convenios', 'usuarios', 'publico'] }
+    { id: 'gestao', rotulo: 'Gestão', abas: ['convenios', 'usuarios', 'publico'], extra: 'backup' }
   ];
   const ICONE_ABA = {
     geral: 'resumo', barreiras: 'rota', pce: 'broto',
@@ -563,9 +563,12 @@ const Painel = (() => {
   function rodapeBackup(r) {
     const el = $('#pn-backup'); if (!el) return;
     if (!r) { el.textContent = ''; return; }
-    el.textContent = (r.ultimoBackup ? ` · Último backup: ${fmt.dataHora(num(r.ultimoBackup))}` : ' · Backup automático ainda não feito (e-GDV → Ativar rotinas automáticas)') +
+    el.innerHTML = esc((r.ultimoBackup ? ` · Último backup: ${fmt.dataHora(num(r.ultimoBackup))}` : ' · Backup automático ainda não feito (e-GDV → Ativar rotinas automáticas)') +
       (r.backupFalhou ? ` · falha no backup de ${fmt.dataHora(num(r.backupFalhou))}` : '') +
-      (r.ultimoArquivamento ? ` · Último arquivamento: ${fmt.dataHora(num(r.ultimoArquivamento))}` : '');
+      (r.ultimoArquivamento ? ` · Último arquivamento: ${fmt.dataHora(num(r.ultimoArquivamento))}` : '')) +
+      (pode('gerencia') && window.PainelBackup ? ' · <button type="button" class="pn-link" id="pn-backup-rodape-btn">Exportar tudo (cópia de segurança)</button>' : '');
+    const btnB = el.querySelector('#pn-backup-rodape-btn');
+    if (btnB) btnB.onclick = () => window.PainelBackup.abrir();
   }
   /** Faixa do arquivo anual: o período pedido começa num ano que já saiu da planilha principal (servidor manda avisoArquivo/arquivosAnuais). */
   function avisoArquivo(j) {
@@ -819,7 +822,8 @@ const Painel = (() => {
     const pastasHtml = PASTAS.map(p => {
       const abasP = p.abas.map(id => S.abas[id]).filter(abaVisivel);
       const temBvas = p.extra === 'bvas' && pode('gerencia') && !!window.PainelBvas;
-      const qtd = abasP.length + (temBvas ? 1 : 0);
+      const temBackup = p.extra === 'backup' && pode('gerencia') && !!window.PainelBackup;
+      const qtd = abasP.length + (temBvas ? 1 : 0) + (temBackup ? 1 : 0);
       if (!qtd) return '';
       const on = p.id === pastaAtiva.id;
       const nPasta = abasP.reduce((s, a) => s + contaAba(a), 0);
@@ -829,10 +833,12 @@ const Painel = (() => {
     const extras = lista.filter(a => !PASTAS.some(p => p.abas.includes(a.id)));
     const itensAtivos = pastaAtiva.id === 'gestao' ? abasAtivas.concat(extras) : abasAtivas;
     const temBvasAtivo = pastaAtiva.extra === 'bvas' && pode('gerencia') && !!window.PainelBvas;
+    const temBackupAtivo = pastaAtiva.extra === 'backup' && pode('gerencia') && !!window.PainelBackup;
     const itensHtml = itensAtivos.map(a => {
       const n = contaAba(a), ic = ICONE_ABA[a.id];
       return `<button type="button" role="tab" class="pn-aba" id="pn-aba-${esc(a.id)}" data-aba="${esc(a.id)}" aria-selected="${a.id === S.aba}" aria-controls="pn-conteudo">${ic ? icone(ic, { tamanho: 15 }) + ' ' : ''}${esc(a.titulo)}${n ? `<span class="pn-aba-n" aria-label="${n} alertas">${n}</span>` : ''}</button>`;
-    }).join('') + (temBvasAtivo ? `<button type="button" class="pn-aba" id="pn-bva-abrir" data-acao="bvas">${icone('editar', { tamanho: 15 })} Cadastro de BVAs</button>` : '');
+    }).join('') + (temBvasAtivo ? `<button type="button" class="pn-aba" id="pn-bva-abrir" data-acao="bvas">${icone('editar', { tamanho: 15 })} Cadastro de BVAs</button>` : '')
+      + (temBackupAtivo ? `<button type="button" class="pn-aba" id="pn-exportar-abrir" data-acao="backup" title="Guardar só em computador da ADAF">${icone('baixar', { tamanho: 15 })} Exportar tudo (cópia de segurança)</button>` : '');
     nav.innerHTML = `<div class="pn-pastas-topo" role="tablist" aria-label="Pastas do Painel">${pastasHtml}</div>
       <div class="pn-pasta-conteudo"><div class="pn-pasta-conteudo-in" role="tablist" aria-label="Módulos">${itensHtml}</div></div>`;
   }
@@ -1947,6 +1953,7 @@ const Painel = (() => {
         return;
       }
       if (e.target.closest('[data-acao="bvas"]')) { if (window.PainelBvas) window.PainelBvas.abrir(); return; }
+      if (e.target.closest('[data-acao="backup"]')) { if (window.PainelBackup) window.PainelBackup.abrir(); return; }
       const b = e.target.closest('[data-aba]'); if (b) irPara(b.dataset.aba);
     });
     $('#pn-abas').addEventListener('keydown', e => {

@@ -277,6 +277,9 @@ function atender_(e) {
     if (req.action === 'painelEscalaGerar') return json_(painelEscalaGerar(req.key, req));
     if (req.action === 'painelEscalaSalvar') return json_(painelEscalaSalvar(req.key, req));
     if (req.action === 'painelEscalaExcluir') return json_(painelEscalaExcluir(req.key, req));
+    if (req.action === 'painelExportarPlano') return json_(lido_(req, painelExportarPlano(req.key)));
+    if (req.action === 'painelExportarAba') return json_(painelExportarAba(req.key, req));
+    if (req.action === 'painelExportarArquivo') return json_(painelExportarArquivo(req.key, req));
     if (/^painelRelEquipe(Lista|Salvar)?$/.test(String(req.action))) return json_(painelRelEquipe(req.key, req));
     if (/^adm[A-Z]/.test(String(req.action || ''))) return json_(lido_(req, admAcao_(req)));   // Portal do Administrativo (token em `sessao`)
     // Login com matrícula e senha (usuarios.gs): entrar, trocarSenha, sair, minhaSessao e as actions de gerência

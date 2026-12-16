@@ -11,6 +11,7 @@ function mkSheet(name) {
   const rows = []; // rows[0] = header
   let extraLinhas = 0;
   const sh = {
+    getName: () => name,
     getLastRow: () => rows.length,
     getMaxRows: () => Math.max(1000, rows.length) + extraLinhas,
     getMaxColumns: () => 13,

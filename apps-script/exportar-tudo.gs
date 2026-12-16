@@ -8,6 +8,28 @@
 const EXPORT_LIMITE_LINHAS_ = 1000;
 const EXPORT_MAX_ARQUIVO_BYTES_ = 15 * 1024 * 1024;   // 15 MB por arquivo individual (limite seguro de base64 no Apps Script)
 
+/**
+ * Colunas de credenciais/segredos que NUNCA devem sair na cópia de segurança.
+ * O cabeçalho da coluna permanece intacto para preservar a estrutura da planilha; apenas os valores saem vazios.
+ */
+const EXPORT_COLUNAS_SENSIVEIS_ = {
+  Usuarios: ['senhaHash', 'senhaSal', 'linkSenhaHash'],
+  SessoesDosUsuarios: ['tokenHash'],
+  AdmSessoes: ['hash'],
+  Fiscais: ['token', 'codigo'],
+  Administrativo: ['codigo'],
+  Aparelhos: ['cred']
+};
+const EXPORT_COLUNAS_PRESERVAR_ = { senhaProvisoria: 1, senhaAlteradaEm: 1 };
+
+function colunaSensivelExport_(aba, nomeColuna) {
+  const col = String(nomeColuna || '').trim();
+  if (!col || EXPORT_COLUNAS_PRESERVAR_[col]) return false;
+  const listaAba = EXPORT_COLUNAS_SENSIVEIS_[aba];
+  if (listaAba && listaAba.indexOf(col) >= 0) return true;
+  return /hash|token|senhasal|segredo|secret/i.test(col);
+}
+
 /** Serializa um valor de célula para JSON preservando datas e tipos simples. */
 function valorCelulaExport_(v) {
   if (v === null || v === undefined) return '';
@@ -33,7 +55,8 @@ function listarArquivosExtrasDrive_(idsConhecidos) {
         idsConhecidos[fid] = 1;
         const criado = typeof f.getDateCreated === 'function' ? f.getDateCreated().getTime() : 0;
         let mime = '', tamanho = 0;
-        try { const b = f.getBlob(); mime = b.getContentType() || ''; tamanho = b.getBytes().length; } catch (e) { /* segue sem tamanho */ }
+        try { if (typeof f.getMimeType === 'function') mime = f.getMimeType() || ''; } catch (e) { /* segue sem mime */ }
+        try { if (typeof f.getSize === 'function') tamanho = Number(f.getSize()) || 0; } catch (e) { /* segue sem tamanho */ }
         extras.push({
           id: 'drive-' + fid, dono: '', donoId: '', tipo: 'arquivo', papel: '',
           nome: f.getName(), mime: mime, tamanho: tamanho, driveId: fid,
@@ -152,9 +175,12 @@ function painelExportarAba(token, req) {
   if (inicio >= total) {
     return { ok: true, aba: nome, colunas: colunas, linhas: [], total: total, proximo: null };
   }
+  const sensiveis = colunas.map(function (c) { return colunaSensivelExport_(nome, c); });
   const qtd = Math.min(limite, total - inicio);
   const brutas = sh.getRange(2 + inicio, 1, qtd, lastCol).getValues();
-  const linhas = brutas.map(function (l) { return l.map(valorCelulaExport_); });
+  const linhas = brutas.map(function (l) {
+    return l.map(function (v, idx) { return sensiveis[idx] ? '' : valorCelulaExport_(v); });
+  });
   const proximo = inicio + qtd < total ? inicio + qtd : null;
   return { ok: true, aba: nome, colunas: colunas, linhas: linhas, total: total, proximo: proximo };
 }

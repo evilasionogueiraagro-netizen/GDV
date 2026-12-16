@@ -524,6 +524,9 @@
       'Observacao sobre documentos cancelados:',
       'Documentos cancelados permanecem na pasta do mes com " (CANCELADO)" no nome.',
       '',
+      'Observacao sobre senhas e sessoes:',
+      'Senhas e sessoes nao sao exportadas; ao restaurar, os usuarios precisam de senha nova.',
+      '',
       '--------------------------------------------------------------------',
       'TOTAIS POR ABA DA PLANILHA',
       '--------------------------------------------------------------------'

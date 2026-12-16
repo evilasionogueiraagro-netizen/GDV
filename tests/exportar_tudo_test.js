@@ -136,6 +136,38 @@ const PNG_B64 = Buffer.from([
       crypto.randomUUID(), 'tfs', tfAtivoId, 'foto', '', 'foto-apagada.jpg', 'image/jpeg', 123, 'arq-inexistente-999', '', 'Fiscal Campo Export', tsDez2026, ''
     ]))}`);
 
+    // Garantir criação dos cabeçalhos oficiais antes de inserir linhas fictícias com credenciais/segredos
+    for (const nomeAba of ['Fiscais', 'AdmSessoes', 'Administrativo', 'Aparelhos']) {
+      await get(`/__fn?nome=aba_&args=${encodeURIComponent(JSON.stringify([nomeAba]))}`);
+    }
+    const SEGREDOS_TESTE = {
+      fiscalToken: 'TOK-FISCAL-SEGREDO-99999',
+      fiscalCodigo: 'COD-ATIV-FISCAL-88888',
+      admSessaoHash: 'HASH-ADMSESSAO-77777',
+      admCodigo: 'COD-PORTAL-ADM-66666',
+      aparelhoCred: 'CRED-APARELHO-55555'
+    };
+    await fetch(`${API}/__append?aba=Fiscais&row=${encodeURIComponent(JSON.stringify([
+      'Fiscal Legado', SEGREDOS_TESTE.fiscalCodigo, 0, 1, SEGREDOS_TESTE.fiscalToken, agora, 'campo', 'Sistema', 0, '', 0
+    ]))}`);
+    await fetch(`${API}/__append?aba=AdmSessoes&row=${encodeURIComponent(JSON.stringify([
+      'adms-1', SEGREDOS_TESTE.admSessaoHash, 'adm-1', 'web', agora, agora + 10000, agora, 0
+    ]))}`);
+    await fetch(`${API}/__append?aba=Administrativo&row=${encodeURIComponent(JSON.stringify([
+      'adm-1', 'adm@teste.local', 'Adm Legado', 1, agora, 'Sistema', agora, SEGREDOS_TESTE.admCodigo, agora + 10000, agora, 'Sistema', 0, '', 0
+    ]))}`);
+    await fetch(`${API}/__append?aba=Aparelhos&row=${encodeURIComponent(JSON.stringify([
+      'ap-1', 'Fiscal Campo Export', '1.0', 'Android', 1, 1, agora, '{}', '', '[]', '{}', '', 0, 'pwa', 'ok', SEGREDOS_TESTE.aparelhoCred, agora
+    ]))}`);
+    // Coletar hashes reais gravados em Usuarios e SessoesDosUsuarios para checar que não vazam
+    const usuariosRaw = await get('/__aba?nome=Usuarios');
+    const sessoesRaw = await get('/__aba?nome=SessoesDosUsuarios');
+    const hashesReais = [
+      ...usuariosRaw.slice(1).map(r => String(r[3] || '')).filter(Boolean),   // senhaHash
+      ...sessoesRaw.slice(1).map(r => String(r[2] || '')).filter(Boolean)     // tokenHash
+    ];
+    ok(hashesReais.length >= 4, 'planilha contém hashes reais de senha e sessão para validar a filtragem', hashesReais.length);
+
     console.log('2. Permissões, paginação e auditoria na API...');
     const negLeitor = await post({ action: 'painelExportarPlano', key: leitor.token });
     ok(!negLeitor.ok, 'leitor sem gerência é recusado em painelExportarPlano', negLeitor.erro);
@@ -268,14 +300,37 @@ const PNG_B64 = Buffer.from([
       const leiaMe = entradas.get(`${raiz}/LEIA-ME.txt`).toString('utf8');
       ok(leiaMe.includes('Gerente Exportacao'), 'LEIA-ME.txt traz quem exportou');
       ok(leiaMe.includes('GUARDAR APENAS EM COMPUTADOR DA ADAF'), 'LEIA-ME.txt traz aviso LGPD');
+      ok(leiaMe.includes('Senhas e sessoes nao sao exportadas; ao restaurar, os usuarios precisam de senha nova.'), 'LEIA-ME.txt avisa que senhas e sessões não são exportadas');
       ok(leiaMe.includes('foto-apagada.jpg'), 'LEIA-ME.txt lista arquivo faltando no Drive');
       ok(leiaMe.includes('nenhum PDF novo foi gerado'), 'LEIA-ME.txt anota ausência de PDFs sem gerar novos');
 
-      // Conteúdo do Planilha-completa.xlsx (CPF sem mascaramento!)
+      // Conteúdo do Planilha-completa.xlsx (CPF sem mascaramento e ZERO credenciais!)
       const wbFull = XLSX.read(entradas.get(`${raiz}/Planilha-completa.xlsx`), { type: 'buffer' });
       ok(wbFull.SheetNames.includes('TFs') && wbFull.SheetNames.includes('HistoricoDeAlteracoes'), 'Planilha-completa.xlsx tem abas TFs e HistoricoDeAlteracoes');
       const linhasTfXlsx = XLSX.utils.sheet_to_json(wbFull.Sheets.TFs);
       ok(linhasTfXlsx.some(r => String(r.doc) === '12345678909'), 'Planilha-completa.xlsx preserva CPF completo sem mascaramento');
+
+      // Segurança: colunas sensíveis vazias (cabeçalhos preservados), senhaProvisoria/senhaAlteradaEm mantidos, e nenhum segredo em nenhum .xlsx ou arquivo do .zip
+      const matUsr = XLSX.utils.sheet_to_json(wbFull.Sheets.Usuarios, { header: 1 });
+      ok(matUsr[0].includes('senhaHash') && matUsr[0].includes('senhaSal'), 'Usuarios mantém cabeçalhos senhaHash e senhaSal');
+      const idxSH = matUsr[0].indexOf('senhaHash'), idxSS = matUsr[0].indexOf('senhaSal');
+      const idxSP = matUsr[0].indexOf('senhaProvisoria'), idxSA = matUsr[0].indexOf('senhaAlteradaEm');
+      ok(matUsr.slice(1).every(l => !l[idxSH] && !l[idxSS]), 'Usuarios exporta senhaHash e senhaSal vazios');
+      ok(matUsr.slice(1).some(l => l[idxSP] !== '' && l[idxSP] !== undefined) && matUsr.slice(1).some(l => Number(l[idxSA]) > 0), 'Usuarios preserva senhaProvisoria e senhaAlteradaEm');
+
+      const todosSegredos = [...hashesReais, ...Object.values(SEGREDOS_TESTE)];
+      const textoPlanilhas = [
+        entradas.get(`${raiz}/Planilha-completa.xlsx`),
+        entradas.get(`${raiz}/Cadastros/Cadastros.xlsx`)
+      ].map(buf => {
+        const wb = XLSX.read(buf, { type: 'buffer' });
+        return wb.SheetNames.map(s => JSON.stringify(XLSX.utils.sheet_to_json(wb.Sheets[s], { header: 1 }))).join('\n');
+      }).join('\n');
+      const textoZipResto = [...entradas.entries()]
+        .filter(([k]) => !k.endsWith('.xlsx'))
+        .map(([, b]) => b.toString('utf8')).join('\n');
+      const vazados = todosSegredos.filter(s => textoPlanilhas.includes(s) || textoZipResto.includes(s));
+      ok(vazados.length === 0, 'nenhum hash, token ou código de ativação aparece no .zip', vazados);
 
       // Conteúdo do Resumo-2026.xlsx (emitidos, cancelados, recusas)
       const wbAno = XLSX.read(entradas.get(`${raiz}/2026/Resumo-2026.xlsx`), { type: 'buffer' });

@@ -654,5 +654,20 @@ a obrigatoriedade da apresentação da documentação fitossanitária quando exi
     return imprimir(f, `Termo_de_${r.tipo.normalize('NFD').replace(/[\u0300-\u036f]/g, '')}_${String(r.numero).replace(/[^\w]+/g, '_')}_${String(R.escala.bva).replace(/[^\w]+/g, '_')}`);
   }
 
-  return { ficha, termo, tf, auto, limparImpressao, relEquipe, termoRepasse, fiscaisDoTurno, pceLevantamento, pceGrupos, nomePdfPce, pceColheita, pceMon, fichaPce, termoPce, termoEducacao, nomePdfMon, ordenar, esc };
+  /** Check-list de veículo oficial: modelo documentos/checklist-veiculo.html preenchido por documentos/checklist-docs.js. */
+  async function checklistVeiculo(rec, arquivos, modo) {
+    if (!rec) throw new Error('Registro não encontrado.');
+    const f = await abrirModelo('checklist-veiculo.html'), w = f.contentWindow;
+    for (let i = 0; i < 50 && !w.ChecklistDocs; i++) await new Promise(r => setTimeout(r, 50));
+    if (!w.ChecklistDocs) { f.remove(); throw new Error('Modelo de impressão indisponível nesta versão do app.'); }
+    w.ChecklistDocs.montar(f.contentDocument, rec, { arquivos: arquivos || {} });
+    const placa = String(rec.placa || 'SEM_PLACA').replace(/[^A-Za-z0-9]/g, '');
+    const dia = String(rec.data || rec.dataSaida || '').replace(/[^0-9-]/g, '');
+    const nome = nomeArquivo(`Checklist_Veiculo_${placa}_${dia || 'sem_data'}`);
+    if (modo === 'arquivo') return PDF.deFrame(f, nome, undefined, PDF_PCE);
+    imprimir(f, nome);
+    return 1;
+  }
+
+  return { ficha, termo, tf, auto, limparImpressao, relEquipe, termoRepasse, fiscaisDoTurno, pceLevantamento, pceGrupos, nomePdfPce, pceColheita, pceMon, fichaPce, termoPce, termoEducacao, checklistVeiculo, nomePdfMon, ordenar, esc };
 })();

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Check-list de Veículo - ADAF</title>
+<link rel="stylesheet" href="checklist-veiculo.css">
+</head>
+<body>
+<div class="a4 chk-doc">
+  <div class="cancelado-faixa" data-c="canceladoTxt" hidden></div>
+
+  <!-- Cabeçalho oficial estilo formulário em papel ADAF / Amazonas -->
+  <div class="chk-quadro">
+    <div class="chk-cab">
+      <div class="chk-cab-esq">
+        <img src="../img/logo-adaf.png" alt="ADAF" class="chk-logo-adaf">
+      </div>
+      <div class="chk-cab-centro">
+        <img src="../img/brasao.png" alt="Amazonas" class="chk-logo-brasao">
+        <div class="chk-am-txt">
+          <div class="chk-am-tit">AMAZONAS</div>
+          <div class="chk-am-sub">GOVERNO DO ESTADO</div>
+        </div>
+      </div>
+      <div class="chk-cab-tit">CHECK LIST</div>
+    </div>
+
+    <!-- Identificação do condutor e veículo -->
+    <table class="chk-tab chk-ident">
+      <colgroup>
+        <col style="width:27%"><col style="width:25%"><col style="width:24%"><col style="width:24%">
+      </colgroup>
+      <tr>
+        <td colspan="2"><span class="lbl">Condutor:</span> <span class="val" data-c="condutor"></span></td>
+        <td colspan="2"><span class="lbl">Data:</span> <span class="val" data-c="dataTxt"></span></td>
+      </tr>
+      <tr>
+        <td><span class="lbl">Carro:</span> <span class="val" data-c="carro"></span></td>
+        <td><span class="lbl">Modelo:</span> <span class="val" data-c="modelo"></span></td>
+        <td><span class="lbl">Data Saída:</span> <span class="val" data-c="dataSaidaTxt"></span></td>
+        <td><span class="lbl">Data Chegada:</span> <span class="val" data-c="dataChegadaTxt"></span></td>
+      </tr>
+      <tr>
+        <td><span class="lbl">Placa:</span> <span class="val" data-c="placaTxt"></span></td>
+        <td><span class="lbl">Km Saída:</span> <span class="val" data-c="kmSaida"></span></td>
+        <td><span class="lbl">Ano:</span> <span class="val" data-c="ano"></span></td>
+        <td><span class="lbl">Tel:</span> <span class="val" data-c="telefone"></span></td>
+      </tr>
+    </table>
+
+    <!-- 5 vistas do carro em SVG próprio + legenda de avarias -->
+    <div class="chk-vistas-box">
+      <div id="chkVistasSvg"></div>
+      <div class="chk-legenda-avarias">
+        <span><span class="sym-o">○</span> Batido</span>
+        <span><span class="sym-t">△</span> Riscado</span>
+        <span><span class="sym-x">✕</span> Quebrado</span>
+      </div>
+    </div>
+
+    <!-- 6 linhas de avarias por parte -->
+    <table class="chk-tab chk-avarias">
+      <tr><td><span class="lbl">Lado Direito:</span> <span class="val" data-av="ladoDireito"></span></td></tr>
+      <tr><td><span class="lbl">Lado Esquerdo:</span> <span class="val" data-av="ladoEsquerdo"></span></td></tr>
+      <tr><td><span class="lbl">Dianteira:</span> <span class="val" data-av="dianteira"></span></td></tr>
+      <tr><td><span class="lbl">Traseira:</span> <span class="val" data-av="traseira"></span></td></tr>
+      <tr><td><span class="lbl">Superior:</span> <span class="val" data-av="superior"></span></td></tr>
+      <tr><td><span class="lbl">Interior:</span> <span class="val" data-av="interior"></span></td></tr>
+    </table>
+
+    <!-- Bloco central: Estado dos Pneus | Acessórios do Automóvel | Legenda + Combustível -->
+    <div class="chk-meio">
+      <div class="chk-col-pneus">
+        <div class="chk-subtit">Estado dos Pneus</div>
+        <table class="chk-tab-pneus">
+          <thead>
+            <tr><th></th><th>O</th><th>B</th><th>M</th><th>R</th></tr>
+          </thead>
+          <tbody id="chkPneusBody"></tbody>
+        </table>
+      </div>
+
+      <div class="chk-col-acess">
+        <div class="chk-subtit">Acessórios do Automóvel</div>
+        <div class="chk-acess-cols">
+          <div class="chk-acess-c" id="chkAcessEsq"></div>
+          <div class="chk-acess-c" id="chkAcessDir"></div>
+        </div>
+      </div>
+
+      <div class="chk-col-comb">
+        <div class="chk-leg-pneus">
+          <b>Legenda Pneus</b>
+          <div>O - Ótimo &nbsp; M - Médio</div>
+          <div>B - Bom &nbsp;&nbsp;&nbsp; R - Regular</div>
+        </div>
+        <div class="chk-comb-box">
+          <div id="chkCombSvg"></div>
+          <div class="chk-comb-lbl">Nível Combustível</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Observações (3 colunas) -->
+    <table class="chk-tab chk-obs">
+      <colgroup><col style="width:33.3%"><col style="width:33.3%"><col style="width:33.4%"></colgroup>
+      <thead>
+        <tr>
+          <th>Obs. Estado do Automóvel</th>
+          <th>Obs. Acessórios</th>
+          <th>Obs. Gerais</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><div class="chk-obs-txt" data-c="obsEstado"></div></td>
+          <td><div class="chk-obs-txt" data-c="obsAcessorios"></div></td>
+          <td><div class="chk-obs-txt" data-c="obsGerais"></div></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Assinaturas no rodapé -->
+  <div class="chk-assins">
+    <div class="chk-ass">
+      <div class="chk-ass-tit">Responsável pela inspeção do veículo</div>
+      <div class="chk-ass-img" id="chkAssResp"></div>
+      <div class="chk-ass-linha"></div>
+      <div class="chk-ass-nome" data-c="responsavelTxt"></div>
+    </div>
+    <div class="chk-ass">
+      <div class="chk-ass-tit">Declaro ter recebido o veículo nas condições informadas nesta folha de inspeção</div>
+      <div class="chk-ass-img" id="chkAssCond"></div>
+      <div class="chk-ass-linha"></div>
+      <div class="chk-ass-nome" data-c="condutor"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Folha 2 opcional: só é exibida quando existem fotos de avarias anexadas -->
+<div class="a4 chk-doc chk-fotos-pg" id="chkFotosPagina" hidden>
+  <div class="chk-fotos-cab">
+    <b>REGISTRO FOTOGRÁFICO DE AVARIAS — CHECK LIST</b>
+    <span data-c="resumoCabFotos"></span>
+  </div>
+  <div class="chk-fotos-grid" id="chkFotosGrid"></div>
+</div>
+
+<script src="checklist-docs.js"></script>
+</body>
+</html>

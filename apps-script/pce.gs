@@ -527,10 +527,10 @@ function arquivoEnviar_(req, usuario) {
   // foto do levantamento: cultura a que a foto pertence (texto livre, só informativo: aba Arquivos e nome no Drive)
   const rotulo = tipo === 'foto' ? String(a.rotulo || '').replace(/\s+/g, ' ').trim().slice(0, 120) : '';
   if (!ARQ_RE_UUID.test(id)) throw new Error('Identificador de arquivo inválido.');
-  if (['levantamentos', 'colheitas', 'tfs', 'turnos', 'cadastrosPce', 'termosPce'].indexOf(dono) < 0) throw new Error('Arquivo sem registro de origem válido.');
+  if (['levantamentos', 'colheitas', 'tfs', 'turnos', 'cadastrosPce', 'termosPce', 'checklists'].indexOf(dono) < 0) throw new Error('Arquivo sem registro de origem válido.');
   if (!donoId || donoId.length > 64) throw new Error('Arquivo sem registro de origem válido.');
   if (tipo !== 'foto' && tipo !== 'assinatura' && tipo !== 'documento') throw new Error('Tipo de arquivo inválido.');
-  if (['', 'servidor', 'produtor', 'testemunha1', 'testemunha2', 'fiscalizado'].indexOf(papel) < 0) throw new Error('Papel da assinatura inválido.');
+  if (['', 'servidor', 'produtor', 'testemunha1', 'testemunha2', 'fiscalizado', 'responsavel', 'condutor'].indexOf(papel) < 0) throw new Error('Papel da assinatura inválido.');
   if (!ARQ_MIMES[mime]) throw new Error('Formato não aceito (somente JPEG, PNG ou PDF).');
   const pdf = mime === 'application/pdf';
   if (pdf !== (tipo === 'documento')) throw new Error(pdf ? 'PDF só pode ser enviado como documento.' : 'Documento só pode ser PDF.');
@@ -561,6 +561,7 @@ function arquivoEnviar_(req, usuario) {
   try {                                                                     // pastas e numeração do nome sob lock (sem duplicar pastas)
     pasta = dono === 'tfs' ? subpasta_(subpasta_(pastaArquivos_(), 'TF'), ano)          // TF: GDV - Arquivos/TF/<ano>
       : dono === 'turnos' ? subpasta_(subpasta_(pastaArquivos_(), 'Turnos'), ano)        // Termo do turno do papel: GDV - Arquivos/Turnos/<ano>
+      : dono === 'checklists' ? subpasta_(subpasta_(pastaArquivos_(), 'Checklists'), ano) // Check-list de veículo: GDV - Arquivos/Checklists/<ano>
       : subpasta_(subpasta_(subpasta_(pastaArquivos_(), 'PCE'), ano), dono);
     n = lerLeitura_('Arquivos').filter(function (r) { return r.dono === dono && r.donoId === donoId && r.tipo === tipo; }).length + 1;
   } finally { lock.releaseLock(); }
@@ -599,7 +600,7 @@ function arquivoBaixar_(req, usuario) {
   if (!ARQ_RE_UUID.test(id)) throw new Error('Identificador de arquivo inválido.');
   const reg = lerLeitura_('Arquivos').filter(function (r) { return r.id === id; })[0];
   if (!reg || !reg.driveId) throw new Error('Arquivo não encontrado.');
-  const modulo = reg.dono === 'tfs' ? 'tf' : reg.dono === 'turnos' ? 'veiculos' : 'pce';
+  const modulo = reg.dono === 'tfs' ? 'tf' : reg.dono === 'turnos' ? 'veiculos' : reg.dono === 'checklists' ? 'checklist' : 'pce';
   exigirModulo_(usuario, modulo);
   if ((reg.tipo !== 'foto' && reg.tipo !== 'assinatura') || (reg.mime !== 'image/jpeg' && reg.mime !== 'image/png')) {
     throw new Error('Somente fotos e assinaturas podem ser baixadas por esta ação.');

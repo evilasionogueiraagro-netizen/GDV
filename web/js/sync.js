@@ -229,7 +229,7 @@ const Sync = (() => {
      O servidor devolve {veiculos, tf, pce, antigo} a cada sync; guardamos a última (meta "permissoes") para usar sem internet.
      Padrão: módulos liberados (aparelho que nunca sincronizou, ou versão antiga do servidor que não manda permissões);
      "antigo" (Gerenciar termos realizados: registro/termo antigo e PDF escaneado) é o contrário: desligado até o servidor mandar antigo=1. */
-  const MODULOS = { veiculos: 'Fiscalização de Trânsito', tf: 'TF de Barreira', pce: 'PCE', antigo: 'Gerenciar termos realizados', escala: 'Escalas de plantão', educacao: 'Educação Sanitária' };
+  const MODULOS = { veiculos: 'Fiscalização de Trânsito', tf: 'TF de Barreira', pce: 'PCE', antigo: 'Gerenciar termos realizados', escala: 'Escalas de plantão', educacao: 'Educação Sanitária', checklist: 'Check-list de veículo' };
   const { MODULO_DO_STORE, normPerm } = Envio;
   let PERM = normPerm(null);
   const permissoes = () => ({ ...PERM });
@@ -343,7 +343,7 @@ const Sync = (() => {
   /** Envia ao Drive até N fotos/assinaturas pendentes (PCE e TF), uma por requisição (envio.js). */
   const enviarPendentesArquivos = ids => Envio.enviarArquivos(ids, chamar);
   async function enviarArquivos() {
-    if (rodando || !ativado() || !navigator.onLine || (!pode('pce') && !pode('tf'))) return 0;
+    if (rodando || !ativado() || !navigator.onLine || (!pode('pce') && !pode('tf') && !pode('checklist'))) return 0;
     rodando = true; rodandoArq = true;
     try { return await enviarPendentesArquivos(await arquivosPendentes(null, PERM)); }
     finally {
@@ -568,6 +568,7 @@ const Sync = (() => {
         await aplicar('cadastrosPce', r.cadastrosPce || []);
         await aplicar('termosPce', r.termosPce || []);
         await aplicar('termosEducacao', r.termosEducacao || []);
+        await aplicar('checklists', r.checklists || []);
         await lembrarUltimosEducacao(r.ultimosEducacao);
         await adotarPropriedades(r.propriedadesGravadas);
         await tratarRecusadosPce(l.rec);
@@ -588,7 +589,7 @@ const Sync = (() => {
       await Store.setMeta('turnosForaEscala', foraEscala);
       if (revisar) await Store.setMeta('revisadoEm', Date.now());
       let erroArq = '';
-      if (pode('pce') || pode('tf')) {
+      if (pode('pce') || pode('tf') || pode('checklist')) {
         try { await enviarPendentesArquivos(await arquivosPendentes(null, PERM)); }   // falha numa foto não derruba o sync principal
         catch (e) { erroArq = e.message || String(e); }
       }

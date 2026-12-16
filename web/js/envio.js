@@ -4,20 +4,21 @@
 // Não usa window/document/localStorage: roda também dentro do service worker. Depende de Store (store.js) e CONFIG (config.js).
 const Envio = (() => {
   // k = Ficha oficial do PCE (CadastrosPCE), m = Termo de Fiscalização do PCE, r = produtor/propriedade com os frutos
-  // e = Termo de Educação Sanitária
-  const NOMES = ['t', 'v', 'f', 'p', 'l', 'g', 'c', 'r', 'k', 'm', 'e'];
-  const STORES = { t: 'turnos', v: 'veiculos', f: 'tfs', p: 'pessoas', l: 'placas', g: 'levantamentos', c: 'colheitas', r: 'propriedades', k: 'cadastrosPce', m: 'termosPce', e: 'termosEducacao' };
-  const CAMPOS = { t: 'turnos', v: 'veiculos', f: 'tfs', p: 'pessoas', l: 'placas', g: 'levantamentos', c: 'colheitas', r: 'propriedades', k: 'cadastrosPce', m: 'termosPce', e: 'termosEducacao' };   // nome no corpo da requisição
-  const LIMITES = { t: 500, v: 1000, f: 100, p: 300, l: 300, g: 100, c: 100, r: 300, k: 100, m: 100, e: 100 };                                                         // registros por rodada
+  // e = Termo de Educação Sanitária, q = Check-list de veículo
+  const NOMES = ['t', 'v', 'f', 'p', 'l', 'g', 'c', 'r', 'k', 'm', 'e', 'q'];
+  const STORES = { t: 'turnos', v: 'veiculos', f: 'tfs', p: 'pessoas', l: 'placas', g: 'levantamentos', c: 'colheitas', r: 'propriedades', k: 'cadastrosPce', m: 'termosPce', e: 'termosEducacao', q: 'checklists' };
+  const CAMPOS = { t: 'turnos', v: 'veiculos', f: 'tfs', p: 'pessoas', l: 'placas', g: 'levantamentos', c: 'colheitas', r: 'propriedades', k: 'cadastrosPce', m: 'termosPce', e: 'termosEducacao', q: 'checklists' };   // nome no corpo da requisição
+  const LIMITES = { t: 500, v: 1000, f: 100, p: 300, l: 300, g: 100, c: 100, r: 300, k: 100, m: 100, e: 100, q: 100 };                                                         // registros por rodada
   // stores de cada módulo (pessoas servem ao TF e ao PCE: sobem se qualquer um dos dois estiver liberado)
-  const MODULO_DO_STORE = { t: ['veiculos'], v: ['veiculos'], f: ['tf'], l: ['tf'], p: ['tf', 'pce'], g: ['pce'], c: ['pce'], r: ['pce'], k: ['pce'], m: ['pce'], e: ['educacao'], a: ['tf', 'pce'] };   // a = arquivos (fotos/assinaturas do TF e do PCE)
+  const MODULO_DO_STORE = { t: ['veiculos'], v: ['veiculos'], f: ['tf'], l: ['tf'], p: ['tf', 'pce'], g: ['pce'], c: ['pce'], r: ['pce'], k: ['pce'], m: ['pce'], e: ['educacao'], q: ['checklist'], a: ['tf', 'pce', 'checklist'] };   // a = arquivos (fotos/assinaturas do TF, PCE e check-list)
   /** Permissões por módulo (padrão: tudo liberado — aparelho que nunca sincronizou ou servidor antigo que não manda permissões).
-   *  "antigo" (Gerenciar termos realizados: registros antigos e PDFs escaneados) é o contrário: só vale se o servidor mandar antigo=1. */
+   *  "antigo", "escala" e "checklist" são desligados por padrão até o servidor mandar 1. */
   const normPerm = o => {
-    const r = { veiculos: 1, tf: 1, pce: 1, antigo: 0, escala: 0, educacao: 1 };
+    const r = { veiculos: 1, tf: 1, pce: 1, antigo: 0, escala: 0, educacao: 1, checklist: 0 };
     if (o && typeof o === 'object') ['veiculos', 'tf', 'pce'].forEach(k => { if (k in o) r[k] = Number(o[k]) === 0 || o[k] === false ? 0 : 1; });
     r.antigo = o && (o.antigo === true || Number(o.antigo) === 1) && r.pce ? 1 : 0;
     r.escala = o && Number(o.escala) === 1 ? 1 : 0;                 // escalas de plantão (coordenação): desligado até o servidor mandar 1
+    r.checklist = o && Number(o.checklist) === 1 ? 1 : 0;           // check-list de veículo: desligado até o servidor mandar 1
     return r;
   };
   const storePermitido = (n, perm) => MODULO_DO_STORE[n].some(m => (perm || {})[m] !== 0);
@@ -77,19 +78,21 @@ const Envio = (() => {
    * Arquivos não enviados ligados a registros salvos. perm (opcional): só os dos módulos liberados (TF → TFs; PCE → levantamentos e
    * termos) e, sem a permissão "antigo", nada dos registros do papel (nem PDF). regs/tfs: listas já lidas (opcional).
    */
-  async function arquivosPendentes(regs, perm, tfs) {
+  async function arquivosPendentes(regs, perm, tfs, checklists) {
     if (!regs) regs = [...await Store.todos('levantamentos'), ...await Store.todos('colheitas'), ...await Store.todos('cadastrosPce'), ...await Store.todos('termosPce')];
     if (!tfs) tfs = await Store.todos('tfs');
+    if (!checklists) checklists = await Store.todos('checklists');
     if (perm) {                                                                // para enviar: sem os arquivos de registros retidos (de outra pessoa)
       const ret = await retidosDeOutros(), fora = new Set(['g', 'c', 'k', 'm'].flatMap(n => [...ret[n]]));
-      regs = regs.filter(r => !fora.has(r.id)); tfs = tfs.filter(r => !ret.f.has(r.id));
+      regs = regs.filter(r => !fora.has(r.id)); tfs = tfs.filter(r => !ret.f.has(r.id)); checklists = checklists.filter(r => !ret.q.has(r.id));
     }
     if (perm && perm.pce === 0) regs = [];
     if (perm && perm.tf === 0) tfs = [];
+    if (perm && perm.checklist === 0) checklists = [];
     if (perm && !podeAntigo(perm)) { regs = regs.filter(r => !ehAntigo(r)).map(r => ({ ...r, documentos: '[]' })); tfs = tfs.filter(r => !ehAntigo(r)).map(r => ({ ...r, pdfs: '[]' })); }
     // turno digitado do papel: o PDF do Termo (só com Fiscalização de Trânsito e "Gerenciar termos realizados")
     const turnos = perm && (perm.veiculos === 0 || !podeAntigo(perm)) ? [] : (await Store.todos('turnos')).filter(ehAntigo);
-    const ref = idsReferenciados([...regs, ...tfs, ...turnos]);
+    const ref = idsReferenciados([...regs, ...tfs, ...turnos, ...checklists]);
     return (await Store.chaves('arquivos', 'enviado', 0)).filter(id => ref.has(id));
   }
   /** Ids dos arquivos não enviados que pertencem a TFs (o resto é do PCE). */
@@ -117,7 +120,7 @@ const Envio = (() => {
   async function pendentes() {
     const lst = await Promise.all(NOMES.map(n => Store.todos(STORES[n])));
     const o = {}; NOMES.forEach((n, i) => { o[n] = lst[i].filter(x => x.pendente); });
-    o.a = await arquivosPendentes(['g', 'c', 'k', 'm'].flatMap(n => lst[NOMES.indexOf(n)]), null, lst[NOMES.indexOf('f')]);
+    o.a = await arquivosPendentes(['g', 'c', 'k', 'm'].flatMap(n => lst[NOMES.indexOf(n)]), null, lst[NOMES.indexOf('f')], lst[NOMES.indexOf('q')]);
     o.aTF = await arquivosPendentesTF(lst[NOMES.indexOf('f')]);
     o.total = NOMES.reduce((s, n) => s + o[n].length, 0) + o.a.length;
     return o;
@@ -126,7 +129,7 @@ const Envio = (() => {
   async function pendentesMeus() {
     const p = await pendentes(), ret = await retidosDeOutros();
     const reg = NOMES.reduce((s, n) => s + p[n].filter(r => !ret[n].has(r.id)).length, 0);
-    const arq = (await arquivosPendentes(null, { veiculos: 1, tf: 1, pce: 1, antigo: 1 })).length;
+    const arq = (await arquivosPendentes(null, { veiculos: 1, tf: 1, pce: 1, antigo: 1, checklist: 1 })).length;
     return { total: reg + arq, retidos: Math.max(0, p.total - reg - arq) };
   }
 
@@ -291,7 +294,7 @@ const Envio = (() => {
         if (!l.resta) break;
       }
       // fotos/assinaturas/PDFs (PCE e TF): algumas rodadas, até ~2 min (o navegador limita o tempo do evento); o resto fica para depois
-      while ((perm.pce !== 0 || perm.tf !== 0) && Date.now() - inicio < 120000) {
+      while ((perm.pce !== 0 || perm.tf !== 0 || perm.checklist !== 0) && Date.now() - inicio < 120000) {
         const ids = await arquivosPendentes(null, perm);
         if (!ids.length) break;
         let n = 0;
@@ -300,7 +303,7 @@ const Envio = (() => {
         arquivos += n;
         if (!n) break;
       }
-      resta = (perm.pce !== 0 || perm.tf !== 0) && (await arquivosPendentes(null, perm)).length > 0 && Date.now() - inicio >= 120000;
+      resta = (perm.pce !== 0 || perm.tf !== 0 || perm.checklist !== 0) && (await arquivosPendentes(null, perm)).length > 0 && Date.now() - inicio >= 120000;
     } catch (e) {
       if (e.trocarSenha) return { enviados, arquivos, motivo: 'trocar senha' };   // a página pede a troca ao abrir; sem repetir
       if (credencialRecusada(e)) {

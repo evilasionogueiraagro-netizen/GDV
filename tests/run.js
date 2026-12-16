@@ -34,7 +34,7 @@ const CI = !!process.env.CI;
 // Teste novo sem entrada aqui conta como 60 s.
 const PESO = {
   acessos_test: 8, adm_test: 5, adm_filtro_escalas_test: 3, desempenho_server_test: 3, pc_troca_login_test: 9, aparelho_compartilhado_test: 2, arquivo_test: 2, auto_infracao_test: 8,
-  bgsync_test: 5, bva_ponto_test: 5, bvas_test: 4, cargo_outro_test: 2, colunas_dup_test: 1, colunas_test: 1,
+  bgsync_test: 5, bva_ponto_test: 5, bvas_test: 4, cargo_outro_test: 2, checklist_veiculo_test: 10, colunas_dup_test: 1, colunas_test: 1,
   convenio_test: 23, convfin_test: 8, dados_servidor_test: 6, design_test: 1, docs_sistema_test: 1, docs_tamanho_test: 1,
   documento_imutavel_test: 6, dois_aparelhos_test: 6, e2e: 7, educacao_origem_test: 2, educacao_test: 9, encerrar_test: 14, escala_turno_test: 4, escalas_test: 9,
   gps_pedidos_test: 7, historico_recuperar_test: 4, impressao_celular_test: 8, inicio_test: 2, injecao_todas_acoes_test: 4, install_check: 6,

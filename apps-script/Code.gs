@@ -202,6 +202,12 @@ const TABELAS = {
   TermosEducacao: ['id', 'unidade', 'ano', 'numero', 'numeroTxt', 'numeroSugerido', 'numeroOrigem', 'conflito', 'emitidoEm', 'data', 'hora', 'municipio', 'local',
                    'tipoMedida', 'tipoMedidaOutro', 'publicoAlvo', 'publicoOutro', 'programas', 'programaOutro', 'descricao', 'pessoas', 'folders', 'obs',
                    'servidor', 'cargo', 'matricula', 'lotacao', 'cancelado', 'motivoCancel', 'excluido', 'criadoEm', 'atualizadoEm', 'srv_ts', 'usuario'],
+  // Check-list de veículo oficial (checklist.gs; módulo independente, desligado por padrão). Responsável preenchido automaticamente pelo servidor.
+  ChecklistsVeiculos: ['id', 'data', 'hora', 'condutor', 'carro', 'modelo', 'placa', 'ano', 'kmSaida', 'dataSaida', 'dataChegada', 'telefone',
+                       'avarias', 'pneus', 'acessorios', 'acessoriosLivres', 'combustivel',
+                       'obsEstado', 'obsAcessorios', 'obsGerais',
+                       'responsavelNome', 'responsavelMatricula', 'fotos', 'assinaturas',
+                       'cancelado', 'motivoCancel', 'excluido', 'criadoEm', 'atualizadoEm', 'srv_ts', 'usuario'],
   // Medição do servidor (desempenho.gs): resumo por hora (Manaus) e ação; tempos em ms
   Desempenho: ['id', 'hora', 'acao', 'n', 'mediaMs', 'p50Ms', 'p90Ms', 'maxMs', 'lockEsperaMedioMs', 'lockEsperaMaxMs', 'lockUsoMedioMs',
                'leituraMedioMs', 'leiturasMedia', 'linhasLidasMedia', 'erros', 'gravadoEm', 'versao',
@@ -220,7 +226,8 @@ const CAMPOS_NUMERICOS = ['pessoas', 'encerrado', 'cuidado', 'semPlaca', 'exclui
                           'entrouEm', 'saiuEm', 'linkSenhaExpiraEm'];   // lat/lon/precisao ficam como texto (como em Turnos)
 const LIMITES_TEXTO = { constatacao: 3000, enquadramento: 3000, documentos: 2000, produtos: 3000, motivoCancel: 300,
                         culturas: 45000, pragas: 45000, descricao: 3000, fotos: 20000, assinaturas: 1000, obs: 2000,
-                        frutos: 30000, dados: 20000, publicoAlvo: 2000, programas: 2000, testemunhas: 1000, hospedeiros: 1000, laboratorio: 2000, citros: 20000, cargaPapel: 3000, autoDados: 10000, termoDados: 3000 };   // demais colunas: 500
+                        frutos: 30000, dados: 20000, publicoAlvo: 2000, programas: 2000, testemunhas: 1000, hospedeiros: 1000, laboratorio: 2000, citros: 20000, cargaPapel: 3000, autoDados: 10000, termoDados: 3000,
+                        avarias: 4000, acessorios: 1000, acessoriosLivres: 1000, obsEstado: 1000, obsAcessorios: 1000, obsGerais: 1500 };   // demais colunas: 500
 // culturas/fotos/assinaturas são JSON: cortar o texto invalidaria o JSON (e apagaria as referências no aparelho). Os limites acima
 // cabem numa célula (50.000 caracteres) e o app limita a quantidade de culturas/fotos e o tamanho dos campos para nunca chegar neles.
 const MAX_LINHAS_POR_ENVIO = 2000;
@@ -277,15 +284,16 @@ function atender_(e) {
     if (req.action === 'painelEscalaGerar') return json_(painelEscalaGerar(req.key, req));
     if (req.action === 'painelEscalaSalvar') return json_(painelEscalaSalvar(req.key, req));
     if (req.action === 'painelEscalaExcluir') return json_(painelEscalaExcluir(req.key, req));
+    if (req.action === 'painelChecklists') return json_(painelChecklists(req.key, req));
     if (/^painelRelEquipe(Lista|Salvar)?$/.test(String(req.action))) return json_(painelRelEquipe(req.key, req));
     if (/^adm[A-Z]/.test(String(req.action || ''))) return json_(lido_(req, admAcao_(req)));   // Portal do Administrativo (token em `sessao`)
     // Login com matrícula e senha (usuarios.gs): entrar, trocarSenha, sair, minhaSessao e as actions de gerência
     const acaoUsuarios = usuariosAcao_(req.action);
     if (acaoUsuarios) return json_(lido_(req, acaoUsuarios(req)));
     const usuario = autenticar_(req.key);
-    // TF/PCE: o servidor confere a autorização do módulo (foto/assinatura de TF = módulo TF; as demais, PCE)
+    // TF/PCE/Check-list: o servidor confere a autorização do módulo (foto/assinatura de TF = módulo TF; checklist = checklist; as demais, PCE)
     const dono = req.action === 'arquivoEnviar' && req.arquivo ? req.arquivo.dono : '';
-    const modulo = dono === 'tfs' ? 'tf' : dono === 'turnos' ? 'veiculos'
+    const modulo = dono === 'tfs' ? 'tf' : dono === 'turnos' ? 'veiculos' : dono === 'checklists' ? 'checklist'
       : Object.prototype.hasOwnProperty.call(MODULO_DA_ACAO, req.action) ? MODULO_DA_ACAO[req.action] : '';   // "toString"/"__proto__" não são módulos
     // índice de reincidência e do alerta de cuidado: também para quem só registra veículos (só hashes e contagens)
     if (modulo && !(req.action === 'tfIndiceReincidencia' && permissoesDe_(usuario).veiculos)) exigirModulo_(usuario, modulo);
@@ -360,6 +368,7 @@ function sincronizar_(req, usuario) {
   const cadastrosPce = lista_(req.cadastrosPce);
   const termosPce = lista_(req.termosPce);
   const termosEducacao = lista_(req.termosEducacao);
+  const checklists = lista_(req.checklists);
   const since = Number(req.since) || 0;
   // Módulos sem autorização: os registros NÃO são gravados e voltam em "recusados" (o app os mantém pendentes no aparelho).
   // Pessoas (cadastro do fiscalizado/produtor) servem ao TF e ao PCE: entram se qualquer um dos dois estiver liberado.
@@ -375,7 +384,8 @@ function sincronizar_(req, usuario) {
     levantamentos: filtrar('levantamentos', levantamentos, perm.pce), colheitas: filtrar('colheitas', colheitas, perm.pce),
     propriedades: filtrar('propriedades', propriedades, perm.pce),
     cadastrosPce: filtrar('cadastrosPce', cadastrosPce, perm.pce), termosPce: filtrar('termosPce', termosPce, perm.pce),
-    termosEducacao: filtrar('termosEducacao', termosEducacao, perm.educacao)
+    termosEducacao: filtrar('termosEducacao', termosEducacao, perm.educacao),
+    checklists: filtrar('checklists', checklists, perm.checklist)
   };
   // registros antigos (digitados do papel) só com a permissão "antigo": os demais do mesmo lote entram normalmente
   if (!perm.antigo) {
@@ -462,6 +472,11 @@ function sincronizar_(req, usuario) {
       alheios('termosEducacao', gravar_('TermosEducacao', T.termosEducacao, agora, usuario));
       marcarConflitos_('EDU', gravados_(T.termosEducacao, recusados.termosEducacao), agora);
     }
+    // Check-list de veículo oficial: responsável carimbado pelo servidor; depois de gravado, imutável (só cancelamento)
+    if (T.checklists.length) {
+      T.checklists.forEach(function (r) { if (r) normalizarChecklist_(r); });
+      alheios('checklists', gravar_('ChecklistsVeiculos', T.checklists, agora, usuario));
+    }
     // sinal do aparelho (melhor esforço: nunca derruba o envio). Desconta o que acabou de chegar.
     const encerrados = {};
     T.turnos.forEach(function (t) { if (t && t.id && Number(t.encerrado) === 1) encerrados[String(t.id)] = true; });
@@ -500,6 +515,7 @@ function sincronizar_(req, usuario) {
     ultimosDocPce: derivadoEmCache_('ultimosDocPce', ['CadastrosPCE', 'TermosPCE', 'Numeracao'], ultimosDocPce_),                  // último nº de Termo de Fiscalização ("T|UNIDADE|ano") e de Cadastro ("C|PROGRAMA|UNIDADE|ano")
     termosEducacao: perm.educacao ? lerMudancas_('TermosEducacao', since, usuario) : [],   // Termo de Educação Sanitária (só os do próprio servidor)
     ultimosEducacao: perm.educacao ? derivadoEmCache_('ultimosEdu', ['TermosEducacao', 'Numeracao'], ultimosEdu_) : {},                              // último nº por "UNIDADE|ano"
+    checklists: perm.checklist ? lerMudancas_('ChecklistsVeiculos', since, usuario) : [],  // Check-list de veículo (só se o módulo estiver liberado)
     permissoes: perm,                                 // módulos liberados para este servidor (o app guarda e esconde o que não pode)
     bvas: derivadoEmCache_('bvas', ['BVAs'], bvasCadastro_),                          // BVAs cadastradas no painel (o app junta com CONFIG.bvas)
     catalogoPce: perm.pce ? derivadoEmCache_('catalogoPce', ['FamiliasDeCulturas', 'Culturas', 'Pragas', 'PragasDasFamilias', 'PragasDasCulturas'], catalogoPce_) : null,    // culturas, famílias e pragas do PCE (pce-catalogo.gs); sem o módulo, nada

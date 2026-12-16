@@ -167,7 +167,7 @@ const nv = s => Number(String(s).replace(/\./g, '').replace(',', '.').replace(/[
   ok((await p.textContent('#pn-nome')).trim() === 'Evilasio Admin', 'sessão de gerente abre o painel; nome no topo');
   ok((await p.evaluate(() => localStorage.getItem('gdv.painel.token') || '')).length >= 32, 'credencial guardada em gdv.painel.token');
   const pastas = await p.$$eval('.pn-pasta', a => a.map(x => x.dataset.pasta)); ok(pastas.join() === 'paineis,operacao,relatorios,gestao', '4 pastas na ordem Painéis | Operação | Relatórios | Gestão', pastas);
-  const abas = await listarAbas(p); ok(abas.join() === 'geral,barreiras,pce,escalas,tf,relatorios,convenios,usuarios,publico', 'abas nas 4 pastas (Painéis, Operação, Relatórios, Gestão)', abas);
+  const abas = await listarAbas(p); ok(abas.join() === 'geral,barreiras,pce,escalas,tf,checklist,relatorios,convenios,usuarios,publico', 'abas nas 4 pastas (Painéis, Operação, Relatórios, Gestão)', abas);
   await p.reload(); await esperarDados(p); ok(await p.isVisible('#pn-app'), 'recarregar mantém a sessão');
   ok(/Atualizado às \d{2}:\d{2}/.test(await p.textContent('#pn-status')), 'indicador "Atualizado às HH:MM"', (await p.textContent('#pn-status')).trim());
 

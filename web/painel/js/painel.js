@@ -16,16 +16,16 @@ const Painel = (() => {
   // TF em preenchimento (apreensão em andamento): enquanto houver um, as barreiras ao vivo são consultadas a cada 25 s;
   // sem batimento do aparelho há mais de 10 min o TF é considerado encerrado (o servidor já filtra; aqui vale também sem conexão)
   const TF_RAPIDO_MS = 15 * 1000, TF_VALIDADE_MS = 10 * 60 * 1000;
-  const ORDEM_ABAS = ['geral', 'barreiras', 'pce', 'escalas', 'tf', 'relatorios', 'convenios', 'usuarios', 'publico'];
+  const ORDEM_ABAS = ['geral', 'barreiras', 'pce', 'escalas', 'tf', 'checklist', 'relatorios', 'convenios', 'usuarios', 'publico'];
   const PASTAS = [
     { id: 'paineis', rotulo: 'Painéis', abas: ['geral', 'barreiras', 'pce'] },
-    { id: 'operacao', rotulo: 'Operação', abas: ['escalas', 'tf'], extra: 'bvas' },
+    { id: 'operacao', rotulo: 'Operação', abas: ['escalas', 'tf', 'checklist'], extra: 'bvas' },
     { id: 'relatorios', rotulo: 'Relatórios', abas: ['relatorios'] },
     { id: 'gestao', rotulo: 'Gestão', abas: ['convenios', 'usuarios', 'publico'] }
   ];
   const ICONE_ABA = {
     geral: 'resumo', barreiras: 'rota', pce: 'broto',
-    escalas: 'calendario', tf: 'documento',
+    escalas: 'calendario', tf: 'documento', checklist: 'formulario',
     relatorios: 'lista',
     convenios: 'administrativo', usuarios: 'pessoa', publico: 'publico'
   };
@@ -1969,6 +1969,23 @@ const Painel = (() => {
 
   registrarAba({ id: 'geral', titulo: 'Visão geral', render: renderGeral,
     contador: d => alertasGerais(d).filter(a => a.nivel === 'critico').length });
+  // Aba Check-list de veículos: carrega js/painel-checklist.js sob demanda (0 KB na abertura do Painel)
+  let _chkPainelProm = null;
+  registrarAba({
+    id: 'checklist', titulo: 'Check-list de veículos', semFiltros: true,
+    render: c => {
+      if (window.PainelChecklist) return window.PainelChecklist.render(c);
+      c.innerHTML = '<div class="pn-cartao"><p class="pn-sub">Carregando Check-list de veículos…</p></div>';
+      if (!_chkPainelProm) _chkPainelProm = new Promise((ok, no) => {
+        const s = document.createElement('script'); s.src = 'js/painel-checklist.js';
+        s.onload = () => ok();
+        s.onerror = () => { _chkPainelProm = null; no(new Error('Não foi possível carregar Check-list de veículos.')); };
+        document.head.appendChild(s);
+      });
+      _chkPainelProm.then(() => { if (S.aba === 'checklist' && window.PainelChecklist) { c.innerHTML = ''; window.PainelChecklist.render(c); } })
+        .catch(e => { c.innerHTML = `<div class="pn-cartao pn-falha" role="alert">${esc(e.message)}</div>`; });
+    }
+  });
 
   function iniciar() {
     ligarEventos(); desenharPresets();

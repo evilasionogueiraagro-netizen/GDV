@@ -13,7 +13,8 @@ let USUARIO_ATUAL_ = null;
 
 // educacaoSanitaria: legado. O Termo de Educação Sanitária (educacao.gs; módulo `educacao`) é liberado para todos; a permissão só é aceita para não recusar listas antigas.
 // coordenacaoBarreiras: Coordenação de barreira e trânsito — monta as escalas de plantão no app de campo (escalas.gs); nova sempre no fim
-const PERMISSOES_USUARIO_ = ['campo', 'fiscalizacaoDeTransito', 'termoDeBarreira', 'pce', 'digitarDoPapel', 'painel', 'administracao', 'gerencia', 'coordenacaoBarreiras', 'educacaoSanitaria'];
+// checklistVeiculo: Check-list de veículo oficial (checklist.gs; desligado por padrão até a gerência liberar)
+const PERMISSOES_USUARIO_ = ['campo', 'fiscalizacaoDeTransito', 'termoDeBarreira', 'pce', 'digitarDoPapel', 'painel', 'administracao', 'gerencia', 'coordenacaoBarreiras', 'educacaoSanitaria', 'checklistVeiculo'];
 const APLICATIVOS_USUARIO_ = ['campo', 'painel', 'administracao'];
 const NOME_APLICATIVO_USUARIO_ = { campo: 'o app de campo', painel: 'o painel gerencial', administracao: 'o Portal do Administrativo' };
 const RE_MATRICULA_ = /^[A-Za-z0-9.\-]{3,20}$/;
@@ -156,7 +157,7 @@ function modulosDasPermissoes_(lista) {
   const ef = permissoesEfetivas_(lista), tem = function (p) { return ef.indexOf(p) >= 0; };
   const pce = tem('pce') ? 1 : 0;
   return { veiculos: tem('fiscalizacaoDeTransito') ? 1 : 0, tf: tem('termoDeBarreira') ? 1 : 0, pce: pce, antigo: pce && tem('digitarDoPapel') ? 1 : 0,
-           escala: tem('coordenacaoBarreiras') ? 1 : 0, educacao: 1 };
+           escala: tem('coordenacaoBarreiras') ? 1 : 0, educacao: 1, checklist: tem('checklistVeiculo') ? 1 : 0 };
 }
 
 /** Lista de permissões recebida → lista sem repetição, na ordem fixa; recusa permissão desconhecida, lista vazia e digitarDoPapel sem pce. */
@@ -629,8 +630,8 @@ function gerentesAtivos_() {
  */
 function criarGerente_(matricula, nome) {
   if (gerentesAtivos_().length) throw new Error('Já existe gerente ativo. As outras contas são criadas pela gerência no painel.');
-  // a coordenação de barreira e trânsito (escalas) é de quem o gerente designa: não vem no pacote do primeiro gerente
-  return criarUsuario_({ matricula: matricula, nome: nome, permissoes: PERMISSOES_USUARIO_.filter(function (p) { return p !== 'coordenacaoBarreiras'; }) }, AUTOR_PLANILHA_);
+  // coordenação de barreira e trânsito (escalas) e check-list de veículo vêm desligados por padrão até o gerente liberar
+  return criarUsuario_({ matricula: matricula, nome: nome, permissoes: PERMISSOES_USUARIO_.filter(function (p) { return p !== 'coordenacaoBarreiras' && p !== 'checklistVeiculo'; }) }, AUTOR_PLANILHA_);
 }
 
 /** e-GDV → Redefinir senha de gerente: nova senha provisória (troca obrigatória no acesso seguinte) e fim das sessões. Só para gerente ativo. */

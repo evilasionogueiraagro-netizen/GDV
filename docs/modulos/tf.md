@@ -24,6 +24,7 @@ TF do app de campo (isolado ou no turno), impresso em 2 vias. Veja também: [app
 
 ## Dados
 - `TFs`: `auto*` (auto de infração; `autoDados` fora do painel); `numero`, `numeroOrigem` (`sistema`/`editado`/`provisorio`/`papel`), `numeroSugerido`, `conflito`, `cancelado`, `reincidente`, `registroAntigo`.
+- `produtos`: JSON `["PRODUTO - qtd Unidade"]`; o app grava a qtd sem zeros à direita (`0.7`). Leitura: `1.500` = milhar, `0.700` = 0,7.
 - `Numeracao` (`barreira|ano`, `ultimo`); `Pessoas` (CPF/CNPJ).
 
 ## Código

@@ -77,7 +77,7 @@ Sistema de gestão da defesa vegetal da ADAF/AM: barreiras fitossanitárias, Ter
 ### 4.3. Termo de Fiscalização de Barreira (TF) e Auto de Infração
 - RF-15. Lavratura do TF, isolado ou a partir do veículo do turno:
   - dados do fiscalizado e do veículo (no volante, a embarcação pelo nome);
-  - produtos e quantidades, origem e destino;
+  - produtos e quantidades (ponto ou vírgula decimal: 0,7 kg é lido como 0,7 e não como 700 no painel e no dashboard), origem e destino;
   - documentos apresentados;
   - procedimento (liberação, apreensão ou rechaço), fiel depositário e advertência;
   - fotos e assinaturas na tela.

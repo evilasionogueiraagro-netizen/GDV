@@ -218,12 +218,13 @@ const Painel = (() => {
   const separarNomes = s => String(s || '').split(/\s+e\s+|,|;|\//).map(x => x.trim()).filter(Boolean);
   /**
    * Quantidade digitada no TF ("1.500" = mil e quinhentos; "1.500,5"). Em tonelada, um ponto só e sem vírgula é decimal: "12.723 Ton" é
-   * 12,723 t (doze mil toneladas num caminhão não existe). Nas outras unidades o ponto seguido de 3 dígitos continua sendo o de milhar.
+   * 12,723 t (doze mil toneladas num caminhão não existe). Nas outras unidades o ponto seguido de 3 dígitos continua sendo o de milhar,
+   * menos depois de 0 ("0.700 Kg" = 0,7 kg).
    */
   function qtdTexto(q, u) {
     const t = String(q || '');
     if (/^(t|ton|tons|tonelada|toneladas)$/.test(norm(u)) && !t.includes(',') && (t.match(/\./g) || []).length === 1) return num(t);
-    return num(t.replace(/\.(?=\d{3}\b)/g, ''));
+    return num(/^0\./.test(t) ? t : t.replace(/\.(?=\d{3}\b)/g, ''));          // "0.700" é 0,7 (milhar nunca começa com 0)
   }
   function parseProdutos(v) {
     return lerJSON(v, []).map(x => {

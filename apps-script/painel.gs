@@ -162,7 +162,8 @@ function quantidade_(q, u) {
   // em tonelada, um ponto só e sem vírgula é decimal: "12.723 Ton" = 12,723 t (doze mil toneladas numa carga não existe)
   if (u !== undefined && toneladas_(1, u) === 1 && s.indexOf(',') < 0 && /^\d+\.\d+$/.test(s)) { const t = Number(s); return isFinite(t) ? t : null; }
   if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
-  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');      // "1.500" = mil e quinhentos (separador de milhar do pt-BR)
+  // "1.500" = mil e quinhentos (separador de milhar do pt-BR); "0.700" é decimal (milhar nunca começa com 0: o app grava 0,7 kg assim)
+  else if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
   const n = Number(s);
   return isFinite(n) ? n : null;
 }

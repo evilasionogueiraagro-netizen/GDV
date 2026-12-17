@@ -1,6 +1,6 @@
 'use strict';
 // E2E do módulo "Check-list de veículo":
-// - Permissão checklistVeiculo desligada por padrão; recusa sync sem permissão
+// - Módulo liberado para todos (com ou sem a permissão antiga checklistVeiculo); sync aceito de conta sem essa permissão
 // - Carregamento sob demanda no app de campo e no Painel (0 KB na abertura)
 // - Preenchimento completo (avarias + fotos + pneus + acessórios sem Disqueteira + combustível + obs)
 // - Responsável automático (nome + matrícula do usuário logado, não editável e carimbado no servidor)
@@ -46,16 +46,16 @@ const JPEG_BYTES = Buffer.from([
   });
   const gerente = await amb.usuario('Gerente Checklist', { aplicativo: 'painel', permissoes: ['gerencia'], matricula: 'ger.chk01' });
 
-  ok(semPerm.modulos && semPerm.modulos.checklist === 0, 'módulo checklist vem desligado por padrão');
-  ok(comPerm.modulos && comPerm.modulos.checklist === 1, 'módulo checklist liga quando permissão checklistVeiculo é concedida');
+  ok(semPerm.modulos && semPerm.modulos.checklist === 1, 'módulo checklist liberado para todos, mesmo sem a permissão antiga checklistVeiculo', semPerm.modulos);
+  ok(comPerm.modulos && comPerm.modulos.checklist === 1, 'módulo checklist continua ligado com a permissão antiga checklistVeiculo');
 
-  // Tentativa de envio sem permissão é recusada
+  // Conta sem a permissão antiga: o envio é aceito (módulo liberado para todos)
   const idNeg = crypto.randomUUID();
   const rNeg = await post({
     action: 'sync', key: semPerm.token, since: 0,
-    checklists: [{ id: idNeg, data: '2026-12-16', condutor: 'Teste', carro: 'Fiat', modelo: 'Strada', placa: 'AAA1234', criadoEm: Date.now(), atualizadoEm: Date.now() }]
+    checklists: [{ id: idNeg, data: '2026-12-14', condutor: 'Teste', carro: 'Fiat', modelo: 'Strada', placa: 'AAA1234', criadoEm: Date.now(), atualizadoEm: Date.now() }]
   });
-  ok(rNeg.ok && Array.isArray(rNeg.recusados && rNeg.recusados.checklists) && rNeg.recusados.checklists.includes(idNeg), 'servidor recusa check-list de usuário sem permissão');
+  ok(rNeg.ok && !((rNeg.recusados && rNeg.recusados.checklists) || []).includes(idNeg), 'servidor aceita check-list de conta sem a permissão antiga checklistVeiculo', rNeg.recusados);
 
   // Envio com permissão: servidor carimba responsável automaticamente (ignora falsificação), bloqueia alteração posterior e aceita cancelamento
   const idApi = crypto.randomUUID(), ts1 = Date.now();
@@ -288,7 +288,7 @@ const JPEG_BYTES = Buffer.from([
 
     // Filtro por data
     await pgP.click('#pn-chk-limpar');
-    await pgP.waitForFunction(() => document.querySelectorAll('#pn-chk-resultado .pn-tab tbody tr').length === 6);
+    await pgP.waitForFunction(() => document.querySelectorAll('#pn-chk-resultado .pn-tab tbody tr').length === 8);   // 4 registros (com o da conta sem a permissão antiga) + detalhes ocultos
     await pgP.fill('#pn-chk-de', '2026-12-16');
     await pgP.fill('#pn-chk-ate', '2026-12-16');
     await pgP.click('#pn-chk-filtrar');

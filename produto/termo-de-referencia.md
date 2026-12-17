@@ -83,7 +83,7 @@ Sistema de gestão da defesa vegetal da ADAF/AM: barreiras fitossanitárias, Ter
   - fotos e assinaturas na tela.
 - RF-16. Numeração por barreira e ano conferida na planilha. Sem internet, o número é provisório, com tratamento de conflito.
 - RF-17. Consulta do cadastro do fiscalizado e da placa, e aviso de reincidência.
-- RF-18. Constatação e enquadramento legal sugeridos pela BVA, pelo sentido da rota (entrada ou saída, pela origem e destino) e pelo produto, conforme a tabela de enquadramentos da GDV. O fiscal pode editar os textos.
+- RF-18. Constatação e enquadramento legal sugeridos pela BVA, pelo sentido da rota (entrada ou saída, pela origem e destino) e pelo produto, conforme a tabela de enquadramentos da GDV. Limão não leva o enquadramento da mosca-da-carambola. O fiscal pode editar os textos.
 - RF-19. Auto de Infração no próprio TF, com numeração própria por barreira e ano e PDF em 3 vias.
 - RF-20. PDF do TF em 2 vias, com QR code de verificação (desligado por decisão da gerência desde 09/11/2026; volta por configuração); cancelamento com motivo, mantendo o número.
 - RF-21. Digitação de TFs antigos do papel. O TF de papel anterior ao 1º TF do aplicativo na barreira forma uma série própria, marcada "(papel)", sem conflitar com a numeração do aplicativo.

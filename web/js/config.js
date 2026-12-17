@@ -107,9 +107,9 @@ const CONFIG = {
       },
       comum: ['lei9712', 'dec24114', 'cp259', 'lei3097', 'dec36108', 'in28', 'in38'],
       grupos: {
-        // hospedeiros da mosca-da-carambola: os produtos do TF, menos mudas, coco e outros
+        // hospedeiros da mosca-da-carambola: os produtos do TF, menos mudas, coco, limão (sem o enquadramento da mosca) e outros
         mosca: ['ABIU', 'ACEROLA', 'AJURU', 'AMEIXA ROXA', 'ARAÇÁ BOI', 'BACUPARI', 'BIRIBÁ', 'CAJU', 'CARAMBOLA', 'CASTANHOLA', 'FRUTA-PÃO', 'GOIABA',
-          'GOMUTO', 'JACA', 'JAMBO', 'JUJUBA', 'LARANJA', 'LICANIA', 'LIMÃO', 'LIMÃO CAYENA', 'MANGA', 'MURUCI', 'PIMENTA DE CHEIRO', 'PIMENTA PICANTE',
+          'GOMUTO', 'JACA', 'JAMBO', 'JUJUBA', 'LARANJA', 'LICANIA', 'LIMÃO CAYENA', 'MANGA', 'MURUCI', 'PIMENTA DE CHEIRO', 'PIMENTA PICANTE',
           'PITANGA', 'POMELO', 'SAPOTILHA', 'TANGERINA', 'TAPEREBÁ', 'TOMATE', 'MAMÃO'],
         citros: ['LARANJA', 'LIMÃO', 'TANGERINA', 'POMELO'],             // cancro cítrico e HLB
         citrosJundia: ['LARANJA', 'TANGERINA'], acaro: ['LIMÃO', 'COCO']  // Jundiá: citros (mosca, cancro, ácaro) e ácaro hindustânico

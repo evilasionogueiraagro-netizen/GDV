@@ -33,6 +33,15 @@ ok(/Cancro Cítrico e do HLB/.test(t.constatacao) && !/Mosca/.test(t.constatacao
 t = txt('rechaco', { ...C, produtos: ['MANGA'], origem: 'Manaus', destino: 'Parintins' });
 ok(/1\.188/.test(t.enquadramento) && /776/.test(t.enquadramento) && /1\.675/.test(t.enquadramento) && !/1\.326/.test(t.enquadramento), 'CEASA, manga saindo de Manaus: hospedeiros da mosca', t.enquadramento);
 ok(/Mosca-da-Carambola/.test(t.constatacao), 'CEASA: constatação geral, com a mosca', t.constatacao.slice(0, 80));
+// limão não leva o enquadramento da mosca-da-carambola (na saída fica com as normas comuns); com manga, a manga traz as normas da mosca
+t = txt('rechaco', { ...C, produtos: ['LIMÃO'], origem: 'Manaus', destino: 'Parintins' });
+ok(/IN nº 38/.test(t.enquadramento) && !/1\.675|1\.188|776|780/.test(t.enquadramento), 'CEASA, limão saindo de Manaus: sem o enquadramento da mosca (só as normas comuns)', t.enquadramento);
+t = txt('rechaco', { ...H, produtos: ['LIMÃO'], destino: 'PORTO VELHO' });
+ok(!/1\.675/.test(t.enquadramento), 'Humaitá, limão para Porto Velho (saída): sem a Portaria 1.675 da mosca', t.enquadramento);
+t = txt('rechaco', { ...C, produtos: ['LIMÃO', 'MANGA'], origem: 'Manaus', destino: 'Parintins' });
+ok(/1\.675/.test(t.enquadramento), 'CEASA, limão + manga saindo: a manga mantém o enquadramento da mosca', t.enquadramento);
+t = txt('rechaco', { ...C, produtos: ['LIMÃO CAYENA'], origem: 'Manaus', destino: 'Parintins' });
+ok(/1\.675/.test(t.enquadramento), 'limão cayena continua hospedeiro da mosca', t.enquadramento);
 t = txt('rechaco', { ...C, produtos: ['MANGA'] });
 ok(/IN nº 38/.test(t.enquadramento) && !/1\.675|1\.326/.test(t.enquadramento), 'CEASA sem origem nem destino (sentido desconhecido): só as normas comuns', t.enquadramento);
 t = txt('rechaco', { ...C, produtos: ['MANGA'], ufOrigem: 'AM', ufDestino: 'PA' });

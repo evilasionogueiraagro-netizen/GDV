@@ -30,6 +30,11 @@ ok(qtd.LARANJA === 12.723, '"12.723 Ton" = 12,723 t (em tonelada, um ponto só �
 ok(qtd.MANGA === 1500 && qtd['GOIABA'] === 1500.5 && qtd.COCO === 2000, '"1.500 Kg" = 1.500; "1.500,5 Kg" = 1.500,5; "2.000 Caixas" = 2.000 (ponto de milhar)', qtd);
 ok(qtd['LIMÃO'] === 80 && qtd.TOMATE === 0.5 && qtd.BANANA === null, '"80 Ton" = 80; "0,5 Ton" = 0,5; sem quantidade = null', qtd);
 ok(L.copia(P.parseProdutos(JSON.stringify([{ p: 'ABIU', q: '3', u: 'Kg' }])))[0].qtd === 3, 'formato novo (objeto {p, q, u}) também lido');
+// o campo do app grava com ponto decimal: "0.700 Kg" é 0,7 kg (milhar nunca começa com 0), no painel e no back (dashboard, relatórios)
+const p07 = L.copia(P.parseProdutos(JSON.stringify(['MAMÃO - 0.700 Kg', 'CAJU - 0.5 Kg', 'ACEROLA - 0,700 Kg'])));
+ok(p07[0].qtd === 0.7 && p07[1].qtd === 0.5 && p07[2].qtd === 0.7, 'painel: "0.700 Kg" = 0,7 kg (não 700); "0.5" e "0,700" também', p07.map(x => x.qtd));
+const Bk = L.carregarBack(['quantidade_']);
+ok(Bk.quantidade_('0.700', 'Kg') === 0.7 && Bk.quantidade_('1.500', 'Kg') === 1500 && Bk.quantidade_('0.7', 'Kg') === 0.7, 'back: "0.700" = 0,7; "1.500" continua mil e quinhentos', [Bk.quantidade_('0.700', 'Kg'), Bk.quantidade_('1.500', 'Kg')]);
 ok(L.copia(TF.unidade('Ton')).join() === 'kg,1000' && L.copia(TF.unidade('quilos')).join() === 'kg,1' && L.copia(TF.unidade('CX'))[0] === 'caixas', 'unidade canônica: Ton x 1000 em kg; caixas à parte');
 
 // 3. alerta de quantidade fora do comum (> 60 t num produto)

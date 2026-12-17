@@ -251,6 +251,9 @@ const TFUI = (() => {
   const campo = (id, rot, v, extra = '') => `<label>${rot}<input id="tf-${id}" value="${esc(v)}" ${extra}></label>`;
   const opts = (lista, atual) => lista.map(x => `<option ${x === atual ? 'selected' : ''}>${esc(x)}</option>`).join('');
   const selUF = (id, rot, v) => `<label>${rot} <small>(opcional)</small><select id="tf-${id}"><option value="">—</option>${opts(CONFIG.ufs, v)}</select></label>`;
+  /** Quantidade como o TF grava: o campo numérico usa ponto decimal; sem zeros à direita ("0.700" vira "0.7", "1.500" vira "1.5"), para
+   *  não ser lida como milhar ("1.500" = mil e quinhentos) no painel e no dashboard. */
+  const qtdGravada = q => { const n = Number(q); return q !== '' && isFinite(n) ? String(n) : String(q); };
   const linhaProd = (p, i) => `<div class="prod" data-i="${i}"><select><option value=""></option>${opts(T.produtos, p.p)}</select>
     <input type="number" inputmode="decimal" min="0" step="any" placeholder="Qtd." value="${esc(p.q)}"><select>${opts(T.unidades, p.u)}</select>
     <button type="button" class="mini" data-tf="delprod" data-i="${i}" aria-label="Remover produto">${icone('fechar')}</button></div>`;
@@ -702,7 +705,7 @@ const TFUI = (() => {
     // assinaturas desenhadas viram arquivos PNG (gravados só quando o TF for gravado); recusa: sem assinatura do fiscalizado
     const assS = { dono: 'tfs', id, ass: {}, assNovas: { ...S.assNovas } }; if (S.recusa) delete assS.assNovas.fiscalizado;
     const { mapa: assMapa, novos: assArqs } = Anexos.prepararAssinaturas(assS), fotos = S.fotos.slice(), recusa = S.recusa ? 1 : 0;
-    const prods = D.produtos.filter(p => p.p && p.q).map(p => `${p.p} - ${p.q} ${p.u}`);
+    const prods = D.produtos.filter(p => p.p && p.q).map(p => `${p.p} - ${qtdGravada(p.q)} ${p.u}`);
     const nome = D.nome.trim().toUpperCase();
     const pessoa = { id: doc, tipo: doc.length === 14 ? 'PJ' : 'PF', nome, rg: D.rg.trim(), endereco: D.endereco.trim(), municipio: D.municipio.trim(), uf: D.uf.trim().toUpperCase(), telefone: D.telefone.trim(), criadoEm: t0, atualizadoEm: t0 };
     // documento padrão/inválido (000.000.000-00…) não identifica ninguém: não vira cadastro nem liga a placa a um nome
@@ -780,7 +783,7 @@ const TFUI = (() => {
       : `O último nº usado nesta barreira em ${a} é ${num4(sug.ultimo)}: o ${num4(n)} é menor e a sequência não muda.`;
     if (!confirm(`Gravar o TF ${num4(n)}/${a} - ${bar.sufixo}${papel ? ' (papel)' : ''} (digitado do papel)?\n\n${efeito}`)) return fim();
     const t0 = Date.now(), nome = (D.nome.trim() || 'NÃO IDENTIFICADO').toUpperCase(), hist = reincDe(st.hist);
-    const prods = D.produtos.filter(p => p.p && p.q).map(p => `${p.p} - ${p.q} ${p.u}`);
+    const prods = D.produtos.filter(p => p.p && p.q).map(p => `${p.p} - ${qtdGravada(p.q)} ${p.u}`);
     const pessoa = doc ? { id: doc, tipo: doc.length === 14 ? 'PJ' : 'PF', nome, rg: D.rg.trim(), endereco: D.endereco.trim(), municipio: D.municipio.trim(), uf: D.uf.trim().toUpperCase(), telefone: D.telefone.trim(), criadoEm: t0, atualizadoEm: t0 } : null;
     const placa = docOk(doc) && D.placa.length >= 7 ? { id: D.placa, doc, nome, criadoEm: t0, atualizadoEm: t0 } : null;   // documento padrão: sem vínculo
     const rec = {

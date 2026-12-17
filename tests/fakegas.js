@@ -192,7 +192,7 @@ http.createServer((req, res) => {
   if (!online) { req.destroy(); return; }
   let b = ''; req.on('data', c => b += c);
   req.on('end', () => { res.setHeader('content-type', 'application/json'); res.end(ctx.doPost({ postData: { contents: b } }).getContent()); });
-}).listen(PORTA_API);
+}).listen(PORTA_API, '127.0.0.1'); // só este PC (nunca 0.0.0.0)
 // servidor estático do web/
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/json' };
 http.createServer((req, res) => {
@@ -208,5 +208,5 @@ http.createServer((req, res) => {
     }
     res.end(d);
   });
-}).listen(PORTA_WEB);
+}).listen(PORTA_WEB, '127.0.0.1');
 console.log('ready');

@@ -99,7 +99,7 @@ const pessoasDoTurno = (t, v) => (v || []).reduce((s, x) => s + (Number(x.pessoa
 // Dentro da Fiscalização de Trânsito o TF também está embutido (botão "Lavrar TF"); o menu de baixo muda conforme o módulo.
 let MODULO = 'hub';
 const NAVS = {
-  hub: [['modulos', 'inicio', 'Módulos'], ['config', 'status', 'Status']],
+  hub: [['modulos', 'inicio', 'Módulos'], ['config', 'pessoa', 'Perfil do servidor']],
   veiculos: [['modulos', 'inicio', 'Módulos'], ['home', 'rota', 'Turno'], ['registrar', 'mais', 'Registrar'], ['lista', 'lista', 'Lista'], ['historico', 'historico', 'Histórico']],
   tf: [['modulos', 'inicio', 'Módulos'], ['tf', 'documento', 'Meus TFs'], ['tfnovo', 'mais', 'Novo TF']],
   escala: [['modulos', 'inicio', 'Módulos'], ['escalas', 'calendario', 'Escalas']],

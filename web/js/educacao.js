@@ -159,7 +159,7 @@ const EducacaoUI = (() => {
         <label>Folders / flyers entregues<input type="number" id="edu-folders" min="0" step="1" inputmode="numeric" value="${esc(v.folders || '')}" placeholder="0"></label></div>
       <label>Observações<textarea id="edu-obs" rows="3" maxlength="${MAX_OBS}">${esc(v.obs || '')}</textarea></label>
       <details class="serv-doc-det" id="edu-serv-det"><summary>Servidor neste termo: <b id="edu-serv-resumo">${esc(resumoServ(sv))}</b></summary>
-        <p class="dica" style="text-align:left">Já preenchido com seus dados salvos. Edite aqui só se precisar trocar neste termo; para mudar o padrão, use a aba Status ou <a href="#" data-edu="meusdados">Meus dados</a>.</p>
+        <p class="dica" style="text-align:left">Já preenchido com seus dados salvos. Edite aqui só se precisar trocar neste termo; para mudar o padrão, use a aba Perfil do servidor ou <a href="#" data-edu="meusdados">Meus dados</a>.</p>
         <label>Nome do servidor *<input id="edu-f-nome" value="${esc(sv.nome)}" placeholder="Nome completo"></label>
         <label>Cargo *${cargoHTML('edu-f-cargo', sv.cargo)}</label>
         <label>Matrícula<input id="edu-f-matricula" value="${esc(sv.matricula)}" autocapitalize="characters" autocomplete="off" maxlength="30"></label>
@@ -255,7 +255,7 @@ const EducacaoUI = (() => {
     const todos = await meus(); if (!mostrar.viva()) return;
     mostrar(`<div class="tela-cab"><h2>${icone('dica')} Meus Termos</h2></div>
       <div class="srv-banner"><div>Servidor: <strong>${esc(s.nome)}</strong> · ${esc(s.cargo)} · ${esc(s.lotacao)}</div>
-        <a href="#" data-edu="meusdados">Alterar em Status</a></div>
+        <a href="#" data-edu="meusdados">Alterar no Perfil do servidor</a></div>
       <button class="botao" data-edu="novo" id="edu-novo">${icone('mais')} Novo Termo</button>
       <div id="eduItens">${todos.length ? todos.map(t => `<div class="item edu-item" data-edu="abrir" data-id="${esc(t.id)}"><div class="topo"><div><div class="placa">${esc(t.numeroTxt)}</div><div class="tipo">${esc(t.tipoMedida === OUTRO && t.tipoMedidaOutro ? t.tipoMedidaOutro : t.tipoMedida)}</div></div><div class="hora">${esc(dBR(t.data))}</div></div>
         <div class="info">${esc(t.municipio)} · ${esc(t.local)} · ${esc(Number(t.pessoas) || 0)} pessoa(s)</div>${situacao(t)}

@@ -807,7 +807,7 @@ const PCEVisita = (() => {
         <label>Local da fiscalização *<input id="vi-local" maxlength="200" value="${esc(V.local)}" autocomplete="off" placeholder="ex.: Propriedade Sítio Boa Vista, Ramal do Km 3"></label>
         <div class="duas">${inp('vi-', 'data', 'Data', V.data, `type="date" max="${hojeISO()}"`)}${inp('vi-', 'hora', 'Hora', V.hora, 'type="time"')}</div>
         <details class="serv-doc-det" id="vi-serv-det"><summary>Servidor nesta visita: <b id="vi-serv-resumo">${esc(sv.servidor || '')} · ${esc(sv.cargo || '')}${sv.matricula ? ' · Mat. ' + esc(sv.matricula) : ''} · ${esc(sv.lotacao || '')}</b></summary>
-          <p class="dica" style="text-align:left">Já preenchido com seus dados salvos. Edite aqui só se precisar trocar nesta visita; para mudar o padrão, use a aba Status.</p>
+          <p class="dica" style="text-align:left">Já preenchido com seus dados salvos. Edite aqui só se precisar trocar nesta visita; para mudar o padrão, use a aba Perfil do servidor.</p>
           <label>Nome do servidor *<input id="vi-s-nome" value="${esc(sv.servidor || '')}" placeholder="Nome completo"></label>
           <label>Cargo *${U().cargoHTML('vi-s-cargo', sv.cargo || '')}</label>
           <label>Matrícula<input id="vi-s-matricula" value="${esc(sv.matricula || '')}" autocapitalize="characters" autocomplete="off" maxlength="30"></label>

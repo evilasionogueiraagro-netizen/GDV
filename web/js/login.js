@@ -80,7 +80,7 @@ const Login = (() => {
     const eu = Sync.situacao() === 'ok' ? Sync.usuario() : null;
     if (eu && eu.matricula !== d.matricula) {                                  // aparelho da base: não derruba quem está trabalhando nele
       return cartaoLink('Este link é de outra pessoa', `<p>O link é da matrícula <b>${esc(d.matricula)}</b>, e este aparelho está com o acesso de <b>${esc(eu.nome)}</b>.
-        Abra o link em outro aparelho ou saia deste acesso antes (Status, botão Sair).</p>`, 'fechar', 'Continuar');
+        Abra o link em outro aparelho ou saia deste acesso antes (Perfil do servidor, botão Sair).</p>`, 'fechar', 'Continuar');
     }
     view(`<form class="card aviso" id="fSenhaLink"><h3>${icone('chave')} Crie a sua senha</h3>
       <p>Olá, ${esc(d.nome)}! A sua matrícula é <b id="lMat">${esc(d.matricula)}</b>. Escolha uma senha com pelo menos 8 caracteres.</p>

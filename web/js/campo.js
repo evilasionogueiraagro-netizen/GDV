@@ -408,7 +408,7 @@ const Campo = (() => {
     if (!mostrar.viva()) return;
     mostrar(`<div class="tela-cab"><h2>${icone('pessoa')} Produtores</h2></div>
       <div class="srv-banner pce-serv"><div>Servidor: <strong>${esc(s.nome)}</strong>${dig ? ' · Digitação do papel' : ' · ' + esc(s.cargo) + ' · ' + esc(s.lotacao)}${s.matricula ? ' · Mat. ' + esc(s.matricula) : ''}</div>
-        <button type="button" data-pce="servidor" id="pce-meusdados">Alterar em Status</button></div>
+        <button type="button" data-pce="servidor" id="pce-meusdados">Alterar no Perfil do servidor</button></div>
       <button class="botao campo-novo-topo" type="button" data-campo="novo" id="campo-novo">${icone('mais')} Novo produtor</button>
       <div class="card">
         ${formBuscaHTML('campo')}

@@ -299,7 +299,7 @@ nav button span { font-size:11px; line-height:1.1; } nav button.on { color:var(-
   nav button span { font-size:14.5px; } nav button:hover { background:var(--sf2); } nav button.on { background:var(--sel); }
   main { max-width:980px; padding:22px 28px; }
   main:has(> form) { max-width:880px; }                        /* formulários: linhas de leitura confortáveis */
-  #toast { bottom:28px; left:calc(50% + 108px); }
+  #toast { top:auto; bottom:28px; left:calc(50% + 108px); }   /* top:auto: sem ele o aviso estica do topo ao rodapé */
   #pceItens, #lista, .lista-itens { display:grid; grid-template-columns:repeat(auto-fill, minmax(420px, 1fr)); gap:12px; align-items:start; }
   #pceItens > .item, #pceItens > .card { margin:0; } #pceItens > .dica, #pceItens > .vazio { grid-column:1 / -1; }
   /* levantamentos do PCE em tabela: cabeçalho + uma linha baixa por levantamento */

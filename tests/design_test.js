@@ -55,5 +55,10 @@ const linhas = ico.split('\n').filter(l => /^\s+'?[a-z][a-z-]*'?: '<(path|circle
 ok(linhas.length >= 50 && linhas.every(l => /\/\/ [a-z0-9-]+\s*$/.test(l)), `cada um dos ${linhas.length} ícones aponta para um ícone da Lucide (comentário no fim da linha)`);
 ok(!/<(circle|path) [^>]*fill="(?!none)/.test(ico), 'ícones sem preenchimento (traço, como a Lucide)');
 
+// 6) aviso flutuante (#toast) do app de campo: regra que prende embaixo solta o topo (senão estica do topo ao rodapé na tela larga)
+const regrasToast = [...ler(WEB, 'css/app.css').matchAll(/#toast\s*\{([^}]*)\}/g)].map(m => m[1]);
+const esticadas = regrasToast.filter(r => /bottom:\s*(?!auto)/.test(r) && !/top:\s*auto/.test(r));
+ok(regrasToast.length >= 2 && !esticadas.length, '#toast: toda regra com bottom também tem top:auto (aviso não estica)', esticadas);
+
 console.log('FALHOU=' + falhas);
 process.exit(falhas ? 1 : 0);

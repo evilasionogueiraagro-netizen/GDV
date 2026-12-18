@@ -770,7 +770,7 @@ const PCEUI = (() => {
         <div class="card">
           <div class="pce-form-row">
             <label>Pesquisar nos meus termos<input id="pceTQ" autocomplete="off" placeholder="Nº do termo, produtor, CPF/CNPJ, município, cultura ou programa"></label>
-            <label>Mostrar<select id="pceTTipo"><option value="">Todos os termos neste aparelho</option><option value="amostra">Termos de Fiscalização com amostra coletada</option></select></label>
+            <label>Mostrar<select id="pceTTipo"><option value="">Todos os Termos de Fiscalização</option><option value="amostra">Termos de Fiscalização com amostra coletada</option></select></label>
           </div>
         </div>
         <div id="pceTItens"></div>
@@ -857,7 +857,7 @@ const PCEUI = (() => {
       <div class="pce-termo-info">
         <div class="pce-termo-top">
           <span class="pce-termo-num">${esc(t.numeroTxt)}</span>
-          <span class="pce-badge">Termo de Colheita</span>
+          <span class="pce-badge">Termo de Colheita de Amostras</span>
           ${selosSituacao(t, podeAnt)}
           <span class="pce-termo-data">${esc(dBR(t.data))}</span>
         </div>

@@ -964,7 +964,7 @@ body.pce-site .pce-colheita-sub {
 .pce-g-tabela { overflow-x: auto; }
 .pce-g-cab, .pce-g-item {
   display: grid;
-  grid-template-columns: 158px 92px minmax(140px, 1.1fr) minmax(160px, 1.25fr) 105px minmax(120px, 1fr) auto;
+  grid-template-columns: 158px 92px minmax(140px, 1.1fr) minmax(160px, 1.25fr) 105px minmax(120px, 1fr) 170px;
   gap: 12px;
   align-items: center;
   padding: 12px;

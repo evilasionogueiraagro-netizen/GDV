@@ -428,7 +428,8 @@ const Campo = (() => {
     for (const st of ['pessoas', 'propriedades', 'termosPce', 'colheitas', 'cadastrosPce', 'levantamentos']) {
       t += (await Store.todos(st)).filter(x => x.pendente).length;
     }
-    return t + (await Sync.arquivosPendentes());
+    const ap = await Sync.arquivosPendentes();
+    return t + (Array.isArray(ap) ? ap.length : Number(ap) || 0);
   }
 
   async function telaInicio() {

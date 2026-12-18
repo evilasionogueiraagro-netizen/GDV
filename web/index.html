@@ -10,6 +10,7 @@
 <link rel="apple-touch-icon" href="img/icone-egdv-192.png">
 <link rel="stylesheet" href="css/design.css">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/pce.css">
 </head>
 <body class="toque">
 <header class="barra-topo">
@@ -17,6 +18,25 @@
        escondido e a situação do envio segue na tela Status. Para voltar: a <img src="img/logo-adaf.png" alt="ADAF"> antes do <div> e tirar o hidden -->
   <div class="barra-topo-titulo"><h1>Portal e-GDV</h1><div class="topo-sub" id="topoSub" hidden></div><div id="sync" hidden>…</div></div>
   <a class="barra-topo-manual" id="btnManualTopo" href="manual.html" aria-label="Manual de uso" title="Manual de uso"><span data-icone="manual"></span></a>
+</header>
+<header id="pceTopo" class="pce-topbar" hidden>
+  <div class="pce-topbar-in">
+    <button type="button" class="pce-brand" data-v="modulos" title="Voltar aos módulos do Portal e-GDV">
+      <span class="pce-brand-mark" aria-hidden="true">GDV</span>
+      <span class="pce-brand-txt">
+        <span class="pce-brand-title">Portal e-GDV</span>
+        <span class="pce-brand-sub">PCE · Gerência de Defesa Vegetal — ADAF</span>
+        <span class="pce-brand-sub-mob">PCE · ADAF</span>
+      </span>
+    </button>
+    <div class="pce-topbar-right">
+      <button type="button" class="pce-pill-srv pce-serv" data-pce="servidor" id="pce-meusdados" title="Alterar dados do servidor">
+        <span data-icone="pessoa"></span>
+        <span id="pceTopoSrv">Servidor</span>
+      </button>
+      <button type="button" class="pce-pill-online" data-v="pcecampo" id="pceTopoOnline" title="Situação da conexão e dados offline">Online</button>
+    </div>
+  </div>
 </header>
 <div id="atualizar" hidden><span><span data-icone="sincronizar"></span> Nova versão do app disponível.</span> <button id="btnAtualizar" type="button">Atualizar agora</button></div>
 <main id="view"></main>

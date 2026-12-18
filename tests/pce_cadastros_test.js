@@ -99,6 +99,7 @@ const post = b => fetch(amb.API + '/', { method: 'POST', body: JSON.stringify(b)
   const tok = (await f2.conta).token;
   let r = await post({ action: 'sync', key: tok, since: 0, levantamentos: [lev], propriedades: [{ id: 'PRP-HIST-1', codigo: 'PRP-HIST-1', nome: 'Sitio Historico', doc: '11144477735', municipio: 'Manaus', criadoEm: Date.now(), atualizadoEm: Date.now() }] });
   ok(r.ok, 'semeia levantamento antigo e propriedade sem frutos no servidor', r);
+  await f2.evaluate(() => go('pceprodutores')); await f2.waitForSelector('#campoQ');
   await f2.fill('#campoQ', '11144477735'); await f2.click('#campoBuscar'); await f2.waitForSelector('#campoSrv [data-campo=trazer]'); await f2.click('#campoSrv [data-campo=trazer]'); await f2.waitForSelector('#pce-produtor');
   ok(/Há sugestão do histórico: Cacau/.test(await f2.textContent('.pce-prop')) && await f2.locator('.pce-frutos li').count() === 0, 'a tela mostra a sugestão (Cacau), sem tratá-la como cadastro');
   ok((await f2.evaluate(() => Store.obter('propriedades', 'PRP-HIST-1'))).frutos === '' || !(await f2.evaluate(() => Store.obter('propriedades', 'PRP-HIST-1'))).frutos, 'a sugestão não grava nada (só leitura até salvar)');
@@ -108,7 +109,7 @@ const post = b => fetch(amb.API + '/', { method: 'POST', body: JSON.stringify(b)
   await A.sync(f2);
   let pr = (await A.aba('Propriedades')).find(x => x.id === 'PRP-HIST-1'), fr = JSON.parse(pr.frutos);
   ok(fr.length === 1 && fr[0].id === 'sug-cacau' && Number(fr[0].area) === 2.5, 'salvou: vira cadastro (id sug-cacau, área editada 2,5)', fr);
-  await f2.evaluate(() => go('pce')); await f2.waitForSelector('#campoQ'); await f2.fill('#campoQ', '11144477735');
+  await f2.evaluate(() => go('pceprodutores')); await f2.waitForSelector('#campoQ'); await f2.fill('#campoQ', '11144477735');
   await f2.waitForSelector('#campoRes .campo-res-item', { timeout: 5000 });
   await f2.evaluate(async () => { await Campo.consultar('11144477735'); });                 // nova consulta ao servidor: nada sobrescreve o fruto editado
   const loc = await f2.evaluate(async () => { const x = await Store.obter('propriedades', 'PRP-HIST-1'); return { f: JSON.parse(x.frutos), s: x.frutosSugeridos || [] }; });

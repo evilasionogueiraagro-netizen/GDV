@@ -145,8 +145,10 @@ async function sincronizar(p) {
     await p.click('.modulo[data-v=pce]'); await p.waitForSelector('#pceServForm');
     await passo('Identificação do servidor', () => foto('app-celular', 'identificacao-do-servidor', 'Primeira entrada no PCE: identificação do servidor (cargo, matrícula e lotação)', p));
     await p.selectOption('#pce-s-cargo', { index: 1 }); await p.fill('#pce-s-matricula', '000.000-0'); await p.selectOption('#pce-s-lotacao', 'Manaus');
-    await p.click('#pce-s-salvar'); await p.waitForSelector('#campo-novo');
-    await passo('Produtores (lista vazia)', () => tela('app', 'produtores-lista-vazia', 'Produtores: busca, "Novo produtor" e "Baixar dados para o campo" (menu Módulos | Produtores | Termos)', { pc: true, escuro: true }));
+    await p.click('#pce-s-salvar'); await p.waitForSelector('#pce-inicio');
+    await passo('Painel do PCE', () => tela('app', 'painel-pce', 'Painel do PCE: sincronização, Cadastros, Fiscalização, Termos e documentos', { pc: true, escuro: true }));
+    await ir(p, 'pceprodutores'); await p.waitForSelector('#campo-novo');
+    await passo('Produtores (lista vazia)', () => tela('app', 'produtores-lista-vazia', 'Buscar produtor: pesquisa, filtros e "Novo produtor"', { pc: true, escuro: true }));
 
     // ---- 2. cadastro do produtor, da propriedade e dos frutos ----
     await p.click('#campo-novo'); await p.waitForSelector('#pceProdForm');
@@ -162,7 +164,7 @@ async function sincronizar(p) {
     await passo('Novo produtor (preenchido)', () => foto('app-celular', 'novo-produtor-preenchido', 'Novo produtor preenchido, com quatro frutos (cultura do catálogo, cultivar, área, plantas)', p));
     await p.click('#pp-salvar'); await p.waitForSelector('#pce-produtor');
     await passo('Tela do produtor', () => tela('app', 'tela-do-produtor', 'Tela do produtor: frutos, "Nova visita", fichas oficiais por modelo e a lista de visitas', { pc: true, escuro: true }));
-    await passo('Produtores (com um produtor)', async () => { await ir(p, 'pce'); await p.waitForSelector('.campo-res-item'); await p.fill('#campoQ', 'ficticio'); await p.waitForSelector('.campo-res-item');
+    await passo('Produtores (com um produtor)', async () => { await ir(p, 'pceprodutores'); await p.waitForSelector('.campo-res-item'); await p.fill('#campoQ', 'ficticio'); await p.waitForSelector('.campo-res-item');
       await foto('app-celular', 'produtores-busca', 'Produtores: busca por nome, CPF/CNPJ ou propriedade (funciona sem internet com os dados baixados)', p); });
 
     // ---- 3. Nova visita em passos: Cacau (monilíase detectada, com amostra), Laranja (citros negativo) e Banana (Moko, opcional, com Tem) ----

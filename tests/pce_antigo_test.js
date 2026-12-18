@@ -112,7 +112,7 @@ const uuid = () => require('crypto').randomUUID();
   const A = await aparelho(E);
   await A.evaluate(() => Sync.sincronizar()); await A.reload(); await A.waitForFunction(() => typeof Sync !== 'undefined' && Sync.ativado());
   ok(await A.evaluate(() => JSON.stringify(Sync.permissoes())) === '{"veiculos":0,"tf":0,"pce":1,"antigo":0,"escala":0,"educacao":1,"checklist":1}', 'app recebeu permissões: só PCE, antigo=0');
-  if (!(await A.locator('.modulo').count())) await A.click('nav [data-v=modulos]');
+  if (!(await A.locator('.modulo').count())) await A.click('nav [data-v=modulos]:visible, .pce-brand[data-v=modulos]:visible');
   await A.click('.modulo[data-v=pce]'); await A.waitForSelector('#pceServForm');
   ok(await A.locator('#pce-s-digitacao').count() === 0, 'sem permissão: identificação sem "Só vou digitar registros antigos do papel"');
   // servidor recusa registro antigo sem a permissão (sync e pceEmitir)
@@ -125,19 +125,19 @@ const uuid = () => require('crypto').randomUUID();
   r = await U.permissoes(UIDS['Pessoa Ficticia Delta Estagiaria'], U.lista({ veiculos: 0, tf: 0, pce: 1, antigo: 1 })); ok(r.ok && r.permissoes.includes('digitarDoPapel'), 'painel: estagiária com PCE + Gerenciar termos realizados');
   await A.evaluate(() => Sync.sincronizar()); await A.reload(); await A.waitForFunction(() => typeof Sync !== 'undefined' && Sync.ativado());
   ok(await A.evaluate(() => Sync.pode('antigo')), 'app recebeu antigo=1');
-  if (!(await A.locator('.modulo').count())) await A.click('nav [data-v=modulos]');
+  if (!(await A.locator('.modulo').count())) await A.click('nav [data-v=modulos]:visible, .pce-brand[data-v=modulos]:visible');
   await A.click('.modulo[data-v=pce]'); await A.waitForSelector('#pceServForm');
   await A.check('#pce-s-digitacao'); await A.click('#pce-s-salvar');
-  await A.waitForSelector('#campo-novo');
+  await A.waitForSelector('#pce-inicio');
   ok(/Digitação do papel/.test(await A.textContent('.pce-serv')), 'quem só digita: sem cargo/lotação, a identificação diz "Digitação do papel"');
-  await A.click('nav [data-v=pcetermos]'); await A.waitForSelector('#mon-novo-papel');
+  await A.evaluate(() => go('pcetermos')); await A.waitForSelector('#mon-novo-papel');
   ok(await A.locator('#pce-novotermoantigo').count() === 1 && await A.locator('#pce-novolevantigo').count() === 0 && await A.locator('#pce-novolev').count() === 0 && await A.locator('#pce-novotermo').count() === 0,
     'quem só digita: a lista de Termos traz só "Termo de Fiscalização" e "Termo de Colheita" do papel (o levantamento do papel saiu)');
   await PA.novoProdutor(A, { doc: '111.444.777-35', nome: 'Produtor Digitado Ficticio', propriedade: 'Sitio Digitado', codigo: 'PRP-DIG-1', municipio: 'Manaus', frutos: [{ cultura: 'Banana', area: 1 }] });
   ok(await A.locator('#pce-novavisita').count() === 0, 'quem só digita não faz visita: a tela do produtor não tem "Nova visita"');
 
   console.log('4) Termo de Fiscalização do papel: formulário');
-  await A.click('nav [data-v=pcetermos]'); await A.waitForSelector('#mon-novo-papel'); await A.click('#mon-novo-papel'); await A.waitForSelector('#monTfForm.pce-antigo');
+  await A.evaluate(() => go('pcetermos')); await A.waitForSelector('#mon-novo-papel'); await A.click('#mon-novo-papel'); await A.waitForSelector('#monTfForm.pce-antigo');
   ok((await A.inputValue('#mt-data')) === '' && (await A.inputValue('#mt-hora')) === '' && (await A.inputValue('#mt-snome')) === '' && (await A.inputValue('#mt-municipio')) === '', 'data, hora, servidor e município vazios (nada de "agora" nem do perfil)');
   ok(await A.locator('.pce-canvas').count() === 0 && await A.locator('[data-mon=gps]').count() === 0, 'sem assinaturas e sem GPS');
   ok((await A.getAttribute('#mt-data', 'max')) === hojeL(), 'campo data com máximo = hoje');
@@ -190,7 +190,7 @@ const uuid = () => require('crypto').randomUUID();
   // 2º registro: outro servidor, sem coordenada (opcional no papel)
   await preencherTf({ snome: 'João Pereira Alves', cargo: 2, matricula: '', lotacao: 'Manaus', unidade: 'Itacoatiara', num: '2', data: `${ANO}-03-15`, hora: '14:10', doc: '11144477735', nome: 'Maria Produtora' });
   await A.click('#mt-salvar'); await A.waitForSelector('#mon-m-ok', { timeout: 15000 }); await A.click('#mon-m-ok'); await A.waitForSelector('#mon-pronto');
-  await A.click('nav [data-v=pcetermos]'); await A.waitForSelector('#pceTItens .item');
+  await A.evaluate(() => go('pcetermos')); await A.waitForSelector('#pceTItens .item');
   ok(await A.locator('#pceTItens .item').count() === 2, 'lista com os 2 Termos digitados');
   // 3º: nome da lista completa cargo/matrícula/lotação
   await A.click('#mon-novo-papel'); await A.waitForSelector('#monTfForm.pce-antigo');
@@ -213,7 +213,7 @@ const uuid = () => require('crypto').randomUUID();
   ok(loc.length === 1 && loc[0].enviado === 1 && loc[0].dados === '' && /drive/.test(loc[0].url), 'PDF enviado sai do aparelho (fica só o link)');
 
   console.log('6) reabrir/editar o Termo do papel');
-  await A.click('nav [data-v=pcetermos]'); await A.waitForSelector('#pceTItens .item');
+  await A.evaluate(() => go('pcetermos')); await A.waitForSelector('#pceTItens .item');
   await A.click(`.item.pce-termo[data-termo="${l1.id}"] [data-mon=abrir]`); await A.waitForSelector('#monTfForm.pce-antigo');
   ok((await A.inputValue('#mt-snome')) === 'Maria Souza Lima' && (await A.inputValue('#mt-data')) === `${ANO}-03-15` && /^-3,119/.test(await A.inputValue('#mt-lat')), 'reabre no formulário do papel (servidor, data e coordenada)');
   ok(/Abrir no Drive/.test(await A.textContent('#mt-pdfs-lista')) && await A.locator('#mt-salvar-outro').count() === 0, 'PDF listado com link do Drive; edição sem "Salvar e digitar outro"');
@@ -223,7 +223,7 @@ const uuid = () => require('crypto').randomUUID();
   ok(l1b.endereco === 'Ramal Corrigido, 5' && l1b.servidor === 'Maria Souza Lima' && l1b.registroAntigo === 1 && JSON.parse(l1b.documentos).length === 1 && l1b.numeroTxt === l1.numeroTxt, 'edição mantém servidor, número do papel, registroAntigo e o PDF');
 
   console.log('7) PDF do Termo do papel sem marca de registro antigo');
-  await A.click('nav [data-v=pcetermos]'); await A.waitForSelector('#pceTItens .item');
+  await A.evaluate(() => go('pcetermos')); await A.waitForSelector('#pceTItens .item');
   let pr = await imprimir(A, `.item.pce-termo[data-termo="${l1.id}"] [data-mon=imprimir]`);
   ok(/TERMO DE FISCALIZAÇÃO Nº 001/.test(pr.texto) && new RegExp(`${ANO} Ano - ITACOATIARA Unidade`).test(pr.texto) && pr.texto.includes('Maria Souza Lima') && pr.texto.includes('JOSÉ DA SILVA') && /Ramal Corrigido/.test(pr.texto), 'Termo impresso: número do papel, servidor, interessado e endereço corrigido', pr.texto.slice(0, 700));
   ok(!/antig|papel|digitad|escanead|registroAntigo/i.test(pr.texto) && !/±/.test(pr.texto), 'Termo sem "registro antigo"/"papel"/"digitado" e sem precisão de GPS');
@@ -253,7 +253,7 @@ const uuid = () => require('crypto').randomUUID();
     lat: -3.1, lon: -60.02, precisao: 10, cultura: 'Banana', quantidade: 1, analise: '', partes: 'folhas', descricao: 'x', fotos: '[]', testemunha1Nome: '', testemunha1Doc: '',
     testemunha2Nome: '', testemunha2Doc: '', assinaturas: '{}', local: 'Manaus/AM', cancelado: 0, motivoCancel: '', excluido: 0, criadoEm: Date.now(), atualizadoEm: Date.now(), ...extra });
   ok((await post({ action: 'pceEmitir', key: F.token, colheita: C(1) })).emitido && (await post({ action: 'pceEmitir', key: F.token, colheita: C(2) })).emitido, 'fiscal em campo já emitiu 001 e 002');
-  await A.click('nav [data-v=pcetermos]'); await A.waitForSelector('#pce-novotermoantigo');
+  await A.evaluate(() => go('pcetermos')); await A.waitForSelector('#pce-novotermoantigo');
   ok(await A.locator('#pce-novotermo').count() === 0, 'quem só digita: lista de termos só com "Termo antigo"');
   await A.click('#pce-novotermoantigo'); await A.waitForSelector('#pceTermoForm.pce-antigo');
   ok(await A.locator('.pce-canvas').count() === 0 && (await A.inputValue('#pce-t-data')) === '' && (await A.inputValue('#pce-t-unidade')) === '' && await A.locator('#pce-t-numero').count() === 0, 'termo antigo: sem assinaturas, sem data, número digitado (sem consulta automática)');
@@ -315,15 +315,15 @@ const uuid = () => require('crypto').randomUUID();
   console.log('9) fiscal em campo: a próxima Colheita da visita continua a sequência normal (006)');
   const Fp = await aparelho(F, { width: 400, height: 900 });
   await Fp.evaluate(() => Store.setMeta('pceServidor', { nome: 'Fiscal Pessoa Ficticia Alfa', cargo: 'Fiscal Agropecuário Engenheiro Agrônomo', matricula: '1', lotacao: 'Manaus' }));
-  await Fp.click('nav [data-v=modulos]').catch(() => {}); await Fp.waitForSelector('.modulo[data-v=pce]'); await Fp.click('.modulo[data-v=pce]'); await Fp.waitForSelector('#campo-novo');
-  await Fp.click('nav [data-v=pcetermos]'); await Fp.waitForSelector('#mon-novo-papel');
+  await Fp.click('nav [data-v=modulos]:visible, .pce-brand[data-v=modulos]:visible').catch(() => {}); await Fp.waitForSelector('.modulo[data-v=pce]'); await Fp.click('.modulo[data-v=pce]'); await Fp.waitForSelector('#pce-inicio');
+  await Fp.evaluate(() => go('pcetermos')); await Fp.waitForSelector('#mon-novo-papel');
   ok(await Fp.locator('#mon-novo-papel').count() === 1 && await Fp.locator('#pce-novotermoantigo').count() === 1, 'fiscal também vê "Termo de Fiscalização" e "Termo de Colheita" do papel');
   await PA.novoProdutor(Fp, { doc: '529.982.247-25', nome: 'Jose Ficticio', propriedade: 'Sitio Campo', codigo: 'PRP-ANT-1', municipio: 'Manaus', frutos: [{ cultura: 'Banana', area: 1 }] });
   await PA.visita(Fp, { frutos: ['Banana'], resultados: { Banana: { 'Moko da Bananeira': 'nao_detectada' } }, amostra: { Banana: { tipo: 'Folhas', codigo: 'AM-ANT-1', destino: 'LFDA-GO', qtd: 1 } } });
   const nCol = await Fp.locator('.pce-colheita-pronta .tf-num-inline, .pce-colheita-pronta').first().textContent();
   ok(new RegExp(`006/${ANO}/MANAUS`).test(nCol), 'Termo de Colheita nascido da visita: sugestão 006 (a sequência continua depois do 005 do papel)', nCol.replace(/\s+/g, ' ').slice(0, 120));
   // celular: formulários do papel
-  await Fp.click('nav [data-v=pcetermos]'); await Fp.waitForSelector('#mon-novo-papel'); await Fp.click('#mon-novo-papel'); await Fp.waitForSelector('#monTfForm.pce-antigo');
+  await Fp.evaluate(() => go('pcetermos')); await Fp.waitForSelector('#mon-novo-papel'); await Fp.click('#mon-novo-papel'); await Fp.waitForSelector('#monTfForm.pce-antigo');
   await Fp.fill('#mt-lat', `3°07'08,4"S`); await Fp.fill('#mt-lon', `60°01'18,1"W`);
   await Fp.screenshot({ path: DIR + 'pce_antigo_celular.png', fullPage: true });
   let largura = await Fp.evaluate(() => document.documentElement.scrollWidth); ok(largura <= 400, 'celular sem rolagem horizontal no Termo de Fiscalização do papel (' + largura + ' px)');
@@ -339,10 +339,10 @@ const uuid = () => require('crypto').randomUUID();
   await Gp.evaluate(() => Store.setMeta('pceServidor', { nome: 'Fiscal Bruno Sem Papel', cargo: 'Fiscal Agropecuário Engenheiro Agrônomo', matricula: '2', lotacao: 'Manaus' }));
   await Gp.evaluate(() => Sync.sincronizar());
   ok(await Gp.evaluate(() => Sync.pode('antigo') === false && Sync.pode('pce') === true), 'app: pode("antigo") = false por padrão');
-  await Gp.click('nav [data-v=modulos]').catch(() => {}); await Gp.waitForSelector('.modulo[data-v=pce]'); await Gp.click('.modulo[data-v=pce]'); await Gp.waitForSelector('#campo-novo');
-  await Gp.click('nav [data-v=pcetermos]'); await Gp.waitForSelector('#pceTQ');
+  await Gp.click('nav [data-v=modulos]:visible, .pce-brand[data-v=modulos]:visible').catch(() => {}); await Gp.waitForSelector('.modulo[data-v=pce]'); await Gp.click('.modulo[data-v=pce]'); await Gp.waitForSelector('#pce-inicio');
+  await Gp.evaluate(() => go('pcetermos')); await Gp.waitForSelector('#pceTQ');
   ok(await Gp.locator('#mon-novo-papel').count() === 0 && await Gp.locator('#pce-novotermoantigo').count() === 0 && await Gp.locator('.pce-papel').count() === 0, 'sem permissão: a lista de Termos não tem "Gerenciar termos realizados"');
-  await Gp.click('nav [data-v=pce]'); await Gp.waitForSelector('#pce-meusdados'); await Gp.click('#pce-meusdados'); await Gp.waitForSelector('#pceServForm');
+  await Gp.evaluate(() => go('pce')); await Gp.waitForSelector('#pce-meusdados'); await Gp.click('#pce-meusdados'); await Gp.waitForSelector('#pceServForm');
   ok(await Gp.locator('#pce-s-digitacao').count() === 0, 'sem permissão: sem a opção "Só vou digitar registros antigos do papel"');
   await Gp.evaluate(() => go('pcetf', { antigo: true })); await aviso(Gp, /digitar registros antigos/);
   ok(await Gp.locator('#monTfForm').count() === 0 && /digitar registros antigos/.test(await toast(Gp)), 'abrir o Termo de Fiscalização do papel à força: recusado com aviso');
@@ -352,7 +352,7 @@ const uuid = () => require('crypto').randomUUID();
   await Gp.ctx.close();
 
   console.log('9c) gerência tira a permissão com Termo do papel pendente: fica guardado com aviso');
-  await A.click('nav [data-v=pcetermos]'); await A.waitForSelector('#mon-novo-papel'); await A.click('#mon-novo-papel'); await A.waitForSelector('#monTfForm.pce-antigo');
+  await A.evaluate(() => go('pcetermos')); await A.waitForSelector('#mon-novo-papel'); await A.click('#mon-novo-papel'); await A.waitForSelector('#monTfForm.pce-antigo');
   await preencherTf({ snome: 'Maria Souza Lima', num: '3', data: `${ANO}-02-20`, hora: '07:45', doc: '11144477735', nome: 'Produtor Pendente', municipio: 'Manaus', unidade: 'Itacoatiara' });
   await A.context().setOffline(true); await A.evaluate(() => window.dispatchEvent(new Event('offline')));   // sem internet: o Termo fica pendente no aparelho
   await A.click('#mt-salvar'); await A.waitForSelector('#mon-m-ok', { timeout: 15000 }); await A.click('#mon-m-ok'); await A.waitForSelector('#mon-pronto');
@@ -362,17 +362,17 @@ const uuid = () => require('crypto').randomUUID();
   await A.waitForFunction(() => !Sync.pode('antigo'), null, { timeout: 10000 });
   const pendLoc = await A.evaluate(async () => (await Store.todos('termosPce')).filter(x => x.nome === 'PRODUTOR PENDENTE').map(x => x.pendente));
   ok(pendLoc.length === 1 && pendLoc[0] === 1 && !(await ler('TermosPCE')).some(x => x.nome === 'PRODUTOR PENDENTE'), 'Termo do papel continua pendente no aparelho e não foi gravado na planilha');
-  await A.click('nav [data-v=pcetermos]'); await A.waitForSelector('#pce-sem-antigo');
+  await A.evaluate(() => go('pcetermos')); await A.waitForSelector('#pce-sem-antigo');
   ok(await A.locator('#mon-novo-papel').count() === 0 && /sem autorização/.test(await A.textContent('.item.pce-termo:has-text("PRODUTOR PENDENTE")')) && await A.locator('.item.pce-termo:has-text("PRODUTOR PENDENTE") [data-mon=abrir]').count() === 0,
     'lista: aviso, sem botão do papel; Termo pendente marcado "sem autorização" e sem "Abrir"');
-  await A.click('nav [data-v=modulos]'); await A.waitForSelector('#avisoPerm');
+  await A.click('nav [data-v=modulos]:visible, .pce-brand[data-v=modulos]:visible'); await A.waitForSelector('#avisoPerm');
   ok(/digitar registros antigos \(do papel\).*guardados neste aparelho/.test(await A.textContent('#avisoPerm')), 'tela de módulos: ' + (await A.textContent('#avisoPerm')).trim());
   await A.evaluate(() => go('pcetermo', { antigo: true })); await aviso(A, /digitar registros antigos/);
   ok(await A.locator('#pceTermoForm').count() === 0 && /digitar registros antigos/.test(await toast(A)), 'Termo do papel sem permissão: não abre (aviso)');
   r = await U.permissoes(UIDS['Pessoa Ficticia Delta Estagiaria'], U.lista({ veiculos: 0, tf: 0, pce: 1, antigo: 1 })); ok(r.ok, 'painel: devolveu a permissão');
   await sync(A);
   ok((await ler('TermosPCE')).some(x => x.nome === 'PRODUTOR PENDENTE' && x.registroAntigo === 1), 'permissão de volta: o Termo guardado subiu sozinho');
-  await A.click('nav [data-v=pcetermos]'); await A.waitForSelector('#mon-novo-papel');
+  await A.evaluate(() => go('pcetermos')); await A.waitForSelector('#mon-novo-papel');
   ok(await A.locator('#pce-sem-antigo').count() === 0, 'botão do papel de volta, sem aviso');
 
   console.log('10) painel: registros entram normalmente, sem marca de registro antigo');

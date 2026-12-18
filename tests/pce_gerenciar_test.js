@@ -27,8 +27,9 @@ const toast = p => p.evaluate(() => (document.querySelector('.toast, #toast') ||
   console.log('1) quem só tem o PCE: vê e imprime os Termos de outros servidores, sem editar nem cancelar');
   const L = await A.aparelho(b, 'Pessoa Ficticia Leitora Tela', { conta: perm({}) });
   await A.identificar(L);
-  await L.click('nav [data-v=pcetermos]'); await L.waitForSelector('#pce-todos');
+  await L.click('nav [data-v=pcetermos]'); await L.waitForSelector('#pce-tab-planilha');
   ok(await L.locator('#pceTItens .item').count() === 0, 'a lista do aparelho continua só com os próprios (vazia)');
+  await L.click('#pce-tab-planilha'); await L.waitForSelector('#pce-g-buscar');
   await L.click('#pce-g-buscar'); await L.waitForSelector('.pce-g-item');
   ok(await L.locator('.pce-g-item').count() === 2 && /Autor: Pessoa Ficticia Autora Tela/.test(await L.textContent('#pceGItens')), 'a busca na planilha lista os 2 Termos da autora e mostra o autor');
   ok(await L.locator('.pce-g-item [data-pce=gpdf]').count() === 2 && await L.locator('.pce-g-item [data-pce=gabrir]').count() === 0 && await L.locator('.pce-g-item [data-pce=gcancelar]').count() === 0, 'sem a permissão: só PDF (sem "Abrir e editar" nem "Cancelar")');
@@ -39,7 +40,7 @@ const toast = p => p.evaluate(() => (document.querySelector('.toast, #toast') ||
   ok(/FULANO FICTICIO TESTE/i.test(await L.evaluate(() => window.__prints[0].texto)), 'PDF/impressão do Termo de outro servidor abre');
   ok(await L.evaluate(async () => (await Store.obter('termosPce', 'tela-visita') || {}).deOutro === 1), 'a cópia fica no aparelho marcada como de outro servidor');
   ok(await L.evaluate(async () => (await Sync.visiveis('termosPce', await Store.todos('termosPce'))).length === 0), 'e não aparece nas listas do login');
-  await L.click('nav [data-v=pce]'); await L.waitForSelector('#campo-novo'); await L.click('nav [data-v=pcetermos]'); await L.waitForSelector('#pce-todos');
+  await L.click('nav [data-v=pce]'); await L.waitForSelector('#pce-inicio'); await L.click('nav [data-v=pcetermos]'); await L.waitForSelector('#pce-tab-planilha'); await L.click('#pce-tab-planilha');
   ok(await L.evaluate(async () => (await Store.todos('termosPce')).length === 0), 'ao reabrir a lista, a cópia já enviada/consultada sai do aparelho');
   await L.ctx.setOffline(true); await L.evaluate(() => window.dispatchEvent(new Event('offline')));
   await L.click('#pce-g-buscar'); await L.waitForFunction(() => /Sem internet/.test((document.querySelector('#pceGItens') || {}).textContent || ''));
@@ -51,9 +52,9 @@ const toast = p => p.evaluate(() => (document.querySelector('.toast, #toast') ||
   console.log('2) quem tem "Gerenciar termos realizados": edita o Termo do papel e cancela o de visita; autor e auditoria');
   const G = await A.aparelho(b, 'Pessoa Ficticia Gestora Tela', { conta: perm({ antigo: 1 }) });
   await A.identificar(G);
-  await G.click('nav [data-v=pcetermos]'); await G.waitForSelector('#pce-todos');
+  await G.click('nav [data-v=pcetermos]'); await G.waitForSelector('#pce-tab-planilha');
   ok(/Gerenciar termos realizados/.test(await G.textContent('.pce-papel h3')), 'o cartão do papel se chama "Gerenciar termos realizados"');
-  await G.click('#pce-g-buscar'); await G.waitForSelector('.pce-g-item');
+  await G.click('#pce-tab-planilha'); await G.click('#pce-g-buscar'); await G.waitForSelector('.pce-g-item');
   ok(await G.locator('.pce-g-item [data-pce=gabrir]').count() === 1 && await G.locator('.pce-g-item [data-pce=gcancelar]').count() === 2, 'com a permissão: "Abrir e editar" só no Termo do papel; "Cancelar" nos dois');
   await G.click('.pce-g-item[data-gid=tela-papel] [data-pce=gabrir]'); await G.waitForSelector('#monTfForm.pce-antigo');
   ok((await G.inputValue('#mt-nome')) === 'FULANO FICTICIO TESTE' && (await G.inputValue('#mt-snome')) === 'Pessoa Ficticia Autora Tela', 'o Termo de outro servidor abre preenchido (inclusive o servidor que fez a vistoria)');
@@ -64,7 +65,7 @@ const toast = p => p.evaluate(() => (document.querySelector('.toast, #toast') ||
   ok(t.nome === 'BELTRANO FICTICIO CORRIGIDO' && t.usuario === autora.nome, 'planilha: nome corrigido e o autor continua a autora', [t.nome, t.usuario]);
   let h = (await lerAba('HistoricoDeAlteracoes')).filter(x => x.registroId === 'tela-papel');
   ok(h.length === 1 && h[0].usuarioId === G.conta.usuario.id && JSON.parse(h[0].antes).nome === 'FULANO FICTICIO TESTE' && JSON.parse(h[0].depois).nome === 'BELTRANO FICTICIO CORRIGIDO', 'auditoria: quem alterou e antes/depois do nome', h);
-  await G.click('nav [data-v=pcetermos]'); await G.waitForSelector('#pce-todos'); await G.click('#pce-g-buscar'); await G.waitForSelector('.pce-g-item[data-gid=tela-visita]');
+  await G.click('nav [data-v=pcetermos]'); await G.waitForSelector('#pce-tab-planilha'); await G.click('#pce-tab-planilha'); await G.click('#pce-g-buscar'); await G.waitForSelector('.pce-g-item[data-gid=tela-visita]');
   await G.click('.pce-g-item[data-gid=tela-visita] [data-pce=gcancelar]');   // o prompt é aceito pelo helper com um motivo
   await G.waitForFunction(() => document.querySelector('.pce-g-item[data-gid=tela-visita]') && /CANCELADO/.test(document.querySelector('.pce-g-item[data-gid=tela-visita]').textContent), null, { timeout: 15000 });
   await G.evaluate(() => Sync.sincronizar());

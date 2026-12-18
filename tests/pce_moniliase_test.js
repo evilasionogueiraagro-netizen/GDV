@@ -179,7 +179,7 @@ const SEM_ANT = 'Sem autorização para digitar registros antigos (do papel). Fa
   console.log('6) Nova visita de monilíase em campo (celular 360 px, sem internet): perguntas de detecção e coordenada da planta');
   const Wp = await aparelho(W, { width: 360, height: 760 });
   await Wp.evaluate(() => Store.setMeta('pceServidor', { nome: 'Servidor Ficticio Teste', cargo: 'Fiscal Agropecuário Engenheiro Agrônomo', matricula: '000.000-0 A', lotacao: 'Autazes' }));
-  await Wp.click('nav [data-v=modulos], .pce-brand[data-v=modulos]').catch(() => {}); await Wp.waitForSelector('.modulo[data-v=pce]'); await Wp.click('.modulo[data-v=pce]'); await Wp.waitForSelector('#pce-inicio');
+  await Wp.click('nav [data-v=modulos]:visible, .pce-brand[data-v=modulos]:visible').catch(() => {}); await Wp.waitForSelector('.modulo[data-v=pce]'); await Wp.click('.modulo[data-v=pce]'); await Wp.waitForSelector('#pce-inicio');
   await PA.novoProdutor(Wp, { doc: '529.982.247-25', nome: 'Sebastiao Ficticio', propriedade: 'Sitio Ficticio Cacau', codigo: 'PRP-MON-1', municipio: 'Autazes', frutos: [{ cultura: 'Cacau', cultivar: 'Comum', area: 3, quantidade: 120 }] });
   await sync(Wp);
   ok((await ler('Propriedades')).some(p => p.id === 'PRP-MON-1' && JSON.parse(p.frutos).length === 1), 'planilha: propriedade de Autazes com o fruto Cacau');

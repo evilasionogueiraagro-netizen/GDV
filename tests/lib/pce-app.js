@@ -22,7 +22,7 @@ async function aparelho(b, nome, o = {}) {
 /** Abre o módulo PCE e, na primeira vez, identifica o servidor (cargo e lotação). Termina na lista de produtores. */
 async function identificar(p, lotacao = 'Manaus') {
   if (!(await p.locator('.modulo[data-v=pce]').count())) {
-    const bt = p.locator('nav [data-v=modulos], .pce-brand[data-v=modulos]').first();
+    const bt = p.locator('nav [data-v=modulos]:visible, .pce-brand[data-v=modulos]:visible').first();
     if (await bt.count()) await bt.click(); else await p.evaluate(() => go('modulos'));
   }
   await p.click('.modulo[data-v=pce]');

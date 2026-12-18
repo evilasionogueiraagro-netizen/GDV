@@ -142,7 +142,7 @@ async function origem() {
     if (!f.startsWith(raiz) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end(); }
     s.writeHead(200, { 'Content-Type': TIPOS[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(s);
   });
-  await new Promise(r => srv.listen(amb.PORTA_WEB, r));
+  await new Promise(r => srv.listen(amb.PORTA_WEB, '127.0.0.1', r));
   return { url: amb.ORIGEM, parar: () => srv.close() };
 }
 

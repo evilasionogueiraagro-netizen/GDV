@@ -2,6 +2,8 @@
 // API (doPost + rotas /__* de controle dos testes) em GDV_PORTA_API (8082); web/ estático em GDV_PORTA_WEB (8081).
 require('./lib/relogio');   // GDV_DESLOC_MS: desloca o relógio (testes que dependem da data)
 const vm = require('vm'), fs = require('fs'), http = require('http'), path = require('path');
+// avisa "ready" só quando as duas portas (API e web) já estão abertas
+let abertas = 0; function pronto() { if (++abertas === 2) console.log('ready'); }
 const RAIZ = path.resolve(__dirname, '..');
 const PORTA_WEB = Number(process.env.GDV_PORTA_WEB) || 8081, PORTA_API = Number(process.env.GDV_PORTA_API) || 8082;
 // dia (Manaus, UTC−4) n dias antes de hoje: a linha "antigo-1" fica sempre 3 dias atrás (painel_test/tv_test usam o mesmo cálculo)
@@ -192,7 +194,7 @@ http.createServer((req, res) => {
   if (!online) { req.destroy(); return; }
   let b = ''; req.on('data', c => b += c);
   req.on('end', () => { res.setHeader('content-type', 'application/json'); res.end(ctx.doPost({ postData: { contents: b } }).getContent()); });
-}).listen(PORTA_API);
+}).listen(PORTA_API, '127.0.0.1', pronto); // só este PC (nunca 0.0.0.0)
 // servidor estático do web/
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/json' };
 http.createServer((req, res) => {
@@ -208,5 +210,4 @@ http.createServer((req, res) => {
     }
     res.end(d);
   });
-}).listen(PORTA_WEB);
-console.log('ready');
+}).listen(PORTA_WEB, '127.0.0.1', pronto);

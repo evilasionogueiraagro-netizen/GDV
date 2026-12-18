@@ -101,6 +101,7 @@ const ANO = new Date().getFullYear();
   console.log('5) dois aparelhos sem internet: número repetido vira conflito ao sincronizar');
   const pB = await A.aparelho(b, 'Pessoa Ficticia Beta');
   await A.identificar(pB); await A.sync(pB);
+  await pB.evaluate(() => go('pceprodutores')); await pB.waitForSelector('#campoQ');
   await pB.fill('#campoQ', '52998224725'); await pB.click('#campoBuscar'); await pB.waitForSelector('#campoSrv [data-campo=trazer]'); await pB.click('#campoSrv [data-campo=trazer]'); await pB.waitForSelector('#pce-produtor');
   ok(await pB.locator('.pce-frutos li').count() === 3, 'segundo aparelho consulta o servidor e recebe produtor, propriedade e frutos');
   await pB.ctx.setOffline(true); await pB.evaluate(() => window.dispatchEvent(new Event('offline')));

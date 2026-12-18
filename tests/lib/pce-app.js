@@ -21,20 +21,28 @@ async function aparelho(b, nome, o = {}) {
 }
 /** Abre o módulo PCE e, na primeira vez, identifica o servidor (cargo e lotação). Termina na lista de produtores. */
 async function identificar(p, lotacao = 'Manaus') {
-  if (!(await p.locator('.modulo[data-v=pce]').count())) await p.click('nav [data-v=modulos]');
+  if (!(await p.locator('.modulo[data-v=pce]').count())) {
+    const bt = p.locator('nav [data-v=modulos], .pce-brand[data-v=modulos]').first();
+    if (await bt.count()) await bt.click(); else await p.evaluate(() => go('modulos'));
+  }
   await p.click('.modulo[data-v=pce]');
-  await p.waitForSelector('#pceServForm, #campo-novo');
+  await p.waitForSelector('#pceServForm, #pce-inicio');
   if (await p.locator('#pceServForm').count()) {
     await p.selectOption('#pce-s-cargo', { index: 1 }); await p.fill('#pce-s-matricula', '12345'); await p.selectOption('#pce-s-lotacao', lotacao);
-    await p.click('#pce-s-salvar'); await p.waitForSelector('#campo-novo');
+    await p.click('#pce-s-salvar'); await p.waitForSelector('#pce-inicio');
   }
 }
 const aba = async (nome) => { const l = await (await fetch(amb.API + '/__aba?nome=' + nome)).json(); return l.slice(1).map(r => Object.fromEntries(l[0].map((k, i) => [k, r[i]]))); };
 /** Produtor novo: {doc, nome, propriedade, codigo, municipio, frutos:[{cultura, cultivar, area, quantidade}]}; termina na tela do produtor. */
 async function novoProdutor(p, o) {
-  await p.click('nav [data-v=pce]'); await p.waitForSelector('#campo-novo'); await p.click('#campo-novo'); await p.waitForSelector('#pceProdForm');
+  await p.evaluate(() => go('pceprodutores')); await p.waitForSelector('#campo-novo'); await p.click('#campo-novo'); await p.waitForSelector('#pceProdForm');
   const pr = p.locator('#pp-props .pp-prop').first();   // o formulário abre com uma propriedade; cada propriedade tem os seus frutos
-  await p.fill('#pp-doc', o.doc); await p.fill('#pp-nome', o.nome); await pr.locator('.p-prop').fill(o.propriedade || ''); await pr.locator('.p-codigo').fill(o.codigo || '');
+  await p.fill('#pp-doc', o.doc); await p.fill('#pp-nome', o.nome); await pr.locator('.p-prop').fill(o.propriedade || '');
+  if (o.codigo) {
+    const det = pr.locator('.pce-mais-dados');
+    if (await det.count() && !(await det.evaluate(e => e.open))) await det.locator('> summary').click();
+    await pr.locator('.p-codigo').fill(o.codigo);
+  }
   await pr.locator('.p-municipio').selectOption(o.municipio || 'Manaus');
   for (const [i, f] of (o.frutos || []).entries()) {
     await pr.locator('.pp-addfruto').click();
@@ -48,7 +56,7 @@ async function novoProdutor(p, o) {
 }
 /** Abre a tela do produtor pela busca da lista (como o fiscal faz). */
 async function abrirProdutor(p, busca) {
-  await p.click('nav [data-v=pce]'); await p.waitForSelector('#campoQ');
+  await p.evaluate(() => go('pceprodutores')); await p.waitForSelector('#campoQ');
   await p.fill('#campoQ', busca); await p.waitForSelector('.campo-res-item'); await p.locator('.campo-res-item').first().click(); await p.waitForSelector('#pce-produtor');
 }
 const bloco = (p, cultura) => p.locator('.pce-cultura', { has: p.locator('b', { hasText: cultura }) }).first();

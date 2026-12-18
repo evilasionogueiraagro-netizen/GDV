@@ -234,6 +234,7 @@ const PCEUI = (() => {
       if (!d.cargo && !d.soDigitacao) return toast('Escolha o cargo (ou "Outro" e digite).', true);
       if (!d.lotacao && !d.soDigitacao) return toast('Escolha a lotação.', true);
       await Store.setMeta('pceServidor', d);
+      if (window.pceAtualizarTopo) window.pceAtualizarTopo();
       if (servidorOk(d)) Sync.salvarDadosServidor(d);
       toast('Dados do servidor salvos.');
       go(o.voltar || 'pce', o.arg);
@@ -703,70 +704,175 @@ const PCEUI = (() => {
       <p class="dica">Na janela de impressão, escolha “Salvar como PDF” ou imprima direto. As vias saem em páginas separadas.</p>`);
   }
 
-  /* ================= Termos: Fiscalização e Colheita numa lista só ================= */
-  async function termos() {
+  function tabsHTML(aba, podePlanilha = Sync.pode('pce')) {
+    return `<div class="pce-tabs-bar" role="tablist">
+      <button type="button" class="pce-tab-link ${aba === 'meus' ? 'ativo' : ''}" role="tab" aria-selected="${aba === 'meus'}" data-pce="aba" data-aba="meus" id="pce-tab-meus">${icone('celular')} Meus termos (neste aparelho)</button>
+      ${podePlanilha ? `<button type="button" class="pce-tab-link ${aba === 'planilha' ? 'ativo' : ''}" role="tab" aria-selected="${aba === 'planilha'}" data-pce="aba" data-aba="planilha" id="pce-tab-planilha">${icone('publico')} Todos os servidores (planilha)</button>` : ''}
+      <button type="button" class="pce-tab-link ${aba === 'relatorio' ? 'ativo' : ''}" role="tab" aria-selected="${aba === 'relatorio'}" data-v="pcerel" id="mon-ir-rel">${icone('resumo')} Relatório de atividades</button>
+    </div>`;
+  }
+
+  /* ================= Termos: Fiscalização e Colheita ================= */
+  const chaveDataHora = t => `${String(t.data || '')}T${String(t.hora || '00:00')}`;
+  const numOrdem = t => Number(t.numero) || Number((String(t.numeroTxt || '').match(/\d+/) || [0])[0]) || 0;
+  const cmpTermo = (a, b) => chaveDataHora(b.t).localeCompare(chaveDataHora(a.t))
+    || (numOrdem(b.t) - numOrdem(a.t))
+    || ((Number(b.t.criadoEm) || 0) - (Number(a.t.criadoEm) || 0));
+
+  async function termos(arg, o) {
     if (bloqueado()) return view(avisoAtivacao());
+    const manter = !!(o && o.manterRolagem && $('#pceTItens'));
+    const prev = manter ? {
+      aba: ($('#pce-tab-planilha.ativo') && Sync.pode('pce')) ? 'planilha' : 'meus',
+      tq: ($('#pceTQ') || {}).value || '',
+      ttipo: ($('#pceTTipo') || {}).value || '',
+      gtipo: ($('#pceGTipo') || {}).value || 'termo',
+      gq: ($('#pceGQ') || {}).value || '',
+      gmun: ($('#pceGMun') || {}).value || '',
+      gde: ($('#pceGDe') || {}).value || '',
+      gate: ($('#pceGAte') || {}).value || '',
+      gHtml: ($('#pceGItens') || {}).innerHTML || '',
+      G
+    } : null;
+    const abaIni = prev ? prev.aba : ((arg && arg.aba === 'planilha' && Sync.pode('pce')) ? 'planilha' : 'meus');
     const mostrar = tela();
-    const s = await exigirServidor('pcetermos', null, true); if (!s || !mostrar.viva()) return;
-    fechar(T); await limparDeOutros(); G = null;
+    const s = await exigirServidor('pcetermos', arg || null, true); if (!s || !mostrar.viva()) return;
+    if (window.pceAtualizarTopo) window.pceAtualizarTopo();
+    fechar(T);
+    if (!manter) { await limparDeOutros(); G = null; } else { G = prev.G; }
     const podeAnt = podeAntigo(), dig = soDigitador(s) && podeAnt, digSemAut = soDigitador(s) && !podeAnt;
     const fis = (await Sync.visiveis('termosPce', await Store.todos('termosPce'))).filter(x => !Number(x.excluido)), col = (await Sync.visiveis('colheitas', await Store.todos('colheitas'))).filter(x => !x.excluido);   // só os do login atual
-    // O Termo de Colheita nasce da visita: aparece dentro do Termo de Fiscalização da mesma visita (o do programa da cultura, senão o primeiro).
-    // Colheita sem Termo da visita neste aparelho (antiga ou do papel) fica como item próprio.
     const doTermo = new Map(fis.map(t => [t.id, []])), soltas = [];
     col.forEach(c => {
       const daVisita = c.levantamentoId ? fis.filter(t => t.visitaId && t.visitaId === c.levantamentoId) : [];
       const t = daVisita.find(x => (lerJSON(x.culturas, []) || []).some(k => k.cultura === c.cultura)) || daVisita[0];
       if (t) doTermo.get(t.id).push(c); else soltas.push(c);
     });
-    const todos = [...fis.map(t => ({ k: 'f', t, cols: doTermo.get(t.id) })), ...soltas.map(t => ({ k: 'c', t }))].sort((a, b) => (b.t.criadoEm || 0) - (a.t.criadoEm || 0));
+    doTermo.forEach(arr => arr.sort((a, b) => numOrdem(a) - numOrdem(b)));
+    const todos = [...fis.map(t => ({ k: 'f', t, cols: doTermo.get(t.id) })), ...soltas.map(t => ({ k: 'c', t }))].sort(cmpTermo);
     const texto = t => semAcento([t.numeroTxt, t.nome, t.municipio, t.cultura, t.programaVisita, t.propriedade].join(' ')).toUpperCase();
     if (!mostrar.viva()) return;
-    mostrar(`${digSemAut ? avisoSemAntigoHTML() : ''}
-      ${podeAnt ? `<div class="card pce-papel"><h3>${icone('documento')} Gerenciar termos realizados</h3><div class="duas">
-        <button class="botao ${dig ? '' : 'sec'}" data-mon="novo" data-tipo="termo" data-antigo="1" id="mon-novo-papel">Termo de Fiscalização</button>
-        <button class="botao ${dig ? '' : 'sec'}" data-pce="novotermoantigo" id="pce-novotermoantigo">Termo de Colheita</button></div></div>` : ''}
-      ${Sync.pode('pce') && !soDigitador(s) ? `<button class="botao" data-v="pcenovotermo" id="pce-novotermo-ir">${icone('mais')} Novo termo</button>` : ''}
-      <button class="botao sec" data-v="pcerel" id="mon-ir-rel">${icone('resumo')} Relatório de atividades</button>
-      <div class="card"><label>Pesquisar (nº, produtor, CPF/CNPJ, município, cultura ou programa)<input id="pceTQ" autocomplete="off"></label>
-        <label>Mostrar<select id="pceTTipo"><option value="">Todos os Termos de Fiscalização</option><option value="amostra">Termos de Fiscalização com amostra coletada</option></select></label></div>
-      <div id="pceTItens"></div>
-      ${Sync.pode('pce') ? `<div class="card" id="pce-todos"><h3>${icone('formulario')} Termos de todos os servidores</h3>
-        <p class="dica" style="text-align:left">Consulta na planilha (precisa de internet): os Termos e Cadastros de qualquer servidor.${podeAnt ? ' Com “Gerenciar termos realizados” você também edita; a alteração fica registrada com o seu nome.' : ''}</p>
-        <label>Mostrar<select id="pceGTipo"><option value="termo">Termos de Fiscalização</option><option value="cadastro">Cadastros de imóvel (fichas)</option></select></label>
-        <label>Pesquisar (nº, produtor, CPF/CNPJ, cultura, programa ou servidor)<input id="pceGQ" autocomplete="off"></label>
-        <label>Município<select id="pceGMun">${opts(P.municipios, '', 'Todos')}</select></label>
-        <div class="duas"><label>De<input id="pceGDe" type="date"></label><label>Até<input id="pceGAte" type="date"></label></div>
-        <button class="botao sec" type="button" id="pce-g-buscar" data-pce="gbuscar">${icone('formulario')} Buscar na planilha</button>
-        <div id="pceGItens" aria-live="polite"></div></div>` : ''}`);
+    const podeNovo = Sync.pode('pce') && !soDigitador(s);
+    mostrar(`${pceNavTopo('pce')}
+      ${digSemAut ? avisoSemAntigoHTML() : ''}
+      <div class="pce-pg-head">
+        <div>
+          <h1>Termos e documentos</h1>
+          <p class="pce-pg-sub" id="pce-termos-sub">${abaIni === 'planilha' ? 'Consulte termos e fichas oficiais registrados por qualquer servidor na planilha geral (requer internet).' : 'Gerencie seus termos emitidos, consulte a planilha geral ou gere o relatório de atividades.'}</p>
+        </div>
+        ${podeNovo ? `<button class="botao" data-v="pcenovotermo" id="pce-novotermo-ir" ${abaIni === 'planilha' ? 'hidden' : ''}>${icone('mais')} Novo termo</button>` : ''}
+      </div>
+      ${tabsHTML(abaIni)}
+      <div id="pce-painel-meus" ${abaIni !== 'meus' ? 'hidden' : ''}>
+        ${podeAnt ? `<div class="card pce-papel"><h3 class="pce-card-title">${icone('documento')} Gerenciar termos realizados</h3><div class="pce-form-row">
+          <button class="pce-btn ${dig ? 'botao' : 'pce-btn-sec'}" data-mon="novo" data-tipo="termo" data-antigo="1" id="mon-novo-papel">${icone('documento')} Termo de Fiscalização</button>
+          <button class="pce-btn ${dig ? 'botao' : 'pce-btn-sec'}" data-pce="novotermoantigo" id="pce-novotermoantigo">${icone('amostra')} Termo de Colheita</button></div></div>` : ''}
+        <div class="card">
+          <div class="pce-form-row">
+            <label>Pesquisar nos meus termos<input id="pceTQ" autocomplete="off" placeholder="Nº do termo, produtor, CPF/CNPJ, município, cultura ou programa"></label>
+            <label>Mostrar<select id="pceTTipo"><option value="">Todos os termos neste aparelho</option><option value="amostra">Termos de Fiscalização com amostra coletada</option></select></label>
+          </div>
+        </div>
+        <div id="pceTItens"></div>
+      </div>
+      ${Sync.pode('pce') ? `<div id="pce-todos" ${abaIni !== 'planilha' ? 'hidden' : ''}>
+        <div class="card">
+          <div class="pce-form-row">
+            <label>Tipo de documento<select id="pceGTipo"><option value="termo">Termos de Fiscalização</option><option value="cadastro">Cadastros de imóvel (fichas)</option></select></label>
+            <label>Pesquisar<input id="pceGQ" autocomplete="off" placeholder="Nº, produtor, CPF/CNPJ, cultura, programa ou servidor"></label>
+          </div>
+          <div class="pce-form-row-3">
+            <label>Município<select id="pceGMun">${opts(P.municipios, '', 'Todos os municípios')}</select></label>
+            <label>De<input id="pceGDe" type="date"></label>
+            <label>Até<input id="pceGAte" type="date"></label>
+          </div>
+          <div class="pce-card-actions-end">
+            <button class="botao" type="button" id="pce-g-buscar" data-pce="gbuscar">${icone('busca')} Buscar na planilha</button>
+          </div>
+        </div>
+        <div id="pceGItens" aria-live="polite"></div>
+      </div>` : ''}
+      ${pceRodape()}`);
+    if (prev) {
+      $('#pceTQ').value = prev.tq; $('#pceTTipo').value = prev.ttipo;
+      if ($('#pceGTipo')) {
+        $('#pceGTipo').value = prev.gtipo; $('#pceGQ').value = prev.gq;
+        $('#pceGMun').value = prev.gmun; $('#pceGDe').value = prev.gde; $('#pceGAte').value = prev.gate;
+      }
+    }
     const desenhar = () => {
       const q = semAcento($('#pceTQ').value.trim()).toUpperCase(), qd = digitos(q), soAmostra = $('#pceTTipo').value === 'amostra';
       const casa = t => texto(t).includes(q) || (qd && digitos(t.doc).includes(qd));
       const comAmostra = ({ k, t, cols }) => k === 'c' || (cols || []).length > 0 || t.amostra === 'sim';   // Termo de Colheita de Amostras solto (antigo ou do papel) é amostra coletada
       const v = todos.filter(x => (!soAmostra || comAmostra(x)) && (!q || casa(x.t) || (x.cols || []).some(casa)));
-      $('#pceTItens').innerHTML = v.length ? v.map(({ k, t, cols }) => k === 'f' ? termoFiscItem(t, podeAnt, cols) : termoColItem(t, podeAnt)).join('') : '<div class="vazio">Nenhum termo neste aparelho.</div>';
+      $('#pceTItens').innerHTML = v.length ? v.map(({ k, t, cols }) => k === 'f' ? termoFiscItem(t, podeAnt, cols) : termoColItem(t, podeAnt)).join('') : '<div class="card vazio">Nenhum termo neste aparelho.</div>';
     };
     desenhar(); $('#pceTQ').oninput = desenhar; $('#pceTTipo').onchange = desenhar;
+    if (prev && $('#pceGItens')) {
+      if (G) gDesenhar();
+      else if (prev.gHtml) $('#pceGItens').innerHTML = prev.gHtml;
+    }
   }
-  const situacaoTermo = (t, podeAnt) => `${t.cancelado ? `<div class="info pend">${icone('proibido')} CANCELADO${t.motivoCancel ? ': ' + esc(t.motivoCancel) : ''}</div>` : ''}
-    ${Number(t.conflito) === 1 ? '<div class="info pend">Número duplicado na planilha: confira com a coordenação.</div>' : ''}
-    ${t.pendente ? `<div class="info pend">${icone('sincronizar')} ${t.provisorio ? 'número provisório, será conferido ao sincronizar' : 'aguardando envio'}${Number(t.registroAntigo) === 1 && !podeAnt ? ' — termo do papel: sem autorização, fica guardado neste aparelho' : ''}</div>` : ''}`;
+  function ativarAba(aba) {
+    const pm = $('#pce-painel-meus'), pt = $('#pce-todos');
+    const bm = $('#pce-tab-meus'), bt = $('#pce-tab-planilha');
+    const btnNovo = $('#pce-novotermo-ir'), sub = $('#pce-termos-sub');
+    const ehPlan = aba === 'planilha' && !!pt;
+    if (pm) pm.hidden = ehPlan;
+    if (pt) pt.hidden = !ehPlan;
+    if (bm) { bm.classList.toggle('ativo', !ehPlan); bm.setAttribute('aria-selected', String(!ehPlan)); }
+    if (bt) { bt.classList.toggle('ativo', ehPlan); bt.setAttribute('aria-selected', String(ehPlan)); }
+    if (btnNovo) btnNovo.hidden = ehPlan;
+    if (sub) sub.textContent = ehPlan ? 'Consulte termos e fichas oficiais registrados por qualquer servidor na planilha geral (requer internet).' : 'Gerencie seus termos emitidos, consulte a planilha geral ou gere o relatório de atividades.';
+  }
+  const selosSituacao = (t, podeAnt) => `${t.cancelado ? `<span class="pce-badge pce-badge-erro">${icone('proibido')} CANCELADO${t.motivoCancel ? ': ' + esc(t.motivoCancel) : ''}</span>` : ''}
+    ${Number(t.conflito) === 1 ? '<span class="pce-badge pce-badge-erro">Número duplicado na planilha: confira com a coordenação.</span>' : ''}
+    ${t.pendente ? `<span class="pce-badge pce-badge-pend">${icone('sincronizar')} ${t.provisorio ? 'número provisório, será conferido ao sincronizar' : 'Aguardando sincronização'}${Number(t.registroAntigo) === 1 && !podeAnt ? ' — termo do papel sem autorização' : ''}</span>` : ''}`;
   function termoFiscItem(t, podeAnt, cols) {
     const papel = Number(t.registroAntigo) === 1, culturas = (lerJSON(t.culturas, []) || []).map(c => c.cultura).join(', ');
-    return `<div class="item pce-termo" data-termo="${esc(t.id)}"><div class="topo"><div><div class="placa">${esc(t.numeroTxt)}</div><div class="tipo">${esc(t.nome)}</div></div><div class="hora">${esc(dBR(t.data))}</div></div>
-      <div class="info"><span class="mon-prog">Fiscalização</span> ${esc(t.programaVisita || (papel ? 'do papel' : ''))}${culturas ? ' · ' + esc(culturas) : ''} · ${esc(t.municipio)}</div>
-      ${situacaoTermo(t, podeAnt)}
-      <div class="botoes">${papel && podeAnt ? `<button class="editar" data-mon="abrir" data-id="${esc(t.id)}">Abrir</button>` : ''}
-        <button class="editar" data-mon="imprimir" data-tipo="termo" data-id="${esc(t.id)}">PDF</button><button class="tfbtn" data-mon="enviar" data-id="${esc(t.id)}">Enviar</button>
-        ${Number(t.cancelado) === 1 ? '' : `<button class="excluir" data-mon="cancelar" data-id="${esc(t.id)}">Cancelar</button>`}</div>
-      ${(cols || []).map(c => termoColItem(c, podeAnt, true)).join('')}</div>`;
+    return `<div class="item pce-termo" data-termo="${esc(t.id)}">
+      <div class="pce-termo-row">
+        <div class="pce-termo-info">
+          <div class="pce-termo-top">
+            <span class="pce-termo-num">${esc(t.numeroTxt)}</span>
+            <span class="pce-badge pce-badge-azul">Fiscalização</span>
+            ${selosSituacao(t, podeAnt)}
+            <span class="pce-termo-data">${esc(dBR(t.data))}</span>
+          </div>
+          <div class="pce-termo-prod">${esc(t.nome)}</div>
+          <div class="pce-termo-sub">${esc([t.programaVisita || (papel ? 'do papel' : ''), culturas, t.municipio].filter(Boolean).join(' · '))}</div>
+        </div>
+        <div class="pce-termo-acts">
+          ${papel && podeAnt ? `<button class="pce-btn-sm" data-mon="abrir" data-id="${esc(t.id)}">Abrir</button>` : ''}
+          <button class="pce-btn-outline-azul" data-mon="imprimir" data-tipo="termo" data-id="${esc(t.id)}">${icone('imprimir')} PDF</button>
+          <button class="pce-btn-sm" data-mon="enviar" data-id="${esc(t.id)}">${icone('enviar')} Enviar</button>
+          ${Number(t.cancelado) === 1 ? '' : `<button class="pce-link-discreto" data-mon="cancelar" data-id="${esc(t.id)}">Cancelar</button>`}
+        </div>
+      </div>
+      ${(cols || []).map(c => termoColItem(c, podeAnt, true)).join('')}
+    </div>`;
   }
   function termoColItem(t, podeAnt, dentro) {
-    return `<div class="${dentro ? 'pce-colheita-sub' : 'item pce-termo'}" data-termo="${esc(t.id)}"><div class="topo"><div><div class="placa">${esc(t.numeroTxt)}</div><div class="tipo">${esc(t.nome)}</div></div><div class="hora">${esc(dBR(t.data))}</div></div>
-      <div class="info"><span class="mon-prog">Termo de Colheita de Amostras</span> ${esc(t.cultura)} · ${esc(t.quantidade)} amostra(s) · ${esc(t.municipio)}</div>
-      ${situacaoTermo(t, podeAnt)}
-      <div class="botoes"><button class="editar" data-pce="imprimirtermo" data-id="${esc(t.id)}">PDF</button><button class="tfbtn" data-pce="enviartermo" data-id="${esc(t.id)}">Enviar</button>
-        ${t.cancelado ? '' : `<button class="excluir" data-pce="cancelartermo" data-id="${esc(t.id)}">Cancelar</button>`}</div></div>`;
+    const corpo = `<div class="pce-termo-row">
+      <div class="pce-termo-info">
+        <div class="pce-termo-top">
+          <span class="pce-termo-num">${esc(t.numeroTxt)}</span>
+          <span class="pce-badge">Termo de Colheita</span>
+          ${selosSituacao(t, podeAnt)}
+          <span class="pce-termo-data">${esc(dBR(t.data))}</span>
+        </div>
+        ${dentro ? '' : `<div class="pce-termo-prod">${esc(t.nome)}</div>`}
+        <div class="pce-termo-sub">${esc([t.cultura, t.quantidade + ' amostra(s)', t.municipio].filter(Boolean).join(' · '))}</div>
+      </div>
+      <div class="pce-termo-acts">
+        <button class="pce-btn-outline-azul" data-pce="imprimirtermo" data-id="${esc(t.id)}">${icone('imprimir')} PDF</button>
+        <button class="pce-btn-sm" data-pce="enviartermo" data-id="${esc(t.id)}">${icone('enviar')} Enviar</button>
+        ${t.cancelado ? '' : `<button class="pce-link-discreto" data-pce="cancelartermo" data-id="${esc(t.id)}">Cancelar</button>`}
+      </div>
+    </div>`;
+    return dentro
+      ? `<div class="pce-colheita-sub" data-termo="${esc(t.id)}"><div class="pce-rotulo-amostra">${icone('amostra')} Amostra coletada nesta visita</div>${corpo}</div>`
+      : `<div class="item pce-termo" data-termo="${esc(t.id)}">${corpo}</div>`;
   }
 
   /* ================= Termos de todos os servidores (sob demanda, com internet) =================
@@ -797,20 +903,35 @@ const PCEUI = (() => {
   }
   function gItemHTML(i, tipo, podeEd) {
     const termo = tipo === 'termo', papel = Number(i.registroAntigo) === 1 && !Number(i.visitaId);
-    const info = termo ? `<span class="mon-prog">Fiscalização</span> ${esc(i.programaVisita || (papel ? 'do papel' : ''))}${i.culturas ? ' · ' + esc(i.culturas) : ''} · ${esc(i.municipio)}`
-      : `<span class="mon-prog">Cadastro</span> ${esc(i.programa)} · ${esc(i.propriedade)} · ${esc(i.municipio)}`;
-    return `<div class="item pce-termo pce-g-item" data-gid="${esc(i.id)}"><div class="topo"><div><div class="placa">${esc(i.numeroTxt)}</div><div class="tipo">${esc(i.nome)}</div></div><div class="hora">${esc(dBR(i.data))}</div></div>
-      <div class="info">${info}</div><div class="info">Autor: ${esc(i.autor || i.servidor || '—')}${Number(i.minha) ? ' (você)' : ''}</div>
-      ${Number(i.cancelado) ? `<div class="info pend">${icone('proibido')} CANCELADO</div>` : ''}
-      <div class="botoes"><button class="editar" data-pce="gpdf" data-tipo="${tipo}" data-id="${esc(i.id)}">PDF</button>
-        ${podeEd && (!termo || papel) ? `<button class="editar" data-pce="gabrir" data-tipo="${tipo}" data-id="${esc(i.id)}">Abrir e editar</button>` : ''}
-        ${podeEd && termo && !Number(i.cancelado) ? `<button class="excluir" data-pce="gcancelar" data-id="${esc(i.id)}">Cancelar</button>` : ''}</div></div>`;
+    const prog = termo ? [i.programaVisita || (papel ? 'do papel' : ''), i.culturas].filter(Boolean).join(' · ')
+      : [i.programa, i.propriedade].filter(Boolean).join(' · ');
+    const autor = `${i.autor || i.servidor || '—'}${Number(i.minha) ? ' (você)' : ''}`;
+    return `<div class="pce-g-item" data-gid="${esc(i.id)}">
+      <div class="pce-g-num"><span class="pce-termo-num">${esc(i.numeroTxt)}</span>${Number(i.cancelado) ? ` <span class="pce-badge pce-badge-erro">${icone('proibido')} CANCELADO</span>` : ''}</div>
+      <div class="pce-g-data">${esc(dBR(i.data))}</div>
+      <div class="pce-g-prod"><strong>${esc(i.nome)}</strong></div>
+      <div class="pce-g-prog">${esc(prog || '—')}</div>
+      <div class="pce-g-mun">${esc(i.municipio || '—')}</div>
+      <div class="pce-g-autor"><span class="pce-g-autor-rot">Autor: </span>${esc(autor)}</div>
+      <div class="pce-termo-acts">
+        <button class="pce-btn-outline-azul" data-pce="gpdf" data-tipo="${tipo}" data-id="${esc(i.id)}">${icone('imprimir')} PDF</button>
+        ${podeEd && (!termo || papel) ? `<button class="pce-btn-sm" data-pce="gabrir" data-tipo="${tipo}" data-id="${esc(i.id)}">Abrir e editar</button>` : ''}
+        ${podeEd && termo && !Number(i.cancelado) ? `<button class="pce-link-discreto" data-pce="gcancelar" data-id="${esc(i.id)}">Cancelar</button>` : ''}
+      </div>
+    </div>`;
   }
   function gDesenhar() {
     const el = $('#pceGItens'); if (!el || !G) return;
-    el.innerHTML = !G.itens.length ? '<div class="vazio">Nada encontrado na planilha.</div>'
-      : `<p class="dica" style="text-align:left">${G.itens.length} de ${G.total}</p>${G.itens.map(i => gItemHTML(i, G.tipo, G.podeEditar)).join('')}
-        ${G.itens.length < G.total ? `<button class="botao sec" type="button" id="pce-g-mais" data-pce="gmais">Mostrar mais</button>` : ''}`;
+    if (!G.itens.length) { el.innerHTML = '<div class="card vazio">Nada encontrado na planilha.</div>'; return; }
+    el.innerHTML = `<div class="card">
+      <h3 class="pce-card-title">Resultados encontrados na planilha</h3>
+      <p class="pce-card-sub">${G.itens.length} de ${G.total} documento(s)</p>
+      <div class="pce-g-tabela">
+        <div class="pce-g-cab"><span>Número</span><span>Data</span><span>Produtor</span><span>Programa / Cultura</span><span>Município</span><span>Servidor</span><span style="text-align:right">Ação</span></div>
+        ${G.itens.map(i => gItemHTML(i, G.tipo, G.podeEditar)).join('')}
+      </div>
+      ${G.itens.length < G.total ? `<div class="pce-card-actions-end" style="margin-top:14px"><button class="pce-btn pce-btn-sec" type="button" id="pce-g-mais" data-pce="gmais">Mostrar mais</button></div>` : ''}
+    </div>`;
   }
   async function gBuscar(mais) {
     const el = $('#pceGItens'); if (!el) return;
@@ -969,6 +1090,7 @@ const PCEUI = (() => {
         const t = await Store.obter('colheitas', id); await Store.salvar('colheitas', { ...t, cancelado: 1, motivoCancel: motivo.trim().slice(0, 300) });
         Sync.sincronizar(); toast('Termo cancelado.'); termos();
       }
+      else if (a === 'aba') { if ($('#pce-painel-meus')) ativarAba(el.dataset.aba); else go('pcetermos', { aba: el.dataset.aba }); }
       else if (a === 'gbuscar') await gBuscar(false);
       else if (a === 'gmais') await gBuscar(true);
       else if (a === 'gpdf' || a === 'gabrir' || a === 'gcancelar') await gAcao(a, el.dataset.tipo || 'termo', id);
@@ -987,7 +1109,7 @@ const PCEUI = (() => {
     } catch (err) { toast(err.message || String(err), true); }
   });
 
-  return { termos, termo, pronto, servidor, status, limparDeOutros, verLev, textoOficial, lerCoordenadas, lerNumeroPapel, partesDoMaterial, numerarColheita, imprimirColheita,
+  return { termos, tabsHTML, termo, pronto, servidor, status, limparDeOutros, verLev, textoOficial, lerCoordenadas, lerNumeroPapel, partesDoMaterial, numerarColheita, imprimirColheita,
     // usados pelo pce-visita.js, pce-cadastros.js e campo.js
     bloqueado, docOk, cnpjOk, conferirDoc, fmtDoc, validarCoord, gms, servidorAtual, servidorOk, soDigitador, podeAntigo, exigirServidor, dadosServidor, servAntigoHTML, servidorDigitado,
     cargoHTML, cargoValor, lembrarServidor, completarServidor, servidoresLembrados, dataHoraPassadaOk, montarPessoa, opts, SEM_ANTIGO,

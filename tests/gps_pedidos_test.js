@@ -18,7 +18,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await p.goto(APP); await p.waitForSelector('.modulo[data-v=tf]');
   await p.click('.modulo[data-v=tf]'); await p.waitForSelector('button[data-tf=novo]'); await p.click('button[data-tf=novo]'); await p.waitForSelector('#tfForm'); await p.waitForTimeout(1500);
   ok(await p.evaluate(() => window.__pedidos) === 0, 'abrir um TF não pede localização');
-  await p.click('nav [data-v=modulos]'); await p.click('.modulo[data-v=pce]'); await p.waitForSelector('#pceServForm, #campo-novo');
+  await p.click('nav [data-v=modulos]'); await p.click('.modulo[data-v=pce]'); await p.waitForSelector('#pceServForm, #pce-inicio');
   if (await p.locator('#pceServForm').count()) { await p.selectOption('#pce-s-cargo', { index: 1 }); await p.fill('#pce-s-matricula', '1'); await p.selectOption('#pce-s-lotacao', 'Manaus'); await p.click('#pce-s-salvar'); }
   await p.waitForSelector('#campo-novo'); await p.click('#campo-novo'); await p.waitForSelector('#pceProdForm'); await p.waitForTimeout(1500);
   ok(await p.evaluate(() => window.__pedidos) === 0, 'abrir o cadastro do produtor no PCE não pede localização');

@@ -186,9 +186,26 @@ const Campo = (() => {
     return [...por.values()];
   }
   const nomeDe = x => (x.pessoa && x.pessoa.nome) || (x.props[0] && x.props[0].nome) || 'Produtor sem nome';
-  const linhaProdutor = x => `<li><button type="button" class="campo-res-item" data-campo="abrir" data-cpf="${esc(x.doc)}"><b>${esc(nomeDe(x))}</b>
-      <small>${esc([fmtDoc(x.doc), x.props.map(p => p.nome || p.codigo).filter(Boolean).slice(0, 2).join(', ') || 'sem propriedade cadastrada', x.props[0] && x.props[0].municipio].filter(Boolean).join(' · '))}</small>
-      ${x.pend ? `<small>${icone('sincronizar')} aguardando envio</small>` : ''}</button></li>`;
+  const totalFrutos = x => x.props.reduce((s, p) => s + lerJSON(p.frutos, []).filter(f => f && Number(f.excluido) !== 1 && f.cultura).length, 0);
+  const linhaProdutor = (x, idx, acao = 'abrir') => {
+    const nf = totalFrutos(x);
+    const v = (idx && idx.visitas.get(x.doc)) || {};
+    const nv = v.n || 0;
+    const propsTxt = x.props.map(p => p.nome && p.codigo ? `${p.nome} (${p.codigo})` : (p.nome || p.codigo)).filter(Boolean).slice(0, 2).join(', ') || 'sem propriedade cadastrada';
+    const docTxt = x.doc.length === 11 ? 'CPF ' + fmtDoc(x.doc) : x.doc.length === 14 ? 'CNPJ ' + fmtDoc(x.doc) : fmtDoc(x.doc);
+    return `<li><button type="button" class="campo-res-item" data-campo="${acao}" data-cpf="${esc(x.doc)}">
+      <div class="pce-prod-main">
+        <span class="pce-prod-nome">${esc(nomeDe(x))}</span>
+        <span class="pce-prod-det">${esc([docTxt, propsTxt, x.props[0] && x.props[0].municipio].filter(Boolean).join(' · '))}</span>
+      </div>
+      <div class="pce-prod-badges">
+        ${nf ? `<span class="pce-badge pce-badge-azul">${nf} ${nf === 1 ? 'fruto' : 'frutos'}</span>` : ''}
+        <span class="pce-badge ${nv ? 'pce-badge-ok' : ''}">${nv ? `${nv} ${nv === 1 ? 'visita' : 'visitas'}` : 'Sem visita'}</span>
+        ${x.pend ? `<span class="pce-badge pce-badge-pend">${icone('sincronizar')} aguardando envio</span>` : ''}
+        <span class="pce-act-arrow" aria-hidden="true">${icone('chevron')}</span>
+      </div>
+    </button></li>`;
+  };
 
   /** Índices locais (programa, situação e servidor por CPF/CNPJ) para aplicar no aparelho os mesmos filtros da planilha. */
   async function indicesLocais(todos) {
@@ -198,8 +215,8 @@ const Campo = (() => {
     const addServ = (doc, v) => { const s = norm(v); if (!doc || !s) return; servs.set(doc, servs.has(doc) ? (servs.get(doc) + ' ' + s) : s); };
     const addVisita = (doc, data) => {
       if (!doc) return;
-      const v = visitas.get(doc) || { tem: false, ano: false };
-      v.tem = true; if (String(data || '').slice(0, 4) === anoAtual) v.ano = true;
+      const v = visitas.get(doc) || { tem: false, ano: false, n: 0 };
+      v.tem = true; v.n = (v.n || 0) + 1; if (String(data || '').slice(0, 4) === anoAtual) v.ano = true;
       visitas.set(doc, v);
     };
     todos.forEach(x => {
@@ -233,29 +250,35 @@ const Campo = (() => {
   /** Formulário de busca (texto + botão Buscar/Enter + bloco recolhível Filtros), compartilhado por Produtores e Novo Termo. */
   function formBuscaHTML(pref) {
     return `<form id="${pref}Form" class="campo-busca-form" autocomplete="off">
-      <label class="campo-busca-rot"><span class="campo-rot">${icone('busca')} Pesquisar</span>
-        <div class="campo-busca-linha">
-          <input id="${pref}Q" type="search" autocomplete="off" inputmode="search" maxlength="80" placeholder="Nome, CPF/CNPJ, propriedade ou código">
-          <button class="botao campo-btn-buscar" type="submit" id="${pref}Buscar">${icone('busca')} Buscar</button>
-        </div>
-      </label>
-      <details class="campo-filtros" id="${pref}Filtros">
-        <summary class="campo-filtros-topo"><span>Filtros <span class="campo-filtros-badge" id="${pref}FiltrosQtd" hidden></span></span></summary>
-        <div class="campo-filtros-corpo">
-          <label>Município<select id="${pref}Mun"><option value="">Todos os municípios</option>${P.municipios.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('')}</select></label>
-          <div class="duas">
+      <div class="pce-input-group">
+        <label class="campo-busca-rot">Pesquisar cadastro
+          <input id="${pref}Q" type="search" autocomplete="off" inputmode="search" maxlength="80" placeholder="Nome do produtor, CPF/CNPJ, propriedade ou código">
+        </label>
+        <button class="botao campo-btn-buscar" type="submit" id="${pref}Buscar">${icone('busca')} Buscar</button>
+      </div>
+      <details class="pce-recolhivel" id="${pref}Filtros">
+        <summary>
+          <span>${icone('lista')} Filtros avançados <span class="campo-filtros-badge" id="${pref}FiltrosQtd" hidden></span>
+            <span class="pce-sum-sub">Município, programa fitossanitário, situação e servidor</span>
+          </span>
+        </summary>
+        <div class="pce-recolhivel-body">
+          <div class="pce-form-row">
+            <label>Município<select id="${pref}Mun"><option value="">Todos os municípios</option>${P.municipios.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('')}</select></label>
+            <label>Servidor<input id="${pref}Serv" type="text" autocomplete="off" maxlength="80" placeholder="Nome ou login do servidor"></label>
+          </div>
+          <div class="pce-form-row">
             <label>Programa<select id="${pref}Prog"><option value="">Todos</option>${PROGRAMAS_BUSCA.map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join('')}</select></label>
             <label>Situação<select id="${pref}Sit"><option value="">Todas</option>${SITUACOES_BUSCA.map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join('')}</select></label>
           </div>
-          <label>Servidor<input id="${pref}Serv" type="text" autocomplete="off" maxlength="80" placeholder="Nome ou login do servidor"></label>
-          <button class="mini campo-limpar-filtros" type="button" id="${pref}Limpar" hidden>Limpar filtros</button>
+          <button class="pce-btn-sm campo-limpar-filtros" type="button" id="${pref}Limpar" hidden>Limpar filtros</button>
         </div>
       </details>
     </form>`;
   }
 
   /** Liga a busca local (imediata, paginada de 25 em 25) e a busca na planilha (sob demanda no botão Buscar/Enter, paginada com Carregar mais). */
-  function ligarBusca({ pref, todos, idx, saidaLocal, saidaSrv, mostrarPadrao }) {
+  function ligarBusca({ pref, todos, idx, saidaLocal, saidaSrv, mostrarPadrao, acaoLocal = 'abrir', dicaClique = 'Toque em um produtor para abrir a ficha' }) {
     const form = $('#' + pref + 'Form'), q = $('#' + pref + 'Q'), selMun = $('#' + pref + 'Mun');
     const selProg = $('#' + pref + 'Prog'), selSit = $('#' + pref + 'Sit'), inpServ = $('#' + pref + 'Serv');
     const badge = $('#' + pref + 'FiltrosQtd'), btnLimpar = $('#' + pref + 'Limpar');
@@ -329,7 +352,8 @@ const Campo = (() => {
       } else if (filtrados.length > visiveis.length) {
         extra = `<button type="button" class="botao sec campo-mais" data-campo-mais="local">Carregar mais (mostrando ${visiveis.length} de ${filtrados.length})</button>`;
       }
-      saidaLocal.innerHTML = `${visiveis.length ? `<ul class="campo-res">${visiveis.map(linhaProdutor).join('')}</ul>` : ''}${extra}`;
+      const meta = visiveis.length ? `<div class="pce-list-meta"><span>${filtrados.length} ${filtrados.length === 1 ? 'produtor encontrado' : 'produtores encontrados'}</span><span>${esc(dicaClique)}</span></div>` : '';
+      saidaLocal.innerHTML = `${meta}${visiveis.length ? `<ul class="campo-res">${visiveis.map(x => linhaProdutor(x, idx, acaoLocal)).join('')}</ul>` : ''}${extra}`;
     };
     const renderRemoto = carregando => {
       const titulo = '<h4 class="pce-sub">Na planilha</h4>';
@@ -399,24 +423,194 @@ const Campo = (() => {
     desenharLocal();
   }
 
-  async function telaProdutores() {
+  async function contarPendentes() {
+    let t = 0;
+    for (const st of ['pessoas', 'propriedades', 'termosPce', 'colheitas', 'cadastrosPce', 'levantamentos']) {
+      t += (await Store.todos(st)).filter(x => x.pendente).length;
+    }
+    return t + (await Sync.arquivosPendentes());
+  }
+
+  async function telaInicio() {
     const mostrar = tela();
     const s = await PCEUI.exigirServidor('pce', null, true); if (!s || !mostrar.viva()) return;
-    const todos = (await produtores()).sort((a, b) => norm(nomeDe(a)).localeCompare(norm(nomeDe(b)))), baixados = await resumo();
-    const idx = await indicesLocais(todos);
-    const podeAnt = PCEUI.podeAntigo(), dig = PCEUI.soDigitador(s) && podeAnt;
+    if (window.pceAtualizarTopo) window.pceAtualizarTopo();
+    const [pend, baixados] = await Promise.all([contarPendentes(), resumo()]);
     if (!mostrar.viva()) return;
-    mostrar(`<div class="tela-cab"><h2>${icone('pessoa')} Produtores</h2></div>
-      <div class="srv-banner pce-serv"><div>Servidor: <strong>${esc(s.nome)}</strong>${dig ? ' · Digitação do papel' : ' · ' + esc(s.cargo) + ' · ' + esc(s.lotacao)}${s.matricula ? ' · Mat. ' + esc(s.matricula) : ''}</div>
-        <button type="button" data-pce="servidor" id="pce-meusdados">Alterar no Perfil do servidor</button></div>
-      <button class="botao campo-novo-topo" type="button" data-campo="novo" id="campo-novo">${icone('mais')} Novo produtor</button>
+    const syncBadge = pend
+      ? `<span class="pce-sync-meta">${icone('pendente')} ${pend} ${pend === 1 ? 'registro aguardando envio' : 'registros aguardando envio'}</span>`
+      : `<span class="pce-sync-meta ok">${icone('ok')} Tudo sincronizado</span>`;
+    mostrar(`<div id="pce-inicio">
+      <div class="pce-pg-head">
+        <div>
+          <h1>Painel do PCE</h1>
+          <p class="pce-pg-sub">Cadastros de produtores e propriedades, fiscalizações em campo e documentos oficiais.</p>
+        </div>
+      </div>
+      <div class="card pce-sync-bar">
+        <div class="pce-sync-info">
+          <strong>Sincronização</strong>
+          <span>Envie registros feitos em campo e atualize os dados da planilha.</span>
+          ${syncBadge}
+        </div>
+        <button class="botao" type="button" id="pce-sync-agora" data-campo="sincronizar">${icone('sincronizar')} Sincronizar agora</button>
+      </div>
+      <div class="pce-grid-3">
+        <button type="button" class="pce-mod-card" data-v="pcecadastros" id="pce-card-cadastros">
+          <span class="pce-ic-box">${icone('broto')}</span>
+          <h3>Cadastros</h3>
+          <p>Cadastrar ou buscar produtores, propriedades rurais, frutos cultivados e fichas oficiais.</p>
+          <span class="pce-tag-pill">Produtor · Propriedade · Frutos</span>
+        </button>
+        <button type="button" class="pce-mod-card" data-v="pcefiscalizacao" id="pce-card-fiscalizacao">
+          <span class="pce-ic-box">${icone('formulario')}</span>
+          <h3>Fiscalização</h3>
+          <p>Iniciar nova visita guiada em campo (5 passos) ou gerar termo avulso sem visita.</p>
+          <span class="pce-tag-pill">Campo · Nova visita</span>
+        </button>
+        <button type="button" class="pce-mod-card" data-v="pcetermos" id="pce-card-termos">
+          <span class="pce-ic-box">${icone('documento')}</span>
+          <h3>Termos e documentos</h3>
+          <p>Consultar seus termos neste aparelho, pesquisar todos os servidores na planilha e emitir relatório.</p>
+          <span class="pce-tag-pill">Termos · Planilha · Relatório</span>
+        </button>
+      </div>
+      <div class="pce-util-bar" id="campo-offline">
+        <div class="pce-util-left">
+          ${icone('baixar')}
+          <div>
+            <strong>Dados para trabalhar sem internet</strong>
+            <span id="pce-campo-res">${baixados ? 'No aparelho: ' + esc(baixados) : 'Nenhum município baixado neste aparelho.'}</span>
+          </div>
+        </div>
+        <button class="pce-btn pce-btn-sec" type="button" data-v="pcecampo" id="pce-campo">Gerenciar municípios offline</button>
+      </div>
+      ${pceRodape()}
+    </div>`);
+  }
+
+  async function telaCadastros() {
+    const mostrar = tela();
+    const s = await PCEUI.exigirServidor('pcecadastros', null, true); if (!s || !mostrar.viva()) return;
+    if (window.pceAtualizarTopo) window.pceAtualizarTopo();
+    mostrar(`${pceNavTopo('pce')}
+      <div class="pce-pg-head">
+        <div>
+          <h1>Cadastros</h1>
+          <p class="pce-pg-sub">Produtores, propriedades rurais e frutos cultivados.</p>
+        </div>
+      </div>
+      <div class="pce-grid-2">
+        <button type="button" class="pce-act-card" data-campo="novo" id="pce-cad-novo">
+          <span class="pce-ic-box">${icone('pessoa')}</span>
+          <span class="pce-act-body"><strong>Novo produtor</strong><span>Cadastrar pessoa física ou jurídica e sua propriedade principal</span></span>
+          <span class="pce-act-arrow" aria-hidden="true">${icone('chevron')}</span>
+        </button>
+        <button type="button" class="pce-act-card" data-v="pceprodutores" id="pce-cad-buscar">
+          <span class="pce-ic-box">${icone('busca')}</span>
+          <span class="pce-act-body"><strong>Buscar produtor</strong><span>Localizar cadastro existente por nome, CPF/CNPJ ou filtros</span></span>
+          <span class="pce-act-arrow" aria-hidden="true">${icone('chevron')}</span>
+        </button>
+        <button type="button" class="pce-act-card" data-campo="addprop" id="pce-cad-addprop">
+          <span class="pce-ic-box">${icone('propriedade')}</span>
+          <span class="pce-act-body"><strong>Adicionar propriedade</strong><span>Vincular nova propriedade e frutos a um produtor já cadastrado</span></span>
+          <span class="pce-act-arrow" aria-hidden="true">${icone('chevron')}</span>
+        </button>
+        <button type="button" class="pce-act-card" data-campo="buscarprop" id="pce-cad-buscarprop">
+          <span class="pce-ic-box">${icone('local')}</span>
+          <span class="pce-act-body"><strong>Buscar propriedade</strong><span>Localizar propriedade por nome, código IN 33/2016 ou município</span></span>
+          <span class="pce-act-arrow" aria-hidden="true">${icone('chevron')}</span>
+        </button>
+      </div>
+      ${pceRodape()}`);
+  }
+
+  async function telaFiscalizacao() {
+    const mostrar = tela();
+    const s = await PCEUI.exigirServidor('pcefiscalizacao', null, true); if (!s || !mostrar.viva()) return;
+    if (window.pceAtualizarTopo) window.pceAtualizarTopo();
+    const podeAnt = PCEUI.podeAntigo(), podeCampo = Sync.pode('pce') && !PCEUI.soDigitador(s);
+    const termos = (await Sync.visiveis('termosPce', await Store.todos('termosPce'))).filter(t => !Number(t.excluido) && t.visitaId);
+    const cols = (await Sync.visiveis('colheitas', await Store.todos('colheitas'))).filter(c => !Number(c.excluido) && c.levantamentoId);
+    if (!mostrar.viva()) return;
+    const porVisita = new Map();
+    termos.forEach(t => { if (!porVisita.has(t.visitaId)) porVisita.set(t.visitaId, { id: t.visitaId, t, n: 0 }); porVisita.get(t.visitaId).n++; });
+    cols.forEach(c => { if (porVisita.has(c.levantamentoId)) porVisita.get(c.levantamentoId).n++; });
+    const ultima = [...porVisita.values()].sort((a, b) => (String(b.t.data || '') + String(b.t.hora || '')).localeCompare(String(a.t.data || '') + String(a.t.hora || '')) || ((b.t.criadoEm || 0) - (a.t.criadoEm || 0)))[0];
+    mostrar(`${pceNavTopo('pce')}
+      <div class="pce-pg-head">
+        <div>
+          <h1>Fiscalização</h1>
+          <p class="pce-pg-sub">Inicie uma visita em campo ou registre um termo avulso sem visita.</p>
+        </div>
+      </div>
+      <div class="pce-grid-2">
+        <div class="card pce-fisc-card">
+          <span class="pce-ic-box">${icone('formulario')}</span>
+          <h3 class="pce-card-title" style="margin-bottom:8px">Nova visita de fiscalização</h3>
+          <p class="pce-pg-sub" style="margin-top:0">Fluxo guiado em 5 passos a partir da propriedade do produtor. Ao concluir, gera automaticamente os Termos de Fiscalização por programa e o Termo de Colheita quando houver amostra.</p>
+          <div class="pce-steps-inline">
+            <span class="pce-step-chip"><b>1</b> Frutos</span>
+            <span class="pce-step-chip"><b>2</b> Pragas</span>
+            <span class="pce-step-chip"><b>3</b> Amostras e fotos</span>
+            <span class="pce-step-chip"><b>4</b> Providências</span>
+            <span class="pce-step-chip"><b>5</b> Assinaturas</span>
+          </div>
+          ${podeCampo ? `<button class="botao" type="button" data-v="pceprodutores" id="pce-fisc-visita">${icone('mais')} Selecionar produtor e iniciar visita</button>` : '<p class="dica" style="text-align:left">Disponível para perfis de campo com permissão PCE.</p>'}
+        </div>
+        <div class="card pce-fisc-card">
+          <span class="pce-ic-box">${icone('documento')}</span>
+          <h3 class="pce-card-title" style="margin-bottom:8px">Termo avulso (sem visita)</h3>
+          <p class="pce-pg-sub" style="margin:0 0 18px">Use quando precisar emitir um documento isolado ou digitar um termo preenchido anteriormente em papel.</p>
+          ${podeCampo ? `<button class="pce-btn pce-btn-sec pce-btn-bloco" type="button" data-v="pcenovotermo">${icone('formulario')} Gerar Termo de Fiscalização sem visita</button>` : ''}
+          ${podeAnt ? `<button class="pce-btn pce-btn-sec pce-btn-bloco" type="button" data-pce="novotermoantigo">${icone('amostra')} Digitar Termo de Colheita (do papel)</button>
+            <button class="pce-btn pce-btn-sec pce-btn-bloco" type="button" data-mon="novo" data-tipo="termo" data-antigo="1">${icone('documento')} Digitar Termo de Fiscalização (do papel)</button>` : ''}
+        </div>
+      </div>
+      ${ultima ? `<div class="pce-util-bar">
+        <div class="pce-util-left">
+          ${icone('ok')}
+          <div>
+            <strong>Última visita concluída neste aparelho</strong>
+            <span>${esc([ultima.t.nome, ultima.t.propriedade, dBR(ultima.t.data) + (ultima.t.hora ? ' às ' + ultima.t.hora : ''), ultima.n + (ultima.n === 1 ? ' termo gerado' : ' termos gerados')].filter(Boolean).join(' · '))}</span>
+          </div>
+        </div>
+        <button class="pce-btn pce-btn-sec" type="button" data-campo="abrirvisita" data-id="${esc(ultima.id)}">Abrir termos da visita</button>
+      </div>` : ''}
+      ${pceRodape()}`);
+  }
+
+  async function telaProdutores(arg) {
+    const modo = (arg && arg.modo) || '';
+    const mostrar = tela();
+    const s = await PCEUI.exigirServidor('pceprodutores', arg || null, true); if (!s || !mostrar.viva()) return;
+    if (window.pceAtualizarTopo) window.pceAtualizarTopo();
+    const todos = (await produtores()).sort((a, b) => norm(nomeDe(a)).localeCompare(norm(nomeDe(b))));
+    const idx = await indicesLocais(todos);
+    if (!mostrar.viva()) return;
+    const tit = modo === 'prop' ? 'Buscar propriedade' : modo === 'addprop' ? 'Adicionar propriedade' : 'Buscar produtor';
+    const sub = modo === 'prop' ? 'Pesquise por nome da propriedade, código IN 33/2016 ou município.'
+      : modo === 'addprop' ? 'Selecione o produtor para vincular uma nova propriedade.'
+      : 'Pesquise por nome, CPF/CNPJ, propriedade ou código da propriedade.';
+    mostrar(`${pceNavTopo('pcecadastros')}
+      <div class="pce-pg-head">
+        <div>
+          <h1>${tit}</h1>
+          <p class="pce-pg-sub">${sub}</p>
+        </div>
+        <button class="pce-btn pce-btn-sec" type="button" data-campo="novo" id="campo-novo">${icone('mais')} Novo produtor</button>
+      </div>
       <div class="card">
         ${formBuscaHTML('campo')}
-        <div id="campoRes" aria-live="polite"></div><div id="campoSrv" aria-live="polite"></div></div>
-      <div class="card" id="campo-offline"><h3>${icone('baixar')} Dados para trabalhar sem internet</h3>
-        <p class="dica" style="text-align:left" id="pce-campo-res">${baixados ? 'No aparelho: ' + esc(baixados) : 'Nenhum município baixado neste aparelho.'}</p>
-        <button class="botao sec" type="button" data-v="pcecampo" id="pce-campo">${icone('baixar')} Baixar dados para o campo</button></div>`);
-    ligarBusca({ pref: 'campo', todos, idx, saidaLocal: $('#campoRes'), saidaSrv: $('#campoSrv'), mostrarPadrao: true });
+      </div>
+      <div id="campoRes" aria-live="polite"></div>
+      <div id="campoSrv" aria-live="polite"></div>
+      ${pceRodape()}`);
+    ligarBusca({
+      pref: 'campo', todos, idx, saidaLocal: $('#campoRes'), saidaSrv: $('#campoSrv'), mostrarPadrao: true,
+      acaoLocal: modo === 'addprop' ? 'abrirnova' : 'abrir',
+      dicaClique: modo === 'addprop' ? 'Toque em um produtor para adicionar uma propriedade' : 'Toque em um produtor para abrir a ficha'
+    });
   }
 
   /* ================= tela: baixar dados para o campo ================= */
@@ -430,12 +624,19 @@ const Campo = (() => {
     const todos = (await produtores()).sort((a, b) => norm(nomeDe(a)).localeCompare(norm(nomeDe(b))));
     const idx = await indicesLocais(todos);
     if (!mostrar.viva()) return;
-    mostrar(`<div class="card" id="pce-novotermo"><h3>${icone('formulario')} Novo Termo de Fiscalização</h3>
-        <p class="dica" style="text-align:left">Procure o produtor ou a propriedade. Ao abrir, escolha “Nova visita” ou “Termos de Fiscalização” na propriedade.</p>
+    mostrar(`${pceNavTopo('pcefiscalizacao')}
+      <div class="pce-pg-head">
+        <div>
+          <h1>Novo Termo de Fiscalização</h1>
+          <p class="pce-pg-sub">Procure o produtor ou a propriedade. Ao abrir, escolha “Nova visita” ou “Gerar termos sem visita”.</p>
+        </div>
+      </div>
+      <div class="card" id="pce-novotermo">
         ${formBuscaHTML('nt')}
-        <h4 class="pce-sub">Neste aparelho</h4><div id="ntLocal" aria-live="polite"></div>
-        <div id="ntSrv" aria-live="polite"></div></div>
-      <button class="botao sec" type="button" data-v="pcetermos">${icone('voltar')} Voltar aos termos</button>`);
+      </div>
+      <h4 class="pce-sub">Neste aparelho</h4><div id="ntLocal" aria-live="polite"></div>
+      <div id="ntSrv" aria-live="polite"></div>
+      ${pceRodape()}`);
     ligarBusca({ pref: 'nt', todos, idx, saidaLocal: $('#ntLocal'), saidaSrv: $('#ntSrv'), mostrarPadrao: false });
   }
 
@@ -444,7 +645,9 @@ const Campo = (() => {
     const m = await lerMeta(), lista = Object.values(m).sort((a, b) => a.municipio.localeCompare(b.municipio, 'pt-BR'));
     if (!mostrar.viva()) return;
     const totP = lista.reduce((s, x) => s + (x.nProps || 0), 0), totPe = lista.reduce((s, x) => s + (x.nPessoas || 0), 0);
-    mostrar(`<div class="card pce-stats">
+    mostrar(`${pceNavTopo('pce')}
+      <div class="pce-pg-head"><div><h1>Municípios offline</h1><p class="pce-pg-sub">Baixe dados para consultar produtores e propriedades sem internet.</p></div></div>
+      <div class="card pce-stats">
         <div class="pce-stats-topo">
           <b>${icone('baixar')} Armazenamento offline</b>
           <small>Dados guardados neste aparelho</small>
@@ -502,6 +705,15 @@ const Campo = (() => {
         await telaBaixar();
       }
       else if (a === 'abrir') go('pceprodutor', el.dataset.cpf);
+      else if (a === 'abrirnova') go('pceprodform', { doc: el.dataset.cpf, nova: true });
+      else if (a === 'addprop') go('pceprodutores', { modo: 'addprop' });
+      else if (a === 'buscarprop') go('pceprodutores', { modo: 'prop' });
+      else if (a === 'abrirvisita') go('pcevisitapronto', el.dataset.id);
+      else if (a === 'sincronizar') {
+        el.disabled = true;
+        try { await Sync.sincronizar(); toast('Sincronização concluída.'); } catch (x) { toast(x.message || 'Não foi possível sincronizar agora.', true); }
+        if (VIEW === 'pce') await telaInicio();
+      }
       else if (a === 'novo') { const v = ($('#campoQ') || $('#ntQ') || {}).value; go('pceprodform', { doc: digitos(v).length >= 11 ? digitos(v) : '' }); }
       else if (a === 'trazer') {                                          // resultado da planilha: traz o cadastro completo para o aparelho e abre o produtor
         el.disabled = true;
@@ -511,5 +723,5 @@ const Campo = (() => {
     } catch (err) { toast(err.message || String(err), true); }
   });
 
-  return { telaProdutores, telaNovoTermo, telaBaixar, baixar, apagar, atualizarSozinho, buscar, consultar, textoOffline, resumo, produtores, norm, fmtDoc };
+  return { telaInicio, telaCadastros, telaFiscalizacao, telaProdutores, telaNovoTermo, telaBaixar, baixar, apagar, atualizarSozinho, buscar, consultar, textoOffline, resumo, produtores, norm, fmtDoc };
 })();

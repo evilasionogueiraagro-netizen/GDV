@@ -16,11 +16,11 @@ const ANO = new Date().getFullYear();
   ok(tit.length === 4 && tit[2] === 'PCE' && tit[3] === 'Educação Sanitária', 'quatro módulos no hub: ' + tit.join(' | '));
   ok(/produtores, visitas e Termos de Fiscalização e de Colheita/.test(await pA.textContent('.modulo[data-v=pce]')), 'cartão do PCE descreve o novo fluxo');
   await pA.click('.modulo[data-v=pce]'); await pA.waitForSelector('#pceServForm');
-  ok(await pA.locator('#nav button').allTextContents().then(t => t.map(x => x.trim()).join('|')) === 'Módulos|Produtores|Termos', 'menu do módulo: Módulos | Produtores | Termos');
+  ok(await pA.locator('#nav button').allTextContents().then(t => t.map(x => x.trim()).join('|')) === 'Início|Cadastros|Fiscalização|Termos', 'menu do módulo: Início | Cadastros | Fiscalização | Termos');
   await pA.click('#pce-s-salvar'); await pA.waitForFunction(() => /cargo/i.test((document.querySelector('#toast') || {}).textContent || ''), null, { timeout: 5000 });
   ok(/cargo/i.test(await pA.textContent('#toast')) && await pA.locator('#pceServForm').count() === 1, 'sem cargo não salva a identificação');
   await A.identificar(pA);
-  ok(/Pessoa Ficticia Alfa/.test(await pA.textContent('.pce-serv')) && await pA.locator('#campo-novo').count() === 1 && await pA.locator('#pce-campo').count() === 1, 'lista de produtores com busca, "Novo produtor" e "Baixar dados para o campo"');
+  ok(/Pessoa Ficticia Alfa/.test(await pA.textContent('.pce-serv')) && await pA.locator('#pce-card-cadastros').count() === 1 && await pA.locator('#pce-campo').count() === 1, 'painel do PCE com selo do servidor, cartão Cadastros e "Gerenciar municípios offline"');
 
   console.log('1) produtor, propriedade e frutos em um formulário só');
   await A.novoProdutor(pA, { doc: '529.982.247-25', nome: 'raimundo ficticio', propriedade: 'Sitio Boa Vista', codigo: 'PRP-E2E-1', municipio: 'Autazes',
@@ -32,7 +32,7 @@ const ANO = new Date().getFullYear();
   await A.sync(pA);
   let pr = (await A.aba('Propriedades')).find(p => p.id === 'PRP-E2E-1');
   ok(pr && JSON.parse(pr.frutos).length === 3 && pr.doc === '52998224725' && pr.municipio === 'Autazes', 'planilha: propriedade com 3 frutos');
-  await pA.evaluate(() => go('pce')); await pA.waitForSelector('#campoQ');
+  await pA.evaluate(() => go('pceprodutores')); await pA.waitForSelector('#campoQ');
   await pA.fill('#campoQ', 'boa vista'); await pA.waitForSelector('.campo-res-item');
   ok(/RAIMUNDO FICTICIO/.test(await pA.textContent('.campo-res-item')), 'busca por nome da propriedade acha o produtor');
   await pA.fill('#campoQ', '52998'); await pA.waitForSelector('.campo-res-item'); ok(true, 'busca por parte do CPF');

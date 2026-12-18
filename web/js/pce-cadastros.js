@@ -76,16 +76,32 @@ const PCECads = (() => {
   function frutoHTML(f, i) {
     const u = esc(f.id), inp = (cls, rot, extra = '') => `<label>${rot}<input class="f-${cls}" value="${esc(f[cls])}" maxlength="80" autocomplete="off" ${extra}></label>`;
     const cult = cultivaresDe(f.cultura);
-    return `<div class="pce-cultura pc-fruto" data-i="${i}" data-id="${u}"><div class="pce-cultura-topo"><b>${icone('broto')} Fruto ${i + 1}${f.sugerido ? ' <small>(sugestão do histórico)</small>' : ''}</b>
-        <button type="button" class="mini" data-cad="delfruto" data-i="${i}" aria-label="Remover fruto ${i + 1}">Remover</button></div>
-      <label>Cultura *<select class="f-cultura">${U().opts(culturas(), f.cultura, 'Selecione')}</select></label>
-      <div class="duas">${inp('cultivar', 'Cultivar', `list="pp-cultivares-${u}"`)}${inp('area', 'Área (ha)', 'inputmode="decimal"')}</div>
+    const qtdEx = [f.espLinha, f.espPlanta, f.idade, f.producao, f.destino].filter(v => v !== '' && v != null).length;
+    return `<div class="pce-cultura pc-fruto" data-i="${i}" data-id="${u}">
+      <div class="pce-fruto-top">
+        <strong>${icone('broto')} Fruto ${i + 1}${f.sugerido ? ' <small>(sugestão do histórico)</small>' : ''}</strong>
+        <button type="button" class="pce-link-discreto" data-cad="delfruto" data-i="${i}" aria-label="Remover fruto ${i + 1}">Remover</button>
+      </div>
+      <div class="pce-form-row">
+        <label>Cultura *<select class="f-cultura">${U().opts(culturas(), f.cultura, 'Selecione')}</select></label>
+        ${inp('cultivar', 'Cultivar', `list="pp-cultivares-${u}"`)}
+      </div>
       <datalist id="pp-cultivares-${u}">${cult.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
-      <fieldset class="pce-esp"><legend>Espaçamento</legend><div class="pce-esp-un" role="radiogroup" aria-label="Unidade do espaçamento">${['m', 'cm'].map(x =>
-        `<label><input type="radio" class="f-espUnidade" name="esp-${u}" value="${x}" ${f.espUnidade === x ? 'checked' : ''}><span>${x === 'm' ? 'Metros' : 'Centímetros'}</span></label>`).join('')}</div>
-        <div class="duas">${inp('espLinha', 'Entre linhas', 'inputmode="decimal"')}${inp('espPlanta', 'Entre plantas', 'inputmode="decimal"')}</div></fieldset>
-      <div class="duas">${inp('idade', 'Idade (anos)', 'inputmode="decimal"')}${inp('quantidade', 'Quantidade (plantas)', 'inputmode="numeric"')}</div>
-      <div class="duas">${inp('producao', 'Produção (t/ano ou sacas/ha/ano)', 'inputmode="decimal"')}${inp('destino', 'Destino da produção')}</div></div>`;
+      <div class="pce-form-row">
+        ${inp('area', 'Área (ha)', 'inputmode="decimal"')}
+        ${inp('quantidade', 'Quantidade (plantas)', 'inputmode="numeric"')}
+      </div>
+      <details class="pce-recolhivel pce-mais-fruto">
+        <summary><span>Mais dados do fruto<span class="pce-sum-sub">Espaçamento, idade do pomar, produção anual e destino${qtdEx ? ` · ${qtdEx} preenchido(s)` : ''}</span></span></summary>
+        <div class="pce-recolhivel-body">
+          <fieldset class="pce-esp"><legend>Espaçamento</legend><div class="pce-esp-un" role="radiogroup" aria-label="Unidade do espaçamento">${['m', 'cm'].map(x =>
+            `<label><input type="radio" class="f-espUnidade" name="esp-${u}" value="${x}" ${f.espUnidade === x ? 'checked' : ''}><span>${x === 'm' ? 'Metros' : 'Centímetros'}</span></label>`).join('')}</div>
+            <div class="pce-form-row">${inp('espLinha', 'Entre linhas', 'inputmode="decimal"')}${inp('espPlanta', 'Entre plantas', 'inputmode="decimal"')}</div></fieldset>
+          <div class="pce-form-row">${inp('idade', 'Idade (anos)', 'inputmode="decimal"')}${inp('producao', 'Produção (t/ano ou sacas/ha/ano)', 'inputmode="decimal"')}</div>
+          ${inp('destino', 'Destino da produção')}
+        </div>
+      </details>
+    </div>`;
   }
 
   /* ================= formulário único: produtor e propriedades (cada propriedade com os seus frutos) ================= */
@@ -107,41 +123,69 @@ const PCECads = (() => {
   function propHTML(b) {
     const D = b.D, k = b.k;
     const idSug = b.sugerido && !S.sugVisto ? (S.sugVisto = true, ' id="pp-sugestao"') : '';
+    const qtdEx = [D.codigo, D.situacao, D.via, D.comercial, D.cnpj, D.empresa, D.lat, D.lon].filter(v => v !== '' && v != null).length;
+    const titulo = D.propriedade || D.codigo || (k === '1' ? 'Propriedade principal' : 'Nova propriedade');
     return `<details class="card pp-prop" data-k="${k}" ${b.aberto ? 'open' : ''}>
-      <summary><h3>${icone('propriedade')} <span class="pp-titulo">${esc(D.propriedade || D.codigo || 'Nova propriedade')}</span></h3></summary>
-      ${campoP('prop', 'Nome da propriedade', D.propriedade)}
-      <div class="duas">${campoP('codigo', 'Código (IN 33/2016)', D.codigo, 'maxlength="60"')}<label>Situação fundiária<select class="p-situacao">${U().opts(P.situacoes, D.situacao, 'Selecione')}</select></label></div>
-      <div class="duas pce-mun-uf"><label>Município *<select class="p-municipio">${U().opts(P.municipios, D.municipio, 'Selecione')}</select></label>${campoP('uf', 'UF', 'AM', 'readonly tabindex="-1" aria-readonly="true"')}</div>
-      ${campoP('endereco', 'Endereço', D.endereco, 'maxlength="200" placeholder="ex.: Ramal do Km 3, s/n — Comunidade"')}
-      <div class="duas"><label>Via de acesso<select class="p-via">${[['', 'Não informada'], ...viaOps].map(([v, t]) => `<option value="${v}" ${D.via === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
-        <label>Propriedade comercial?<select class="p-comercial">${comercialOps.map(([v, t]) => `<option value="${v}" ${D.comercial === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label></div>
-      <label class="pp-tipo-l" ${D.comercial === 'nao' ? '' : 'hidden'}>Tipo (propriedade não comercial)<select class="p-tipo">${U().opts(FI.naoComercial.map(x => x[1]), D.tipo, 'Selecione')}</select></label>
-      <div class="duas">${campoP('cnpj', 'CNPJ da propriedade/empresa', D.cnpj, 'inputmode="numeric" placeholder="00.000.000/0000-00"')}${campoP('empresa', 'Empresa / nome fantasia', D.empresa, 'maxlength="120"')}</div>
-      <div class="pp-st-cnpj tf-status" aria-live="polite"></div>
-      <div class="duas">${campoP('lat', 'Latitude', D.lat, 'inputmode="text" placeholder="-3,60033"')}${campoP('lon', 'Longitude', D.lon, 'inputmode="text" placeholder="-59,15044"')}</div>
-      <div class="pp-coord-st tf-status" aria-live="polite"></div>
-      <div class="pce-gps"><span class="pp-gps-st dica"></span><button type="button" class="mini" data-cad="gps">${icone('local')} Usar GPS</button></div>
-      <h4 class="pce-sub">${icone('broto')} Frutos desta propriedade</h4>
-      <p class="dica" style="text-align:left">Cultura, cultivar, área e o resto são perguntados só aqui; a visita e as fichas oficiais usam estes dados.</p>
-      ${b.sugerido ? `<div class="tf-novo"${idSug}>${icone('sugerir')} Sugestão feita com os levantamentos antigos desta propriedade. Confira, ajuste e salve: só vira cadastro ao salvar.</div>` : ''}
-      <div class="pp-frutos"></div>
-      <button type="button" class="botao sec pp-addfruto" data-cad="addfruto">+ Adicionar fruto</button>
-      ${b.rec ? '' : `<button type="button" class="mini pp-delprop" data-cad="delprop">Remover esta propriedade</button>`}
+      <summary><h3 class="pce-card-title" style="margin:0">${icone('propriedade')} <span class="pp-titulo">${esc(titulo)}</span></h3></summary>
+      <div class="pce-form-row-prop">
+        ${campoP('prop', 'Nome da propriedade', D.propriedade)}
+        <label>Município *<select class="p-municipio">${U().opts(P.municipios, D.municipio, 'Selecione')}</select></label>
+        ${campoP('uf', 'UF', 'AM', 'readonly tabindex="-1" aria-readonly="true"')}
+      </div>
+      ${campoP('endereco', 'Endereço / Comunidade', D.endereco, 'maxlength="200" placeholder="ex.: Ramal do Km 3, s/n — Comunidade"')}
+      <details class="pce-recolhivel pce-mais-dados">
+        <summary><span>Mais dados da propriedade<span class="pce-sum-sub">Código IN 33/2016, situação fundiária, via de acesso, propriedade comercial, CNPJ e GPS${qtdEx ? ` · ${qtdEx} preenchido(s)` : ''}</span></span></summary>
+        <div class="pce-recolhivel-body">
+          <div class="pce-form-row">${campoP('codigo', 'Código (IN 33/2016)', D.codigo, 'maxlength="60"')}<label>Situação fundiária<select class="p-situacao">${U().opts(P.situacoes, D.situacao, 'Selecione')}</select></label></div>
+          <div class="pce-form-row"><label>Via de acesso<select class="p-via">${[['', 'Não informada'], ...viaOps].map(([v, t]) => `<option value="${v}" ${D.via === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+            <label>Propriedade comercial?<select class="p-comercial">${comercialOps.map(([v, t]) => `<option value="${v}" ${D.comercial === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label></div>
+          <label class="pp-tipo-l" ${D.comercial === 'nao' ? '' : 'hidden'}>Tipo (propriedade não comercial)<select class="p-tipo">${U().opts(FI.naoComercial.map(x => x[1]), D.tipo, 'Selecione')}</select></label>
+          <div class="pce-form-row">${campoP('cnpj', 'CNPJ da propriedade/empresa', D.cnpj, 'inputmode="numeric" placeholder="00.000.000/0000-00"')}${campoP('empresa', 'Empresa / nome fantasia', D.empresa, 'maxlength="120"')}</div>
+          <div class="pp-st-cnpj tf-status" aria-live="polite"></div>
+          <div class="pce-form-row">${campoP('lat', 'Latitude', D.lat, 'inputmode="text" placeholder="-3,60033"')}${campoP('lon', 'Longitude', D.lon, 'inputmode="text" placeholder="-59,15044"')}</div>
+          <div class="pp-coord-st tf-status" aria-live="polite"></div>
+          <div class="pce-gps"><span class="pp-gps-st dica"></span><button type="button" class="pce-btn-sm" data-cad="gps">${icone('local')} Usar GPS</button></div>
+        </div>
+      </details>
+      <div class="pce-frutos-sec">
+        <h4 class="pce-card-title">${icone('broto')} Frutos desta propriedade</h4>
+        <p class="pce-card-sub">Cultura, cultivar, área e plantas são cadastrados uma vez aqui e reutilizados na visita e nas fichas oficiais.</p>
+        ${b.sugerido ? `<div class="tf-novo"${idSug}>${icone('sugerir')} Sugestão feita com os levantamentos antigos desta propriedade. Confira, ajuste e salve: só vira cadastro ao salvar.</div>` : ''}
+        <div class="pp-frutos"></div>
+        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:8px">
+          <button type="button" class="pce-btn pce-btn-sec pp-addfruto" data-cad="addfruto">${icone('mais')} Adicionar fruto</button>
+          ${b.rec ? '' : `<button type="button" class="pce-link-discreto pp-delprop" data-cad="delprop">Remover esta propriedade</button>`}
+        </div>
+      </div>
     </details>`;
   }
   function formHTML(D, blocos) {
     const novoDoc = !S.docFixo;
     return `<form id="pceProdForm" autocomplete="off" novalidate>
-    <div class="card"><h3>${icone('pessoa')} Produtor</h3>
-      <div class="pce-busca">${campo('doc', 'CPF / CNPJ *', D.doc, `inputmode="numeric" placeholder="000.000.000-00" ${novoDoc ? '' : 'readonly'}`)}
-        ${novoDoc ? `<button type="button" class="mini" data-cad="consultar" aria-label="Consultar cadastro">${icone('busca')}</button>` : ''}</div>
+    ${pceNavTopo(novoDoc ? 'pcecadastros' : 'pceprodutores')}
+    <div class="pce-pg-head">
+      <div>
+        <h1>${novoDoc ? 'Novo produtor' : 'Editar produtor'}</h1>
+        <p class="pce-pg-sub">Cadastre os dados do produtor, a propriedade principal e os frutos cultivados.</p>
+      </div>
+    </div>
+    <div class="card"><h3 class="pce-card-title">${icone('pessoa')} Dados do produtor</h3>
+      <div class="pce-input-group">
+        ${campo('doc', 'CPF / CNPJ *', D.doc, `inputmode="numeric" placeholder="000.000.000-00" ${novoDoc ? '' : 'readonly'}`)}
+        ${novoDoc ? `<button type="button" class="pce-btn pce-btn-sec" data-cad="consultar">${icone('busca')} Consultar cadastro</button>` : ''}
+      </div>
+      ${novoDoc ? '<p class="campo-dica" style="margin:-4px 0 12px">Consulta se o produtor já existe na planilha ou neste aparelho.</p>' : ''}
       <div id="pp-st-doc" class="tf-status" aria-live="polite"></div>
       ${campo('nome', 'Nome completo / Razão social *', D.nome)}
-      <div class="duas">${campo('telefone', 'Telefone', D.telefone, 'type="tel"')}${campo('email', 'E-mail', D.email, 'type="email"')}</div></div>
+      <div class="pce-form-row">${campo('telefone', 'Telefone', D.telefone, 'type="tel"')}${campo('email', 'E-mail', D.email, 'type="email"')}</div>
+    </div>
     <div id="pp-props">${blocos.map(propHTML).join('')}</div>
-    <button type="button" class="botao sec" data-cad="addprop" id="pp-addprop">${icone('mais')} Adicionar propriedade</button>
-    <button class="botao" type="submit" id="pp-salvar">${icone('salvar')} Salvar</button>
-    <button class="botao sec" type="button" data-cad="cancelarform">Cancelar</button></form>`;
+    <button type="button" class="pce-btn pce-btn-sec" data-cad="addprop" id="pp-addprop">${icone('mais')} Adicionar outra propriedade</button>
+    <div class="pce-form-footer">
+      <button class="pce-btn pce-btn-sec" type="button" data-cad="cancelarform">Cancelar</button>
+      <button class="botao" type="submit" id="pp-salvar">${icone('salvar')} Salvar cadastro</button>
+    </div>
+    ${pceRodape()}</form>`;
   }
   function desenharFrutos(k) {
     const b = blocoDe(k), x = S && S.props[k], el = b && b.querySelector('.pp-frutos'); if (!el || !x) return;
@@ -342,15 +386,39 @@ const PCECads = (() => {
         ${pend ? `<div class="info pend">${icone('sincronizar')} aguardando envio</div>` : ''}
         <div class="botoes pce-acoes"><button class="editar" data-pce="verlev" data-id="${esc(v.id)}">Ver</button></div></div>`;
     }
-    const linhas = [...v.termos].sort((a, b) => (Number(a.numero) || 0) - (Number(b.numero) || 0)).map(t => `<div class="pce-visita-termo"><div><b>${icone('formulario')} Termo de Fiscalização ${esc(t.numeroTxt || '(sem nº)')}</b>
-        <small>${esc(t.programaVisita || (t.visitaId ? '' : 'do papel'))}${culturasDoTermo(t) ? ' · ' + esc(culturasDoTermo(t)) : ''}</small>${selo(t)}</div>
-        <div class="pce-doc-acoes"><button class="mini" data-cad="pdftermo" data-id="${esc(t.id)}">PDF</button></div></div>`).join('');
-    const col = v.colheitas.map(c => `<div class="pce-visita-termo"><div><b>${icone('amostra')} Termo de Colheita ${esc(c.numeroTxt || '(sem nº)')}</b><small>${esc(c.cultura || '')} · ${esc(c.quantidade || '')} amostra(s)</small>${selo(c)}</div>
-        <div class="pce-doc-acoes"><button class="mini" data-cad="pdfcolheita" data-id="${esc(c.id)}">PDF</button></div></div>`).join('');
+    const termosOrd = [...v.termos].sort((a, b) => (Number(a.numero) || 0) - (Number(b.numero) || 0));
+    const colDoTermo = new Map(termosOrd.map(t => [t.id, []])), colsSoltas = [];
+    v.colheitas.forEach(c => {
+      const t = termosOrd.find(x => arr(lerJSON(x.culturas, [])).some(k => k.cultura === c.cultura)) || termosOrd[0];
+      if (t) colDoTermo.get(t.id).push(c); else colsSoltas.push(c);
+    });
+    const colHTML = c => `<div class="pce-lista-unica-sub">
+      <div class="pce-rotulo-amostra">${icone('amostra')} Amostra coletada nesta visita</div>
+      <div class="pce-lista-unica-sub-row">
+        <div class="pce-termo-info">
+          <div class="pce-termo-top"><span class="pce-termo-num">${esc(c.numeroTxt || '(sem nº)')}</span><span class="pce-badge">Termo de Colheita</span></div>
+          <div class="pce-termo-sub">${esc(c.cultura || '')} · ${esc(c.quantidade || '')} amostra(s)</div>${selo(c)}
+        </div>
+        <div class="pce-termo-acts"><button class="pce-btn-outline-azul" data-cad="pdfcolheita" data-id="${esc(c.id)}">${icone('imprimir')} PDF</button></div>
+      </div>
+    </div>`;
+    const linhas = termosOrd.map(t => `<div class="pce-lista-unica-item" style="display:block">
+      <div class="pce-termo-row">
+        <div class="pce-termo-info">
+          <div class="pce-termo-top"><span class="pce-termo-num">${esc(t.numeroTxt || '(sem nº)')}</span><span class="pce-badge pce-badge-azul">Termo de Fiscalização</span></div>
+          <div class="pce-termo-sub">${esc(t.programaVisita || (t.visitaId ? '' : 'do papel'))}${culturasDoTermo(t) ? ' · ' + esc(culturasDoTermo(t)) : ''}</div>${selo(t)}
+        </div>
+        <div class="pce-termo-acts"><button class="pce-btn-outline-azul" data-cad="pdftermo" data-id="${esc(t.id)}">${icone('imprimir')} PDF</button></div>
+      </div>
+      ${colDoTermo.get(t.id).map(colHTML).join('')}
+    </div>`).join('');
+    const col = colsSoltas.map(colHTML).join('');
     // Termos gerados pela propriedade: nenhuma praga avaliada em nenhuma cultura (a visita sempre tem ao menos uma).
     const doCadastro = v.termos.every(t => { const cs = arr(lerJSON(t.culturas, [])); return cs.length && cs.every(c => !arr(c.pragas).length); });
-    return `<div class="item pce-visita-item" data-visita="${esc(v.id)}"><div class="topo"><div><div class="placa pce-nome">${v.tipo === 'papel' ? 'Termo do papel' : doCadastro ? 'Termos gerados' : 'Visita'}</div></div>
-      <div class="hora">${esc(dBR(v.data))}<br>${esc(v.hora)}</div></div>${linhas}${col}</div>`;
+    return `<div class="pce-visita-bloco pce-visita-item" data-visita="${esc(v.id)}">
+      <div class="pce-visita-bloco-cab">
+        <span><strong>${v.tipo === 'papel' ? 'Termo do papel' : doCadastro ? 'Termos gerados' : 'Visita'}</strong> · ${esc(dBR(v.data))}${v.hora ? ' às ' + esc(v.hora) : ''}${v.termos[0] && v.termos[0].servidor ? ' · Servidor: ' + esc(v.termos[0].servidor) : ''}</span>
+      </div>${linhas}${col}</div>`;
   }
   /** Fichas oficiais de uma propriedade: um botão por modelo (os dos frutos dela) e o estado de cada uma. */
   function fichasHTML(p, cads) {
@@ -359,44 +427,88 @@ const PCECads = (() => {
     if (!modelos.length) modelos.push('propriedade');
     return modelos.filter(m => FI.modelos[m]).map(m => {
       const c = cads.filter(x => x.propriedadeId === p.id && (x.programa || 'moniliase') === m).sort((a, b) => (Number(b.numero) || 0) - (Number(a.numero) || 0))[0];
-      return `<div class="pce-visita-termo" data-modelo="${m}"><div><b>${icone('formulario')} Ficha de ${esc(rotulo(m))}</b><small>${c ? 'Gerada: nº ' + esc(c.numeroTxt || '') : 'Ainda não gerada'}</small>${c ? selo(c) : ''}</div>
-        <div class="pce-doc-acoes">${!c || lerJSON(c.dados, {}).fichaNova ? `<button class="mini" data-cad="ficha" data-prop="${esc(p.id)}" data-modelo="${m}">${c ? 'Abrir' : 'Gerar'}</button>` : ''}${c ? `<button class="mini" data-cad="pdfficha" data-id="${esc(c.id)}">PDF</button>` : ''}</div></div>`;
+      return `<div class="pce-ficha-row pce-visita-termo" data-modelo="${m}">
+        <div><strong>Ficha de ${esc(rotulo(m))}</strong><span>${c ? 'Gerada: nº ' + esc(c.numeroTxt || '') : 'Ainda não gerada'}</span>${c ? selo(c) : ''}</div>
+        <div class="pce-termo-acts">${!c || lerJSON(c.dados, {}).fichaNova ? `<button class="${c ? 'pce-btn-outline-azul' : 'pce-btn-sm'}" data-cad="ficha" data-prop="${esc(p.id)}" data-modelo="${m}">${c ? 'Abrir' : 'Gerar'}</button>` : ''}${c ? `<button class="pce-btn-sm" data-cad="pdfficha" data-id="${esc(c.id)}">PDF</button>` : ''}</div>
+      </div>`;
     }).join('');
   }
   async function produtor(doc0) {
     if (U().bloqueado()) return view(avisoAtivacao());
     const doc = digitos(doc0), mostrar = tela();
     const s = await U().exigirServidor('pceprodutor', doc, true); if (!s || !mostrar.viva()) return;
+    if (window.pceAtualizarTopo) window.pceAtualizarTopo();
     await carregarCatalogo();
     const pe = await Store.obter('pessoas', doc), props = (await Store.todos('propriedades')).filter(p => !p.excluido && digitos(p.doc) === doc);
-    if (!pe && !props.length) { toast('Produtor não encontrado neste aparelho.', true); return go('pce'); }
+    if (!pe && !props.length) { toast('Produtor não encontrado neste aparelho.', true); return go('pceprodutores'); }
     const mesmo = r => !r.excluido && digitos(r.doc) === doc;
     const termos = (await Sync.visiveis('termosPce', await Store.todos('termosPce'))).filter(mesmo), levs = (await Sync.visiveis('levantamentos', await Store.todos('levantamentos'))).filter(mesmo), cols = (await Sync.visiveis('colheitas', await Store.todos('colheitas'))).filter(mesmo);   // visitas: só as do login atual
     const cads = (await Store.todos('cadastrosPce')).filter(c => mesmo(c) && !Number(c.excluido));
     const pendArq = new Set(await Store.chaves('arquivos', 'enviado', 0)), visitas = visitasDoProdutor(doc, termos, levs, cols);
     if (!mostrar.viva()) return;
     const podeVisita = Sync.pode('pce') && !PCEUI.soDigitador(s);
-    mostrar(`<div class="card" id="pce-produtor"><h3>${icone('pessoa')} ${esc((pe && pe.nome) || (props[0] && props[0].nome) || 'Produtor')}</h3>
-        <p>${esc(U().fmtDoc(doc))}${pe && pe.telefone ? ' · ' + esc(pe.telefone) : ''}</p>
-        ${pe && pe.pendente ? `<div class="info pend">${icone('sincronizar')} aguardando envio</div>` : ''}
-        <div class="botoes"><button class="botao sec" data-cad="editar" data-cpf="${esc(doc)}" id="pp-editar">${icone('editar')} Editar produtor</button>
-          <button class="botao sec" data-cad="nova" data-cpf="${esc(doc)}" id="pp-nova">${icone('mais')} Nova propriedade</button></div></div>
+    const docTxt = doc.length === 11 ? 'CPF ' + U().fmtDoc(doc) : doc.length === 14 ? 'CNPJ ' + U().fmtDoc(doc) : U().fmtDoc(doc);
+    const ultVisita = visitas.find(v => v.tipo === 'visita');
+    mostrar(`${pceNavTopo('pceprodutores')}
+      <div class="card pce-prod-header" id="pce-produtor">
+        <div class="pce-prod-header-info">
+          <h1>${esc((pe && pe.nome) || (props[0] && props[0].nome) || 'Produtor')}</h1>
+          <div class="pce-prod-header-meta">
+            <span>${esc(docTxt)}</span>
+            ${pe && pe.telefone ? `<span>${icone('telefone')} ${esc(pe.telefone)}</span>` : ''}
+            ${pe && pe.email ? `<span>${esc(pe.email)}</span>` : ''}
+            ${pe && pe.pendente ? `<span class="pce-badge pce-badge-pend">${icone('sincronizar')} aguardando envio</span>` : ''}
+          </div>
+        </div>
+        <div class="pce-prod-header-actions">
+          <button class="pce-btn pce-btn-sec" data-cad="editar" data-cpf="${esc(doc)}" id="pp-editar">${icone('editar')} Editar produtor</button>
+          <button class="pce-btn pce-btn-sec" data-cad="nova" data-cpf="${esc(doc)}" id="pp-nova">${icone('mais')} Nova propriedade</button>
+        </div>
+      </div>
       ${props.map(p => {
         const fr = frutosDe(p), sug = !fr.length && arr(p.frutosSugeridos).length;
-        return `<div class="card pce-prop" data-prop="${esc(p.id)}"><h3>${icone('propriedade')} ${esc(p.nome || p.codigo || 'Propriedade')}</h3>
-          <p class="dica" style="text-align:left">${esc([p.codigo && 'cód. ' + p.codigo, p.municipio && p.municipio + '/' + (p.uf || 'AM')].filter(Boolean).join(' · '))}</p>
-          ${p.recusadoEm && p.pendente ? `<div class="tf-alerta">${icone('alerta')} O servidor não aceitou esta propriedade (sem autorização do módulo PCE). Fale com a gerência.</div>` : p.pendente ? `<div class="info pend">${icone('sincronizar')} aguardando envio</div>` : ''}
-          <h4 class="pce-sub">Frutos</h4>
-          ${fr.length ? `<ul class="pce-frutos">${fr.map(f => `<li>${esc(resumoFruto(f))}</li>`).join('')}</ul>`
-            : sug ? `<div class="tf-novo">${icone('sugerir')} Sem frutos cadastrados. Há sugestão do histórico: ${esc(p.frutosSugeridos.map(f => f.cultura).join(', '))}. Abra “Editar” para conferir e salvar.</div>`
-            : '<p class="dica" style="text-align:left">Nenhum fruto cadastrado. Abra “Editar” para acrescentar.</p>'}
-          <div class="botoes"><button class="botao sec" data-cad="editar" data-cpf="${esc(doc)}" data-prop="${esc(p.id)}">${icone('editar')} Editar</button></div>
-          ${podeVisita ? `<button class="botao" data-cad="visita" data-cpf="${esc(doc)}" data-prop="${esc(p.id)}" id="pce-novavisita">${icone('mais')} Nova visita</button>
-            <button class="botao sec" data-cad="termos" data-cpf="${esc(doc)}" data-prop="${esc(p.id)}" id="pce-termos">${icone('formulario')} Termos de Fiscalização</button>` : ''}
-          <h4 class="pce-sub">Fichas oficiais</h4>${fichasHTML(p, cads)}</div>`; }).join('')}
-      ${!props.length ? `<div class="card"><p>Este produtor ainda não tem propriedade cadastrada.</p><button class="botao" data-cad="nova" data-cpf="${esc(doc)}">${icone('mais')} Cadastrar propriedade</button></div>` : ''}
-      <div class="card"><h3>${icone('historico')} Visitas</h3><div id="pce-visitas">${visitas.length ? visitas.map(v => visitaHTML(v, pendArq)).join('') : '<div class="vazio">Nenhuma visita registrada para este produtor.</div>'}</div></div>
-      <button class="botao sec" data-v="pce">${icone('voltar')} Voltar aos produtores</button>`);
+        return `<div class="card pce-prop" data-prop="${esc(p.id)}">
+          <div class="pce-prop-head">
+            <div>
+              <h2>${icone('propriedade')} ${esc(p.nome || p.codigo || 'Propriedade')}</h2>
+              <div class="pce-prop-sub">${esc([p.codigo && 'Cód. ' + p.codigo, p.municipio && p.municipio + '/' + (p.uf || 'AM'), p.endereco].filter(Boolean).join(' · '))}</div>
+            </div>
+            <button class="pce-btn pce-btn-sec" data-cad="editar" data-cpf="${esc(doc)}" data-prop="${esc(p.id)}">${icone('editar')} Editar propriedade</button>
+          </div>
+          ${p.recusadoEm && p.pendente ? `<div class="tf-alerta">${icone('alerta')} O servidor não aceitou esta propriedade (sem autorização do módulo PCE). Fale com a gerência.</div>` : p.pendente ? `<div class="info pend" style="margin-bottom:12px">${icone('sincronizar')} aguardando envio</div>` : ''}
+          <div class="pce-prop-cols">
+            <div class="pce-prop-col">
+              <h3>Frutos cadastrados</h3>
+              ${fr.length ? `<ul class="pce-frutos" style="list-style:none;padding:0;margin:0">${fr.map(f => {
+                const det = [f.area && f.area + ' ha', f.quantidade && f.quantidade + ' plantas'].filter(Boolean).join(' · ');
+                const mod = modeloDaCultura(f.cultura);
+                return `<li class="pce-fruto-row"><div><strong>${esc(f.cultura)}${f.cultivar ? ' (' + esc(f.cultivar) + ')' : ''}</strong>${det ? `<span class="pce-sr-only"> · </span><span>${esc(det)}</span>` : ''}</div><span class="pce-badge pce-badge-azul">${esc(rotulo(mod))}</span></li>`;
+              }).join('')}</ul>`
+                : sug ? `<div class="tf-novo">${icone('sugerir')} Sem frutos cadastrados. Há sugestão do histórico: ${esc(p.frutosSugeridos.map(f => f.cultura).join(', '))}. Abra “Editar propriedade” para conferir e salvar.</div>`
+                : '<p class="dica" style="text-align:left">Nenhum fruto cadastrado. Abra “Editar propriedade” para acrescentar.</p>'}
+            </div>
+            <div class="pce-prop-col">
+              <h3>Fichas oficiais</h3>
+              ${fichasHTML(p, cads)}
+            </div>
+          </div>
+          ${podeVisita ? `<div class="pce-prop-actions">
+            <button class="botao" data-cad="visita" data-cpf="${esc(doc)}" data-prop="${esc(p.id)}" id="pce-novavisita">${icone('mais')} Nova visita</button>
+            <button class="pce-btn pce-btn-sec" data-cad="termos" data-cpf="${esc(doc)}" data-prop="${esc(p.id)}" id="pce-termos">${icone('formulario')} Gerar termos sem visita</button>
+          </div>` : ''}
+        </div>`; }).join('')}
+      ${!props.length ? `<div class="card"><p>Este produtor ainda não tem propriedade cadastrada.</p><button class="botao" data-cad="nova" data-cpf="${esc(doc)}" style="width:auto">${icone('mais')} Cadastrar propriedade</button></div>` : ''}
+      <div class="card">
+        <div class="pce-visitas-head">
+          <div>
+            <h3 class="pce-card-title">${icone('historico')} Visitas registradas</h3>
+            ${ultVisita ? `<p class="pce-card-sub">Última visita em ${esc(dBR(ultVisita.data))}${ultVisita.hora ? ' às ' + esc(ultVisita.hora) : ''}${ultVisita.termos[0] && ultVisita.termos[0].servidor ? ' · Servidor: ' + esc(ultVisita.termos[0].servidor) : ''}</p>` : ''}
+          </div>
+          ${ultVisita ? `<button class="pce-btn pce-btn-sec" type="button" data-campo="abrirvisita" data-id="${esc(ultVisita.id)}">Ver resumo da visita</button>` : ''}
+        </div>
+        <div id="pce-visitas">${visitas.length ? visitas.map(v => visitaHTML(v, pendArq)).join('') : '<div class="vazio">Nenhuma visita registrada para este produtor.</div>'}</div>
+      </div>
+      ${pceRodape()}`);
   }
 
   /* ================= Termos de Fiscalização pela propriedade (um por programa) ================= */
@@ -447,7 +559,7 @@ const PCECads = (() => {
     const localPadrao = arr(lerJSON(ult.tipoLocal, []))[0] || [p.nome || p.codigo || '', p.codigo && p.nome ? 'cód. ' + p.codigo : ''].filter(Boolean).join(' – ');
     if (!mostrar.viva()) return;
     const acoesOpsHTML = arr(TCFG().acoes).map(a => `<label class="chk"><input type="checkbox" name="pcetf-acao" value="${esc(a)}" ${(acoesUlt.length ? acoesUlt.includes(a) : a === 'Fiscalização') ? 'checked' : ''}> ${esc(a)}</label>`).join('');
-    mostrar(`<form id="pceTfsForm" autocomplete="off" novalidate>
+    mostrar(`${pceNavTopo('pceprodutores')}<form id="pceTfsForm" autocomplete="off" novalidate>
       <div class="card" id="pce-tfs"><h3>${icone('formulario')} Termos de Fiscalização</h3>
         <p><b>${esc(pe.nome || p.nome || 'Produtor')}</b> · ${esc(U().fmtDoc(doc))}</p>
         <p class="dica" style="text-align:left">${esc([p.nome || p.codigo, p.municipio && p.municipio + '/' + (p.uf || 'AM'), p.endereco].filter(Boolean).join(' · '))}</p>
@@ -652,7 +764,7 @@ const PCECads = (() => {
       else if (a === 'pdfcolheita') await PCEUI.imprimirColheita(el.dataset.id);
       else if (a === 'abrirprodutor') go('pceprodutor', doc);
       else if (a === 'voltarficha') go('pceprodutor', doc);
-      else if (a === 'cancelarform') { const d = S && S.doc; S = null; go(d ? 'pceprodutor' : 'pce', d || null); }
+      else if (a === 'cancelarform') { const d = S && S.doc; S = null; go(d ? 'pceprodutor' : 'pceprodutores', d || null); }
       else if (a === 'consultar') await consultarDoc();
       else if (a === 'gps') { const b = el.closest('.pp-prop'); if (b) await usarGPS(b.dataset.k); }
       else if (a === 'addfruto') {

@@ -12,7 +12,7 @@ const ok = (c, m, extra) => { console.log((c ? '  ✓ ' : '  ✗ ') + m + (extra
   await c.addInitScript(([t, n]) => { try { if (!localStorage.getItem('gdv.key')) { localStorage.setItem('gdv.url', window.__GDV_API); localStorage.setItem('gdv.key', t); localStorage.setItem('gdv.nome', n); localStorage.setItem('gdv.semInstalar', '1'); } } catch (e) {} }, [f.token, f.nome]);
   const p = await c.newPage(), err = []; p.on('pageerror', e => err.push(e.message));
   await p.goto(APP); await p.waitForSelector('.modulo[data-v=pce]', { timeout: 15000 });
-  await p.click('.modulo[data-v=pce]'); await p.waitForSelector('#pceServForm, #campoQ');
+  await p.click('.modulo[data-v=pce]'); await p.waitForSelector('#pceServForm, #pce-inicio');
   const vw = await p.evaluate(() => VIEW);
   // tela comprida (a lista do PCE com muitos levantamentos): rola até embaixo e a sincronização termina
   await p.evaluate(() => { document.querySelector('#view').style.minHeight = '4000px'; window.scrollTo(0, 2500); });

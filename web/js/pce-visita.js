@@ -512,26 +512,49 @@ const PCEVisita = (() => {
     const salvo = progs.some(x => x.id === m.programa) ? m.programa : '';
     const progSel = salvo && (contagem.find(x => x.id === salvo).n || !maior.n) ? salvo : (maior.n ? maior.id : (salvo || 'moniliase'));
     if (!mostrar.viva()) return;
-    mostrar(`      <form id="monRelForm" class="card" autocomplete="off"><h3>${icone('resumo')} Relatório de atividades</h3>
-      <p class="dica" style="text-align:left">Resumo de um período e de um local, por programa, calculado dos Termos de Fiscalização deste aparelho (o painel junta os de todos os servidores). Sai no modelo do Relatório de atividades do convênio; muda só o nome do programa. Os números são calculados; os textos podem ser editados.</p>
-      <div class="duas"><label>De<input id="mr-de" type="date" value="${esc(m.de || fp.de)}"></label><label>Até<input id="mr-ate" type="date" value="${esc(m.ate || fp.ate)}"></label></div>
-      <div class="duas"><label>Município<select id="mr-mun">${opts(P.municipios, m.municipio || '', 'Todos')}</select></label>
-        <label>Programa<select id="mr-praga">${progs.map(x => `<option value="${esc(x.id)}" ${x.id === progSel ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></label></div>
-      <fieldset class="pce-partes-grupo"><legend>Servidor(es) dos termos</legend><div class="mon-cks">${servs.length ? servs.map(n => `<label class="chk"><input type="checkbox" name="mr-serv" value="${esc(n)}" ${!m.servidores || !m.servidores.length || m.servidores.includes(n) ? 'checked' : ''}> ${esc(n)}</label>`).join('') : '<span class="dica">Nenhum termo neste aparelho.</span>'}</div></fieldset>
-      <div class="duas"><label>Convênio nº<input id="mr-conv" value="${esc(m.convenio || '')}" placeholder="00991272/2025"></label><label>Etapa<input id="mr-etapa" value="${esc(m.etapa || '')}" placeholder="1.4"></label></div>
-      <label>Nome dos servidores (um por linha: Nome - Cargo/Função; inclua o motorista)<textarea id="mr-servs" rows="3"></textarea></label>
-      <label>Responsável pela equipe<input id="mr-resp" value="${esc(m.responsavel || '')}"></label>
-      <label>Local<input id="mr-local" value=""></label>
-      <label>Objetivo<textarea id="mr-obj" rows="3"></textarea></label>
-      <label>Deslocamento<input id="mr-desl" value="${esc(m.deslocamento || '')}" placeholder="Manaus/AM x Autazes/AM x Manaus/AM"></label>
-      <label>Educação Sanitária: nº de folders e flyers distribuídos no período<input id="mr-folders-n" inputmode="numeric" autocomplete="off" placeholder="ex.: 72"></label>
-      <label>OBS<textarea id="mr-obs" rows="2">${esc(m.obs != null ? m.obs : 'Anexo Termo de Fiscalização e Cadastro de imóveis')}</textarea></label>
-      <label class="chk"><input type="checkbox" id="mr-anexo-t" ${m.anexoT === false ? '' : 'checked'}> Anexar os Termos de Fiscalização do período</label>
-      <label class="chk"><input type="checkbox" id="mr-anexo-c" ${m.anexoC === false ? '' : 'checked'}> Anexar as fichas oficiais ligadas</label>
-      <div id="mr-previa" class="card mon-previa" aria-live="polite"></div>
-      <button class="botao" type="button" data-mon="relimprimir" id="mr-imprimir">${icone('imprimir')} Imprimir / PDF</button>
-      <button class="botao sec" type="button" data-mon="relarquivo" id="mr-arquivo">${icone('documento')} Gerar arquivo PDF (enviar/guardar)</button>
-      <button class="botao sec" type="button" data-v="pcetermos">${icone('voltar')} Voltar aos termos</button></form>`);
+    mostrar(`${pceNavTopo('pce')}
+      <div class="pce-pg-head">
+        <div>
+          <h1>Termos e documentos</h1>
+          <p class="pce-pg-sub">Gere o Relatório de atividades por período e programa com base nos termos deste aparelho.</p>
+        </div>
+      </div>
+      ${U().tabsHTML('relatorio')}
+      <form id="monRelForm" autocomplete="off">
+        <div class="pce-rel-layout">
+          <div class="card">
+            <h3 class="pce-card-title">${icone('resumo')} Parâmetros do relatório</h3>
+            <div class="pce-form-row"><label>De<input id="mr-de" type="date" value="${esc(m.de || fp.de)}"></label><label>Até<input id="mr-ate" type="date" value="${esc(m.ate || fp.ate)}"></label></div>
+            <div class="pce-form-row"><label>Município<select id="mr-mun">${opts(P.municipios, m.municipio || '', 'Todos')}</select></label>
+              <label>Programa<select id="mr-praga">${progs.map(x => `<option value="${esc(x.id)}" ${x.id === progSel ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></label></div>
+            <div class="pce-form-row"><label>Convênio nº<input id="mr-conv" value="${esc(m.convenio || '')}" placeholder="00991272/2025"></label><label>Etapa<input id="mr-etapa" value="${esc(m.etapa || '')}" placeholder="1.4"></label></div>
+            <label>Local<input id="mr-local" value=""></label>
+            <details class="pce-recolhivel pce-rel-textos" style="margin-bottom:14px">
+              <summary><span>Textos editáveis do relatório<span class="pce-sum-sub">Servidores, responsável pela equipe, objetivo, deslocamento, educação sanitária e OBS</span></span></summary>
+              <div class="pce-recolhivel-body">
+                <fieldset class="pce-partes-grupo"><legend>Servidor(es) dos termos</legend><div class="mon-cks">${servs.length ? servs.map(n => `<label class="chk"><input type="checkbox" name="mr-serv" value="${esc(n)}" ${!m.servidores || !m.servidores.length || m.servidores.includes(n) ? 'checked' : ''}> ${esc(n)}</label>`).join('') : '<span class="dica">Nenhum termo neste aparelho.</span>'}</div></fieldset>
+                <label>Nome dos servidores (um por linha: Nome - Cargo/Função; inclua o motorista)<textarea id="mr-servs" rows="3"></textarea></label>
+                <label>Responsável pela equipe<input id="mr-resp" value="${esc(m.responsavel || '')}"></label>
+                <label>Objetivo<textarea id="mr-obj" rows="3"></textarea></label>
+                <label>Deslocamento<input id="mr-desl" value="${esc(m.deslocamento || '')}" placeholder="Manaus/AM x Autazes/AM x Manaus/AM"></label>
+                <label>Educação Sanitária: nº de folders e flyers distribuídos no período<input id="mr-folders-n" inputmode="numeric" autocomplete="off" placeholder="ex.: 72"></label>
+                <label>OBS<textarea id="mr-obs" rows="2">${esc(m.obs != null ? m.obs : 'Anexo Termo de Fiscalização e Cadastro de imóveis')}</textarea></label>
+              </div>
+            </details>
+            <label class="chk"><input type="checkbox" id="mr-anexo-t" ${m.anexoT === false ? '' : 'checked'}> Anexar os Termos de Fiscalização do período</label>
+            <label class="chk"><input type="checkbox" id="mr-anexo-c" ${m.anexoC === false ? '' : 'checked'}> Anexar as fichas oficiais ligadas</label>
+          </div>
+          <div class="card">
+            <h3 class="pce-card-title">${icone('documento')} Resumo calculado</h3>
+            <div id="mr-previa" aria-live="polite"></div>
+            <div class="pce-rel-acoes">
+              <button class="botao" type="button" data-mon="relimprimir" id="mr-imprimir">${icone('imprimir')} Imprimir / PDF</button>
+              <button class="pce-btn pce-btn-sec" type="button" data-mon="relarquivo" id="mr-arquivo">${icone('baixar')} Gerar arquivo PDF (enviar/guardar)</button>
+            </div>
+          </div>
+        </div>
+      </form>
+      ${pceRodape()}`);
     const f = $('#monRelForm');
     let auto = {};
     const atualizar = async () => {
@@ -547,20 +570,16 @@ const PCEVisita = (() => {
         : pend ? `<div class="tf-novo" id="mr-pendentes">${icone('sincronizar')} ${pend} de ${c.nTermos} Termo(s) deste relatório ainda não subiram para a planilha; o número deles é provisório.
             Envie antes de gerar o relatório final.${navigator.onLine ? `<button class="botao sec" type="button" id="mr-enviar">${icone('sincronizar')} Enviar agora</button>` : ' Sem internet: envie quando tiver sinal.'}</div>`
         : `<div class="tf-ok" id="mr-enviados">Todos os ${c.nTermos} Termo(s) deste relatório já estão na planilha.</div>`;
-      $('#mr-previa').innerHTML = `${envio}<div class="pce-stats-topo">
-          <b>${icone('resumo')} Atividades desenvolvidas</b>
-          <small>${c.cadastros.length} cadastro(s) ligado(s)</small>
+      $('#mr-previa').innerHTML = `${envio}
+        <div class="pce-kpi-grid">
+          <div class="pce-kpi-box"><b class="pce-kpi-val" id="mr-ntermos">${esc(c.textos.termos)}</b><span class="pce-kpi-lbl">Termos emitidos</span></div>
+          <div class="pce-kpi-box"><b class="pce-kpi-val" id="mr-plantas">${esc(c.textos.plantas)}</b><span class="pce-kpi-lbl">Plantas inspecionadas</span></div>
+          <div class="pce-kpi-box"><b class="pce-kpi-val">${esc(c.textos.coleta)}</b><span class="pce-kpi-lbl">Coleta de amostra</span></div>
+          <div class="pce-kpi-box"><b class="pce-kpi-val">${esc(c.textos.sintomas)}</b><span class="pce-kpi-lbl">Sintomas observados</span></div>
         </div>
-        <div class="pce-stats-grid">
-          <div class="pce-stat-item"><b class="pce-stat-num" id="mr-ntermos">${esc(c.textos.termos)}</b><span class="pce-stat-rot">Termos emitidos</span></div>
-          <div class="pce-stat-item"><b class="pce-stat-num" id="mr-plantas">${esc(c.textos.plantas)}</b><span class="pce-stat-rot">Plantas inspecionadas</span></div>
-          <div class="pce-stat-item"><b class="pce-stat-num">${esc(c.textos.coleta)}</b><span class="pce-stat-rot">Coleta de amostra</span></div>
-          <div class="pce-stat-item"><b class="pce-stat-num">${esc(c.textos.sintomas)}</b><span class="pce-stat-rot">Sintomas</span></div>
-        </div>
-        <ul class="mon-rel-lista" style="margin-top:12px">
-          <li>Hospedeiros inspecionados: <b>${esc(c.textos.hospedeiros)}</b></li>
-          <li>Educação sanitária: <b id="mr-folders">${esc(c.textos.educacao)}</b></li>
-        </ul>`;
+        <p style="font-size:13.5px;margin:4px 0"><strong>Hospedeiros inspecionados:</strong> ${esc(c.textos.hospedeiros)}</p>
+        <p style="font-size:13.5px;margin:4px 0"><strong>Educação sanitária:</strong> <span id="mr-folders">${esc(c.textos.educacao)}</span></p>
+        <p style="font-size:13.5px;margin:4px 0"><strong>Fichas oficiais ligadas:</strong> ${c.cadastros.length} ficha(s)</p>`;
     };
     f.addEventListener('click', async e => {
       const b = e.target.closest('#mr-enviar'); if (!b) return;
@@ -1070,20 +1089,63 @@ const PCEVisita = (() => {
     const cols = (await Store.todos('colheitas')).filter(c => c.levantamentoId === id && !Number(c.excluido));
     if (!termos.length) return go('pce');
     const t0 = termos[0], pendente = termos.some(t => t.pendente) || cols.some(c => c.pendente), doc = digitos(t0.doc);
-    view(`<div class="card" id="pce-visita-pronta"><h3>${icone('ok')} ${doCadastro ? 'Termos gerados' : 'Visita concluída'}</h3>
-      <p><b>${esc(t0.nome)}</b> · ${esc(dBR(t0.data))} ${esc(t0.hora)} · ${esc(t0.municipio)}</p>
-      ${pendente ? `<div class="tf-novo">${icone('sincronizar')} Aguardando envio / número provisório: a planilha confere os números ao sincronizar.</div>` : '<div class="tf-ok">✓ Números confirmados na planilha.</div>'}</div>
-      ${termos.map(t => `<div class="card pce-termo-pronto" data-termo="${esc(t.id)}"><h3>${icone('formulario')} Termo de Fiscalização <span class="tf-num-inline">${esc(t.numeroTxt)}</span></h3>
-        <p>${esc(t.programaVisita)} · ${esc(culturasTermo(t))}</p>${PCECads.selo(t)}
-        <button class="botao" data-mon="imprimir" data-tipo="termo" data-id="${esc(t.id)}">${icone('imprimir')} Imprimir / PDF</button>
-        <button class="botao sec" data-mon="enviar" data-id="${esc(t.id)}">${icone('enviar')} Enviar ao produtor</button></div>`).join('')}
-      ${cols.map(c => `<div class="card pce-colheita-pronta" data-colheita="${esc(c.id)}"><h3>${icone('amostra')} Termo de Colheita <span class="tf-num-inline">${esc(c.numeroTxt)}</span></h3>
-        <p>${esc(c.cultura)} · ${esc(c.quantidade)} amostra(s)</p>${PCECads.selo(c)}
-        <button class="botao" data-pce="imprimirtermo" data-id="${esc(c.id)}">${icone('imprimir')} Imprimir / PDF (${P.vias || 2} vias)</button>
-        <button class="botao sec" data-pce="enviartermo" data-id="${esc(c.id)}">${icone('enviar')} Enviar via do produtor</button></div>`).join('')}
-      <button class="botao sec" id="vi-voltar-produtor" data-mon="produtor" data-cpf="${esc(doc)}">${icone('pessoa')} Voltar ao produtor</button>
-      <button class="botao sec" data-v="pcetermos">${icone('formulario')} Ver todos os termos</button>
-      <p class="dica">Na janela de impressão, escolha “Salvar como PDF” ou imprima direto.</p>`);
+    const totalDocs = termos.length + cols.length;
+    const colDoTermo = new Map(termos.map(t => [t.id, []])), colsSoltas = [];
+    cols.forEach(c => {
+      const t = termos.find(x => arr(lerJSON(x.culturas, [])).some(k => k.cultura === c.cultura)) || termos[0];
+      if (t) colDoTermo.get(t.id).push(c); else colsSoltas.push(c);
+    });
+    const colHTML = c => `<div class="pce-colheita-pronta pce-lista-unica-sub" data-colheita="${esc(c.id)}">
+      <div class="pce-rotulo-amostra">${icone('amostra')} Amostra coletada nesta visita</div>
+      <div class="pce-lista-unica-sub-row">
+        <div class="pce-termo-info">
+          <div class="pce-termo-top"><span class="pce-termo-num tf-num-inline">${esc(c.numeroTxt)}</span><span class="pce-badge">Termo de Colheita</span></div>
+          <div class="pce-termo-sub">${esc(c.cultura)} · ${esc(c.quantidade)} amostra(s) · ${P.vias || 2} vias</div>${PCECads.selo(c)}
+        </div>
+        <div class="pce-termo-acts">
+          <button class="pce-btn-outline-azul" data-pce="imprimirtermo" data-id="${esc(c.id)}">${icone('imprimir')} PDF (${P.vias || 2} vias)</button>
+          <button class="pce-btn-sm" data-pce="enviartermo" data-id="${esc(c.id)}">${icone('enviar')} Enviar</button>
+        </div>
+      </div>
+    </div>`;
+    view(`${pceNavTopo('pce')}
+      <div class="card" id="pce-visita-pronta">
+        <div class="pce-vp-cab">
+          <span class="pce-ic-box ok">${icone('ok')}</span>
+          <div>
+            <h1>${doCadastro ? 'Termos gerados' : 'Visita concluída'}</h1>
+            <p>${esc([t0.nome, t0.propriedade, dBR(t0.data) + (t0.hora ? ' às ' + t0.hora : ''), t0.municipio].filter(Boolean).join(' · '))}</p>
+          </div>
+        </div>
+        ${pendente ? `<div class="tf-novo">${icone('sincronizar')} Aguardando envio / número provisório: a planilha confere os números ao sincronizar.</div>` : '<div class="tf-ok">✓ Números oficiais confirmados na planilha.</div>'}
+      </div>
+      <div class="card">
+        <h3 class="pce-card-title">${icone('documento')} ${doCadastro ? 'Termos gerados' : 'Termos gerados nesta visita'}</h3>
+        <p class="pce-card-sub">${totalDocs} ${totalDocs === 1 ? 'documento pronto' : 'documentos prontos'} para impressão ou envio ao produtor</p>
+        <div>
+          ${termos.map(t => `<div class="pce-termo-pronto pce-lista-unica-item" style="display:block" data-termo="${esc(t.id)}">
+            <div class="pce-termo-row">
+              <div class="pce-termo-info">
+                <div class="pce-termo-top"><span class="pce-termo-num tf-num-inline">${esc(t.numeroTxt)}</span><span class="pce-badge pce-badge-azul">Termo de Fiscalização</span></div>
+                <div class="pce-termo-sub">${esc(t.programaVisita)} · ${esc(culturasTermo(t))}</div>${PCECads.selo(t)}
+              </div>
+              <div class="pce-termo-acts">
+                <button class="pce-btn-outline-azul" data-mon="imprimir" data-tipo="termo" data-id="${esc(t.id)}">${icone('imprimir')} PDF</button>
+                <button class="pce-btn-sm" data-mon="enviar" data-id="${esc(t.id)}">${icone('enviar')} Enviar</button>
+              </div>
+            </div>
+            ${colDoTermo.get(t.id).map(colHTML).join('')}
+          </div>`).join('')}
+          ${colsSoltas.map(colHTML).join('')}
+        </div>
+        <p class="dica" style="text-align:left;padding:12px 0 0;margin:0">Na janela de impressão, escolha “Salvar como PDF” ou imprima direto.</p>
+      </div>
+      <div class="pce-page-actions">
+        <button class="botao" id="vi-voltar-produtor" data-mon="produtor" data-cpf="${esc(doc)}">${icone('pessoa')} Voltar à ficha do produtor</button>
+        <button class="pce-btn pce-btn-sec" data-v="pcetermos">${icone('formulario')} Ver todos os termos</button>
+        <button class="pce-btn pce-btn-sec" data-v="pce">${icone('inicio')} Início do PCE</button>
+      </div>
+      ${pceRodape()}`);
   }
   const culturasTermo = t => arr(lerJSON(t.culturas, [])).map(c => c.cultura).join(', ');
   const arr = x => (Array.isArray(x) ? x : []);

@@ -103,7 +103,7 @@ const NAVS = {
   veiculos: [['modulos', 'inicio', 'Módulos'], ['home', 'rota', 'Turno'], ['registrar', 'mais', 'Registrar'], ['lista', 'lista', 'Lista'], ['historico', 'historico', 'Histórico']],
   tf: [['modulos', 'inicio', 'Módulos'], ['tf', 'documento', 'Meus TFs'], ['tfnovo', 'mais', 'Novo TF']],
   escala: [['modulos', 'inicio', 'Módulos'], ['escalas', 'calendario', 'Escalas']],
-  pce: [['modulos', 'inicio', 'Módulos'], ['pce', 'pessoa', 'Produtores'], ['pcetermos', 'formulario', 'Termos']],
+  pce: [['pce', 'inicio', 'Início'], ['pcecadastros', 'broto', 'Cadastros'], ['pcefiscalizacao', 'formulario', 'Fiscalização'], ['pcetermos', 'documento', 'Termos']],
   educacao: [['modulos', 'inicio', 'Módulos'], ['educacao', 'lista', 'Meus Termos'], ['educacaonovo', 'mais', 'Novo Termo']],
   checklist: [['modulos', 'inicio', 'Módulos'], ['checklist', 'lista', 'Check-lists'], ['checklistnovo', 'mais', 'Novo']]
 };
@@ -156,11 +156,12 @@ function carregarChecklist() {
 }
 function telasMapa() {
   return { modulos, senhalink: () => Login.telaLink(), home, registrar, editar: registrar, lista, resumo, fechado, historico, config, turnopapel, termoaero, tf: () => TFUI.lista(), tfnovo: () => TFUI.novo(EDIT), tfpronto: () => TFUI.pronto(EDIT),
-    // PCE: produtores (busca e dados offline), cadastro com frutos, tela do produtor, fichas, nova visita e Termos
-    pce: () => Campo.telaProdutores(), pcecampo: () => Campo.telaBaixar(), pceprodutor: () => PCECads.produtor(EDIT), pceprodform: () => PCECads.produtorForm(EDIT),
+    // PCE: painel inicial, cadastros, fiscalização, busca, produtor, fichas, visita e termos
+    pce: () => Campo.telaInicio(), pcecadastros: () => Campo.telaCadastros(), pceprodutores: () => Campo.telaProdutores(EDIT),
+    pcefiscalizacao: () => Campo.telaFiscalizacao(), pcecampo: () => Campo.telaBaixar(), pceprodutor: () => PCECads.produtor(EDIT), pceprodform: () => PCECads.produtorForm(EDIT),
     pceficha: () => PCECads.ficha(EDIT), pcevisita: () => PCEVisita.visita(EDIT), pcevisitapronto: () => PCEVisita.visitaPronta(EDIT), pcelevver: () => PCEUI.verLev(EDIT),
     pcetfs: () => PCECads.termos(EDIT), pcenovotermo: () => Campo.telaNovoTermo(),
-    pcetermos: () => PCEUI.termos(), pcetermo: () => PCEUI.termo(EDIT), pcepronto: () => PCEUI.pronto(EDIT), pceservidor: () => PCEUI.servidor(EDIT),
+    pcetermos: o => PCEUI.termos(EDIT, o), pcetermo: () => PCEUI.termo(EDIT), pcepronto: () => PCEUI.pronto(EDIT), pceservidor: () => PCEUI.servidor(EDIT),
     pcetf: () => PCEVisita.termo(EDIT), pcetfpronto: () => PCEVisita.pronto(EDIT), pcerel: () => PCEVisita.relatorio(),
     educacao: () => EducacaoUI.lista(), educacaonovo: () => EducacaoUI.novo(), educacaotermo: () => EducacaoUI.termo(EDIT), educacaoservidor: () => EducacaoUI.servidor(EDIT),
     checklist: () => carregarChecklist().then(() => ChecklistUI.lista()), checklistnovo: () => carregarChecklist().then(() => ChecklistUI.novo()), checklistver: () => carregarChecklist().then(() => ChecklistUI.ver(EDIT)),
@@ -169,7 +170,11 @@ function telasMapa() {
 }
 function renderNav(view) {
   const semNav = !Sync.ativado() || !!localStorage.getItem('gdv.revogado') || view === 'senhalink';
+  const ehPce = !semNav && MODULO === 'pce';
   document.body.classList.toggle('sem-nav', semNav);
+  document.body.classList.toggle('pce-site', ehPce);
+  const pceTopo = $('#pceTopo');
+  if (pceTopo) pceTopo.hidden = !ehPce;
   $('#nav').hidden = semNav;
   const sub = $('#topoSub');
   if (sub) {
@@ -178,9 +183,12 @@ function renderNav(view) {
     sub.hidden = !txt;
   }
   const ativo = ({ editar: 'lista', resumo: 'home', fechado: 'home', tfpronto: MODULO === 'tf' ? 'tf' : 'lista', tfnovo: MODULO === 'tf' ? 'tfnovo' : 'lista',
-    pceservidor: 'pce', pcecampo: 'pce', pceprodutor: 'pce', pceprodform: 'pce', pcevisita: 'pce', pcevisitapronto: 'pce', pceficha: 'pce', pcelevver: 'pce', pcetfs: 'pce',
-    pcepronto: 'pcetermos', pcetermo: 'pcetermos', pcetf: 'pcetermos', pcetfpronto: 'pcetermos', pcerel: 'pcetermos', pcenovotermo: 'pcetermos', escala: 'escalas', escalagerar: 'escalas', educacaotermo: 'educacao', educacaoservidor: 'educacao', checklistver: 'checklist' })[view] || view;
+    pceservidor: 'pce', pcecampo: 'pce', pceprodutores: 'pcecadastros', pceprodutor: 'pcecadastros', pceprodform: 'pcecadastros', pceficha: 'pcecadastros',
+    pcevisita: 'pcefiscalizacao', pcevisitapronto: 'pcefiscalizacao', pcelevver: 'pcefiscalizacao', pcetfs: 'pcefiscalizacao', pcenovotermo: 'pcefiscalizacao',
+    pcepronto: 'pcetermos', pcetermo: 'pcetermos', pcetf: 'pcetermos', pcetfpronto: 'pcetermos', pcerel: 'pcetermos',
+    escala: 'escalas', escalagerar: 'escalas', educacaotermo: 'educacao', educacaoservidor: 'educacao', checklistver: 'checklist' })[view] || view;
   $('#nav').innerHTML = NAVS[MODULO].map(([v, i, t]) => `<button data-v="${v}" class="${v === ativo ? 'on' : ''}">${icone(i)}<span>${t}</span></button>`).join('');
+  if (ehPce && window.pceAtualizarTopo) window.pceAtualizarTopo();
 }
 /** Abre a tela. o.manterRolagem: redesenho da mesma tela (sincronização), sem voltar ao topo. Devolve a promessa do desenho. */
 function go(view, arg, o) {
@@ -215,7 +223,7 @@ function go(view, arg, o) {
     }
   }
   renderNav(view); GER++;
-  const r = rotas[view]();
+  const r = rotas[view](o);
   if (!(o && o.manterRolagem)) window.scrollTo(0, 0);
   return r;
 }
@@ -1217,18 +1225,51 @@ document.addEventListener('click', async e => {
   }
 });
 
+window.pceAtualizarTopo = async () => {
+  const el = $('#pceTopoSrv'); if (!el) return;
+  try {
+    const s = (await Store.meta('pceServidor')) || {};
+    const nome = s.nome || Sync.nome() || 'Servidor';
+    const det = [s.cargo, s.lotacao, s.matricula ? 'Mat. ' + s.matricula : ''].filter(Boolean).join(' · ');
+    el.innerHTML = `${esc(nome)}${det ? `<span class="pce-sr-only"> · ${esc(det)}</span>` : ''}`;
+  } catch (e) { el.textContent = Sync.nome() || 'Servidor'; }
+};
+window.pceNavTopo = fallback => `<div class="pce-nav-topo">
+  <button type="button" class="pce-btn-nav" data-pce-voltar="${esc(fallback || 'pce')}">${icone('voltar')} Voltar</button>
+  <button type="button" class="pce-btn-nav" data-v="pce">${icone('inicio')} Início</button>
+</div>`;
+window.pceRodape = () => '<div class="pce-foot-note">Portal e-GDV · Módulo PCE · ADAF Amazonas</div>';
+window.pceVoltar = fallback => {
+  if (fallback) go(fallback);
+  else if (history.length > 1 && history.state && history.state.gdvTela) history.back();
+  else go('pce');
+};
+
 Sync.onEstado(e => {
   const b = $('#sync');
   const pend = e.pend ? ` · ${e.pend} a enviar` : '';
   const [ic, txt] = e.tipo === 'sync' ? ['sincronizar', 'Sincronizando…'] : e.tipo === 'erro' ? ['alerta', 'Falha ao sincronizar']
     : navigator.onLine ? ['online', 'Online'] : ['offline', 'Offline'];
   b.innerHTML = icone(ic) + ' ' + esc(txt + (e.tipo === 'sync' ? '' : pend));
+  const po = $('#pceTopoOnline');
+  if (po) {
+    po.textContent = e.tipo === 'sync' ? 'Sincronizando…' : navigator.onLine ? 'Online' : 'Offline';
+    po.classList.toggle('sync', e.tipo === 'sync');
+    po.classList.toggle('off', e.tipo !== 'sync' && !navigator.onLine);
+  }
   atualizarStatusEnc().catch(() => {});
+});
+window.addEventListener('offline', () => {
+  const po = $('#pceTopoOnline'); if (po) { po.textContent = 'Offline'; po.classList.remove('sync'); po.classList.add('off'); }
+});
+document.addEventListener('click', e => {
+  const v = e.target.closest && e.target.closest('[data-pce-voltar]');
+  if (v) window.pceVoltar(v.dataset.pceVoltar);
 });
 // formulário mexido pelo fiscal (escolheu a BVA, digitou o nº…): marcado até a tela ser trocada; redesenhar() não o recria por cima
 document.addEventListener('input', e => { const f = e.target.closest && e.target.closest('#view form'); if (f) f.setAttribute('data-mexido', '1'); }, true);
 document.addEventListener('change', e => { const f = e.target.closest && e.target.closest('#view form'); if (f) f.setAttribute('data-mexido', '1'); }, true);
-window.addEventListener('gdv-dados', () => { if (['modulos', 'home', 'lista', 'resumo', 'historico', 'tf', 'pce', 'pcetermos', 'educacao', 'educacaotermo', 'checklist', 'checklistver', 'fechado'].includes(VIEW)) redesenhar(); });
+window.addEventListener('gdv-dados', () => { if (['modulos', 'home', 'lista', 'resumo', 'historico', 'tf', 'pce', 'pceprodutores', 'pcetermos', 'educacao', 'educacaotermo', 'checklist', 'checklistver', 'fechado'].includes(VIEW)) redesenhar(); });
 // permissões mudaram no sync: se a tela aberta é de um módulo que deixou de ser autorizado, volta para os módulos (nada é apagado);
 // na tela de módulos (ou em telas livres) só redesenha
 window.addEventListener('gdv-permissoes', () => {

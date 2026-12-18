@@ -134,6 +134,7 @@ const SEM_ANT = 'Sem autorização para digitar registros antigos (do papel). Fa
   await A.waitForFunction(() => document.querySelector('#mr-ntermos') && /^02 termos/.test(document.querySelector('#mr-ntermos').textContent));
   ok((await A.textContent('#mr-ntermos')) === '02 termos.' && (await A.textContent('#mr-plantas')) === '95 plantas' && (await A.textContent('#mr-folders')) === '1 ação(ões)',
     'prévia: TFs emitidos = 2, plantas = 75 + 20, Educação Sanitária = 1 termo com a ação (sem folders digitados)', [await A.textContent('#mr-ntermos'), await A.textContent('#mr-plantas'), await A.textContent('#mr-folders')]);
+  await A.click('.pce-rel-textos > summary');
   await A.fill('#mr-folders-n', '72'); await A.waitForFunction(() => /72 folders/.test(document.querySelector('#mr-folders').textContent));
   ok((await A.textContent('#mr-folders')) === '1 ação(ões); distribuição orientada de 72 folders e flyers', 'folders digitados na geração do relatório', await A.textContent('#mr-folders'));
   await A.fill('#mr-conv', '00991272/2025'); await A.fill('#mr-etapa', '1.4');
@@ -178,7 +179,7 @@ const SEM_ANT = 'Sem autorização para digitar registros antigos (do papel). Fa
   console.log('6) Nova visita de monilíase em campo (celular 360 px, sem internet): perguntas de detecção e coordenada da planta');
   const Wp = await aparelho(W, { width: 360, height: 760 });
   await Wp.evaluate(() => Store.setMeta('pceServidor', { nome: 'Servidor Ficticio Teste', cargo: 'Fiscal Agropecuário Engenheiro Agrônomo', matricula: '000.000-0 A', lotacao: 'Autazes' }));
-  await Wp.click('nav [data-v=modulos]').catch(() => {}); await Wp.waitForSelector('.modulo[data-v=pce]'); await Wp.click('.modulo[data-v=pce]'); await Wp.waitForSelector('#campo-novo');
+  await Wp.click('nav [data-v=modulos], .pce-brand[data-v=modulos]').catch(() => {}); await Wp.waitForSelector('.modulo[data-v=pce]'); await Wp.click('.modulo[data-v=pce]'); await Wp.waitForSelector('#pce-inicio');
   await PA.novoProdutor(Wp, { doc: '529.982.247-25', nome: 'Sebastiao Ficticio', propriedade: 'Sitio Ficticio Cacau', codigo: 'PRP-MON-1', municipio: 'Autazes', frutos: [{ cultura: 'Cacau', cultivar: 'Comum', area: 3, quantidade: 120 }] });
   await sync(Wp);
   ok((await ler('Propriedades')).some(p => p.id === 'PRP-MON-1' && JSON.parse(p.frutos).length === 1), 'planilha: propriedade de Autazes com o fruto Cacau');

@@ -1123,8 +1123,8 @@ const PCEVisita = (() => {
         <h3 class="pce-card-title">${icone('documento')} ${doCadastro ? 'Termos gerados' : 'Termos gerados nesta visita'}</h3>
         <p class="pce-card-sub">${totalDocs} ${totalDocs === 1 ? 'documento pronto' : 'documentos prontos'} para impressão ou envio ao produtor</p>
         <div>
-          ${termos.map(t => `<div class="pce-termo-pronto pce-lista-unica-item" style="display:block" data-termo="${esc(t.id)}">
-            <div class="pce-termo-row">
+          ${termos.map(t => `<div class="pce-lista-unica-item" style="display:block">
+            <div class="pce-termo-pronto pce-termo-row" data-termo="${esc(t.id)}">
               <div class="pce-termo-info">
                 <div class="pce-termo-top"><span class="pce-termo-num tf-num-inline">${esc(t.numeroTxt)}</span><span class="pce-badge pce-badge-azul">Termo de Fiscalização</span></div>
                 <div class="pce-termo-sub">${esc(t.programaVisita)} · ${esc(culturasTermo(t))}</div>${PCECads.selo(t)}

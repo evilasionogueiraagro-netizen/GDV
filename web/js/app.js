@@ -1229,7 +1229,7 @@ window.pceAtualizarTopo = async () => {
   const el = $('#pceTopoSrv'); if (!el) return;
   const pintar = s => {
     const nome = (s && s.nome) || Sync.nome() || 'Servidor';
-    const det = s ? [s.cargo, s.lotacao, s.matricula ? 'Mat. ' + s.matricula : ''].filter(Boolean).join(' · ') : '';
+    const det = s ? (s.soDigitacao ? 'Digitação do papel' : [s.cargo, s.lotacao, s.matricula ? 'Mat. ' + s.matricula : ''].filter(Boolean).join(' · ')) : '';
     el.innerHTML = `${esc(nome)}${det ? `<span class="pce-sr-only"> · ${esc(det)}</span>` : ''}`;
   };
   try {

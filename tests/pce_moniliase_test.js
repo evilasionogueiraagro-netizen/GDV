@@ -67,7 +67,7 @@ const SEM_ANT = 'Sem autorização para digitar registros antigos (do papel). Fa
   await A.evaluate(() => Sync.sincronizar()); await A.reload(); await A.waitForFunction(() => typeof Sync !== 'undefined' && Sync.ativado());
   if (!(await A.locator('.modulo').count())) await A.click('nav [data-v=modulos]');
   await A.click('.modulo[data-v=pce]'); await A.waitForSelector('#pceServForm');
-  await A.check('#pce-s-digitacao'); await A.click('#pce-s-salvar'); await A.waitForSelector('#campo-novo');
+  await A.check('#pce-s-digitacao'); await A.click('#pce-s-salvar'); await A.waitForSelector('#pce-inicio');
   await A.click('nav [data-v=pcetermos]'); await A.waitForSelector('#mon-novo-papel');
   ok(await A.locator('#pce-rel').count() === 0 && await A.locator('#mon-ir-rel').count() === 1 && await A.locator('#mon-novo').count() === 0, 'lista de Termos: "Gerenciar termos realizados" e "Relatório de atividades" (sem Termo de campo para quem só digita)');
   await A.click('#mon-novo-papel'); await A.waitForSelector('#monTfForm.pce-antigo');

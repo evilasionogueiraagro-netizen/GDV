@@ -112,7 +112,7 @@ const uuid = () => require('crypto').randomUUID();
   const A = await aparelho(E);
   await A.evaluate(() => Sync.sincronizar()); await A.reload(); await A.waitForFunction(() => typeof Sync !== 'undefined' && Sync.ativado());
   ok(await A.evaluate(() => JSON.stringify(Sync.permissoes())) === '{"veiculos":0,"tf":0,"pce":1,"antigo":0,"escala":0,"educacao":1,"checklist":1}', 'app recebeu permissões: só PCE, antigo=0');
-  if (!(await A.locator('.modulo').count())) await A.click('nav [data-v=modulos]');
+  if (!(await A.locator('.modulo').count())) await A.click('nav [data-v=modulos], .pce-brand[data-v=modulos]');
   await A.click('.modulo[data-v=pce]'); await A.waitForSelector('#pceServForm');
   ok(await A.locator('#pce-s-digitacao').count() === 0, 'sem permissão: identificação sem "Só vou digitar registros antigos do papel"');
   // servidor recusa registro antigo sem a permissão (sync e pceEmitir)
@@ -125,10 +125,10 @@ const uuid = () => require('crypto').randomUUID();
   r = await U.permissoes(UIDS['Pessoa Ficticia Delta Estagiaria'], U.lista({ veiculos: 0, tf: 0, pce: 1, antigo: 1 })); ok(r.ok && r.permissoes.includes('digitarDoPapel'), 'painel: estagiária com PCE + Gerenciar termos realizados');
   await A.evaluate(() => Sync.sincronizar()); await A.reload(); await A.waitForFunction(() => typeof Sync !== 'undefined' && Sync.ativado());
   ok(await A.evaluate(() => Sync.pode('antigo')), 'app recebeu antigo=1');
-  if (!(await A.locator('.modulo').count())) await A.click('nav [data-v=modulos]');
+  if (!(await A.locator('.modulo').count())) await A.click('nav [data-v=modulos], .pce-brand[data-v=modulos]');
   await A.click('.modulo[data-v=pce]'); await A.waitForSelector('#pceServForm');
   await A.check('#pce-s-digitacao'); await A.click('#pce-s-salvar');
-  await A.waitForSelector('#campo-novo');
+  await A.waitForSelector('#pce-inicio');
   ok(/Digitação do papel/.test(await A.textContent('.pce-serv')), 'quem só digita: sem cargo/lotação, a identificação diz "Digitação do papel"');
   await A.click('nav [data-v=pcetermos]'); await A.waitForSelector('#mon-novo-papel');
   ok(await A.locator('#pce-novotermoantigo').count() === 1 && await A.locator('#pce-novolevantigo').count() === 0 && await A.locator('#pce-novolev').count() === 0 && await A.locator('#pce-novotermo').count() === 0,
@@ -365,7 +365,7 @@ const uuid = () => require('crypto').randomUUID();
   await A.click('nav [data-v=pcetermos]'); await A.waitForSelector('#pce-sem-antigo');
   ok(await A.locator('#mon-novo-papel').count() === 0 && /sem autorização/.test(await A.textContent('.item.pce-termo:has-text("PRODUTOR PENDENTE")')) && await A.locator('.item.pce-termo:has-text("PRODUTOR PENDENTE") [data-mon=abrir]').count() === 0,
     'lista: aviso, sem botão do papel; Termo pendente marcado "sem autorização" e sem "Abrir"');
-  await A.click('nav [data-v=modulos]'); await A.waitForSelector('#avisoPerm');
+  await A.click('nav [data-v=modulos], .pce-brand[data-v=modulos]'); await A.waitForSelector('#avisoPerm');
   ok(/digitar registros antigos \(do papel\).*guardados neste aparelho/.test(await A.textContent('#avisoPerm')), 'tela de módulos: ' + (await A.textContent('#avisoPerm')).trim());
   await A.evaluate(() => go('pcetermo', { antigo: true })); await aviso(A, /digitar registros antigos/);
   ok(await A.locator('#pceTermoForm').count() === 0 && /digitar registros antigos/.test(await toast(A)), 'Termo do papel sem permissão: não abre (aviso)');

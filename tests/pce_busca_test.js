@@ -117,7 +117,7 @@ const texto = (p, sel) => p.evaluate(s => (document.querySelector(s) || {}).text
   await A.visita(pA, { frutos: ['Laranja'], padrao: 'nao_detectada' });
   await pA.ctx.setOffline(false); await pA.evaluate(() => window.dispatchEvent(new Event('online')));
   await pA.evaluate(() => go('pcerel')); await pA.waitForSelector('#monRelForm');
-  ok(/^\s*Relatório de atividades\s*$/.test(await pA.locator('#monRelForm h3').first().textContent()), 'tela com o título "Relatório de atividades"');
+  ok(/^\s*Relatório de atividades\s*$/.test(await pA.locator('#mon-ir-rel.ativo').textContent()), 'tela com a aba ativa "Relatório de atividades"');
   ok(await pA.inputValue('#mr-praga') === 'citros', 'abre no programa que tem Termo no período (citros), não em Monilíase', await pA.inputValue('#mr-praga'));
   await pA.waitForSelector('#mr-pendentes');
   ok(/1 de 1 Termo\(s\) deste relatório ainda não subiram/.test(await texto(pA, '#mr-pendentes')) && await pA.locator('#mr-enviar').count() === 1,

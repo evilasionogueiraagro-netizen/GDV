@@ -1227,12 +1227,17 @@ document.addEventListener('click', async e => {
 
 window.pceAtualizarTopo = async () => {
   const el = $('#pceTopoSrv'); if (!el) return;
-  try {
-    const s = (await Store.meta('pceServidor')) || {};
-    const nome = s.nome || Sync.nome() || 'Servidor';
-    const det = [s.cargo, s.lotacao, s.matricula ? 'Mat. ' + s.matricula : ''].filter(Boolean).join(' · ');
+  const pintar = s => {
+    const nome = (s && s.nome) || Sync.nome() || 'Servidor';
+    const det = s ? [s.cargo, s.lotacao, s.matricula ? 'Mat. ' + s.matricula : ''].filter(Boolean).join(' · ') : '';
     el.innerHTML = `${esc(nome)}${det ? `<span class="pce-sr-only"> · ${esc(det)}</span>` : ''}`;
-  } catch (e) { el.textContent = Sync.nome() || 'Servidor'; }
+  };
+  try {
+    const padrao = Sync.dadosServidor ? Sync.dadosServidor() : null;
+    if (padrao && padrao.nome) pintar(padrao);
+    const s = (await Store.meta('pceServidor')) || padrao || {};
+    pintar(s);
+  } catch (e) { pintar(null); }
 };
 window.pceNavTopo = fallback => `<div class="pce-nav-topo">
   <button type="button" class="pce-btn-nav" data-pce-voltar="${esc(fallback || 'pce')}">${icone('voltar')} Voltar</button>

@@ -480,9 +480,10 @@ const PCECads = (() => {
             <div class="pce-prop-col">
               <h3>Frutos cadastrados</h3>
               ${fr.length ? `<ul class="pce-frutos" style="list-style:none;padding:0;margin:0">${fr.map(f => {
-                const det = [f.area && f.area + ' ha', f.quantidade && f.quantidade + ' plantas'].filter(Boolean).join(' · ');
+                const areaTxt = f.area !== '' && f.area != null ? String(f.area).replace('.', ',') + ' ha' : '';
+                const det = [areaTxt, f.quantidade && f.quantidade + ' plantas'].filter(Boolean).join(' · ');
                 const mod = modeloDaCultura(f.cultura);
-                return `<li class="pce-fruto-row"><div><strong>${esc(f.cultura)}${f.cultivar ? ' (' + esc(f.cultivar) + ')' : ''}</strong>${det ? `<span class="pce-sr-only"> · </span><span>${esc(det)}</span>` : ''}</div><span class="pce-badge pce-badge-azul">${esc(rotulo(mod))}</span></li>`;
+                return `<li class="pce-fruto-row"><div><strong>${esc(f.cultura)}${f.cultivar ? ' (' + esc(f.cultivar) + ')' : ''}</strong>${det ? `<span class="pce-sr-only"> · </span><span>${esc(det)}</span>` : ''}</div> <span class="pce-badge pce-badge-azul">${esc(rotulo(mod))}</span></li>`;
               }).join('')}</ul>`
                 : sug ? `<div class="tf-novo">${icone('sugerir')} Sem frutos cadastrados. Há sugestão do histórico: ${esc(p.frutosSugeridos.map(f => f.cultura).join(', '))}. Abra “Editar propriedade” para conferir e salvar.</div>`
                 : '<p class="dica" style="text-align:left">Nenhum fruto cadastrado. Abra “Editar propriedade” para acrescentar.</p>'}

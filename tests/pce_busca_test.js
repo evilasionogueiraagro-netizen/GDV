@@ -20,6 +20,7 @@ const texto = (p, sel) => p.evaluate(s => (document.querySelector(s) || {}).text
   console.log('2) Produtores: aparelho na hora, planilha só no botão Buscar / Enter, com filtros recolhidos');
   const pB = await A.aparelho(b, 'Pessoa Ficticia Busca Beta');
   await A.identificar(pB);
+  await pB.evaluate(() => go('pceprodutores')); await pB.waitForSelector('#campoQ');
   ok(await pB.locator('#campoFiltros:not([open])').count() === 1 && await pB.locator('#campoBuscar').count() === 1,
     'filtros começam recolhidos e há botão Buscar explícito');
   // menos de 3 letras sem filtro: recusa sem chamar servidor
@@ -53,7 +54,7 @@ const texto = (p, sel) => p.evaluate(s => (document.querySelector(s) || {}).text
     'busca só por filtros (município + programa citros + sem visita) acha o produtor na planilha');
   await pB.click('#campoSrv [data-campo=trazer]'); await pB.waitForSelector('#pce-produtor');
   ok(/Sitio Busca Ficticio/i.test(await texto(pB, '#view')), 'tocar no resultado da planilha traz o cadastro e abre o produtor');
-  await pB.click('nav [data-v=pce]'); await pB.waitForSelector('#campoQ');
+  await pB.evaluate(() => go('pceprodutores')); await pB.waitForSelector('#campoQ');
   await pB.fill('#campoQ', 'sitio busca');
   await pB.press('#campoQ', 'Enter');
   await pB.waitForFunction(() => /Nada além do que já está neste aparelho/.test(document.querySelector('#campoSrv').textContent), null, { timeout: 15000 });
@@ -73,7 +74,7 @@ const texto = (p, sel) => p.evaluate(s => (document.querySelector(s) || {}).text
 
   console.log('4) sem internet: avisa que olhou só o aparelho');
   await pB.ctx.setOffline(true); await pB.evaluate(() => window.dispatchEvent(new Event('offline')));
-  await pB.click('nav [data-v=pce]'); await pB.waitForSelector('#campoQ');
+  await pB.evaluate(() => go('pceprodutores')); await pB.waitForSelector('#campoQ');
   await pB.fill('#campoQ', 'outro ficticio');
   await pB.click('#campoBuscar');
   await pB.waitForSelector('#campo-sem-internet');
@@ -95,7 +96,7 @@ const texto = (p, sel) => p.evaluate(s => (document.querySelector(s) || {}).text
   }
   const rLote = await fetch(amb.API, { method: 'POST', body: JSON.stringify({ action: 'sync', key: (await pA.conta).token, since: 9e15, pessoas: lotePes, propriedades: loteProps }) }).then(r => r.json());
   ok(rLote.ok, 'semeados 27 produtores em Autazes para testar paginação');
-  await pB.click('nav [data-v=pce]'); await pB.waitForSelector('#campoQ');
+  await pB.evaluate(() => go('pceprodutores')); await pB.waitForSelector('#campoQ');
   await pB.click('#campoFiltros summary');
   await pB.selectOption('#campoMun', 'Autazes');
   await pB.click('#campoBuscar');
@@ -116,7 +117,7 @@ const texto = (p, sel) => p.evaluate(s => (document.querySelector(s) || {}).text
   await A.visita(pA, { frutos: ['Laranja'], padrao: 'nao_detectada' });
   await pA.ctx.setOffline(false); await pA.evaluate(() => window.dispatchEvent(new Event('online')));
   await pA.evaluate(() => go('pcerel')); await pA.waitForSelector('#monRelForm');
-  ok(/^\s*Relatório de atividades\s*$/.test(await pA.locator('#monRelForm h3').first().textContent()), 'tela com o título "Relatório de atividades"');
+  ok(/^\s*Relatório de atividades\s*$/.test(await pA.locator('#mon-ir-rel.ativo').textContent()), 'tela com a aba ativa "Relatório de atividades"');
   ok(await pA.inputValue('#mr-praga') === 'citros', 'abre no programa que tem Termo no período (citros), não em Monilíase', await pA.inputValue('#mr-praga'));
   await pA.waitForSelector('#mr-pendentes');
   ok(/1 de 1 Termo\(s\) deste relatório ainda não subiram/.test(await texto(pA, '#mr-pendentes')) && await pA.locator('#mr-enviar').count() === 1,

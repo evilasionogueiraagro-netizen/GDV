@@ -67,8 +67,8 @@ const SEM_ANT = 'Sem autorização para digitar registros antigos (do papel). Fa
   await A.evaluate(() => Sync.sincronizar()); await A.reload(); await A.waitForFunction(() => typeof Sync !== 'undefined' && Sync.ativado());
   if (!(await A.locator('.modulo').count())) await A.click('nav [data-v=modulos]');
   await A.click('.modulo[data-v=pce]'); await A.waitForSelector('#pceServForm');
-  await A.check('#pce-s-digitacao'); await A.click('#pce-s-salvar'); await A.waitForSelector('#campo-novo');
-  await A.click('nav [data-v=pcetermos]'); await A.waitForSelector('#mon-novo-papel');
+  await A.check('#pce-s-digitacao'); await A.click('#pce-s-salvar'); await A.waitForSelector('#pce-inicio');
+  await A.evaluate(() => go('pcetermos')); await A.waitForSelector('#mon-novo-papel');
   ok(await A.locator('#pce-rel').count() === 0 && await A.locator('#mon-ir-rel').count() === 1 && await A.locator('#mon-novo').count() === 0, 'lista de Termos: "Gerenciar termos realizados" e "Relatório de atividades" (sem Termo de campo para quem só digita)');
   await A.click('#mon-novo-papel'); await A.waitForSelector('#monTfForm.pce-antigo');
   ok(await A.locator('.pce-canvas').count() === 0 && await A.locator('[data-mon=gps]').count() === 0, 'papel: sem assinaturas e sem GPS');
@@ -117,7 +117,7 @@ const SEM_ANT = 'Sem autorização para digitar registros antigos (do papel). Fa
   /* ================= 3. PDFs ================= */
   console.log('3) PDFs: Termo (impressão e arquivo gerado no aparelho)');
   const idT1 = t1.id;
-  await A.click('nav [data-v=pcetermos]'); await A.waitForSelector('#pceTItens .item');
+  await A.evaluate(() => go('pcetermos')); await A.waitForSelector('#pceTItens .item');
   let pr = await imprimir(A, () => A.evaluate(id => PCEVisita.imprimir('termo', id), idT1));
   ok(/TERMO DE FISCALIZAÇÃO Nº 001/.test(pr.texto) && new RegExp(`${ANO} Ano - AUTAZES Unidade`).test(pr.texto) && /JOAO FICTICIO TESTE/.test(pr.texto) && /702\.815\.364-90/.test(pr.texto) && /-3,60033/.test(pr.texto)
     && /Não constatei a presença da monilíase/.test(pr.texto) && /1ª via: Interessado/.test(pr.texto) && pr.paginas === 1, 'PDF do termo: número, interessado, CPF, coordenadas, constatação, vias (1 folha)', pr.texto.slice(0, 500));
@@ -129,11 +129,12 @@ const SEM_ANT = 'Sem autorização para digitar registros antigos (do papel). Fa
 
   /* ================= 4. relatório de atividades ================= */
   console.log('4) Relatório de atividades 08–10/07/2026, Autazes');
-  await A.click('nav [data-v=pcetermos]'); await A.click('#mon-ir-rel'); await A.waitForSelector('#monRelForm');
+  await A.evaluate(() => go('pcetermos')); await A.click('#mon-ir-rel'); await A.waitForSelector('#monRelForm');
   await A.fill('#mr-de', '2026-07-08'); await A.fill('#mr-ate', '2026-07-10'); await A.selectOption('#mr-mun', 'Autazes');
   await A.waitForFunction(() => document.querySelector('#mr-ntermos') && /^02 termos/.test(document.querySelector('#mr-ntermos').textContent));
   ok((await A.textContent('#mr-ntermos')) === '02 termos.' && (await A.textContent('#mr-plantas')) === '95 plantas' && (await A.textContent('#mr-folders')) === '1 ação(ões)',
     'prévia: TFs emitidos = 2, plantas = 75 + 20, Educação Sanitária = 1 termo com a ação (sem folders digitados)', [await A.textContent('#mr-ntermos'), await A.textContent('#mr-plantas'), await A.textContent('#mr-folders')]);
+  await A.click('.pce-rel-textos > summary');
   await A.fill('#mr-folders-n', '72'); await A.waitForFunction(() => /72 folders/.test(document.querySelector('#mr-folders').textContent));
   ok((await A.textContent('#mr-folders')) === '1 ação(ões); distribuição orientada de 72 folders e flyers', 'folders digitados na geração do relatório', await A.textContent('#mr-folders'));
   await A.fill('#mr-conv', '00991272/2025'); await A.fill('#mr-etapa', '1.4');
@@ -178,7 +179,7 @@ const SEM_ANT = 'Sem autorização para digitar registros antigos (do papel). Fa
   console.log('6) Nova visita de monilíase em campo (celular 360 px, sem internet): perguntas de detecção e coordenada da planta');
   const Wp = await aparelho(W, { width: 360, height: 760 });
   await Wp.evaluate(() => Store.setMeta('pceServidor', { nome: 'Servidor Ficticio Teste', cargo: 'Fiscal Agropecuário Engenheiro Agrônomo', matricula: '000.000-0 A', lotacao: 'Autazes' }));
-  await Wp.click('nav [data-v=modulos]').catch(() => {}); await Wp.waitForSelector('.modulo[data-v=pce]'); await Wp.click('.modulo[data-v=pce]'); await Wp.waitForSelector('#campo-novo');
+  await Wp.click('nav [data-v=modulos]:visible, .pce-brand[data-v=modulos]:visible').catch(() => {}); await Wp.waitForSelector('.modulo[data-v=pce]'); await Wp.click('.modulo[data-v=pce]'); await Wp.waitForSelector('#pce-inicio');
   await PA.novoProdutor(Wp, { doc: '529.982.247-25', nome: 'Sebastiao Ficticio', propriedade: 'Sitio Ficticio Cacau', codigo: 'PRP-MON-1', municipio: 'Autazes', frutos: [{ cultura: 'Cacau', cultivar: 'Comum', area: 3, quantidade: 120 }] });
   await sync(Wp);
   ok((await ler('Propriedades')).some(p => p.id === 'PRP-MON-1' && JSON.parse(p.frutos).length === 1), 'planilha: propriedade de Autazes com o fruto Cacau');

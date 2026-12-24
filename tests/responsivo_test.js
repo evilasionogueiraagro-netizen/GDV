@@ -31,13 +31,15 @@ const ok = (c, m, x) => { console.log((c ? '  ✓ ' : '  ✗ ') + m + (x !== und
   await p.screenshot({ path: amb.saida('responsivo_pc_modulos.png') });
 
   await p.click('.modulo[data-v=pce]'); await p.waitForSelector('#pceServForm');
-  await p.selectOption('#pce-s-cargo', { index: 1 }); await p.selectOption('#pce-s-lotacao', 'Manaus'); await p.click('#pce-s-salvar'); await p.waitForSelector('#campo-novo');
-  n = await navInfo();
-  const botoes = await p.evaluate(() => [...document.querySelectorAll('#nav button')].map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width)]; }));
-  ok(botoes.length >= 3 && botoes.every(([l, w]) => l < 216 && w > 150), 'PC: botões do menu do PCE empilhados na lateral', botoes);
-  await p.click('#campo-novo'); await p.waitForSelector('#pceProdForm');
+  await p.selectOption('#pce-s-cargo', { index: 1 }); await p.selectOption('#pce-s-lotacao', 'Manaus'); await p.click('#pce-s-salvar'); await p.waitForSelector('#pce-inicio');
+  const pcePc = await p.evaluate(() => {
+    const topo = document.querySelector('#pceTopo'), nav = document.querySelector('#nav'), v = document.querySelector('#view').getBoundingClientRect();
+    return { topoVis: !!topo && !topo.hidden && topo.getBoundingClientRect().height >= 48, navOculto: getComputedStyle(nav).display === 'none', mainW: Math.round(v.width) };
+  });
+  ok(pcePc.topoVis && pcePc.navOculto && pcePc.mainW >= 900 && pcePc.mainW <= 1140 && await semRolagem(), 'PC (PCE): cabeçalho fixo sem barra lateral, conteúdo centralizado (~1120 px)', pcePc);
+  await p.click('#pce-card-cadastros'); await p.waitForSelector('#pce-cad-novo'); await p.click('#pce-cad-novo'); await p.waitForSelector('#pceProdForm');
   const fw = await p.evaluate(() => Math.round(document.querySelector('#view').getBoundingClientRect().width));
-  ok(fw >= 800 && fw <= 900 && await semRolagem(), 'PC: formulário do produtor com largura confortável (≤ 880 px de conteúdo)', fw);
+  ok(fw >= 800 && fw <= 1140 && await semRolagem(), 'PC: formulário do produtor centralizado com largura confortável (≤ 1120 px)', fw);
   await p.screenshot({ path: amb.saida('responsivo_pc_produtor.png') });
   await p.setViewportSize({ width: 820, height: 1180 }); await p.waitForTimeout(200);
   ok(await semRolagem(), 'tablet: formulário do produtor sem rolagem horizontal');

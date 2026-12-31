@@ -133,11 +133,11 @@ const EscalaUI = (() => {
         st.className = em.length ? 'esc-ocupado' : 'esc-livre';
       });
       // responsável: um dos fiscais escolhidos (conta: id; sem login: "nome:<nome>")
-      const sel = $('#escResp'), atual = sel.dataset.v !== undefined ? sel.value : (e ? e.responsavel || '' : '');
+      const sel = $('#escResp'), atual = sel.dataset.montado !== undefined ? sel.value : (e ? e.responsavel || '' : '');
       const opc = [...document.querySelectorAll('#escFiscais input:checked')].map(i => [i.dataset.fiscal, (D.fiscais.find(f => f.id === i.dataset.fiscal) || {}).nome || ''])
         .concat([...document.querySelectorAll('#escSemLista [data-sem]')].map(x => ['nome:' + x.dataset.sem.trim().replace(/\s+/g, ' ').toLowerCase(), x.dataset.sem]));
       sel.innerHTML = '<option value="">— escolha —</option>' + opc.map(([v, n]) => `<option value="${esc(v)}" ${v === atual ? 'selected' : ''}>${esc(n)}</option>`).join('');
-      sel.dataset.v = '1';
+      sel.dataset.montado = '1';                                 // não usar data-v: é o atributo de navegação (tocar abriria outra tela)
       const n = document.querySelectorAll('#escFiscais input:checked').length + document.querySelectorAll('#escSemLista [data-sem]').length;
       $('#escConta').textContent = `${n} fiscal(is) escolhido(s) para a ${bvaAtual()}.`;
     };

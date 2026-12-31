@@ -151,9 +151,13 @@ const linhas = async aba => { const d = await (await fetch(API + '/__tudo')).jso
   await pc.check(`#fEscala input[data-fiscal="${id('Ana Escalada Teste')}"]`);
   ok(/BVA - JUNDIÁ/.test(await pc.textContent(`#fEscala label:has(input[data-fiscal="${id('Ana Escalada Teste')}"])`)), 'escolher fiscal: mostra quem já está em outra BVA no período');
   await pc.screenshot({ path: amb.saida('escala_form.png'), fullPage: true });
+  // responsável: tocar no campo (como no celular) não pode trocar de tela; a escolha fica gravada na escala
+  await pc.click('#escResp'); await pc.waitForTimeout(300);
+  ok(!!(await pc.$('#fEscala')) && await pc.evaluate(() => VIEW) === 'escala', 'tocar em "Responsável pela equipe" mantém o formulário aberto', await pc.evaluate(() => VIEW));
+  await pc.selectOption('#escResp', id('Ana Escalada Teste'));
   await pc.click('#escPublicar'); await pc.waitForSelector('#escLista [data-esc]', { state: 'attached', timeout: 15000 }); await pc.waitForTimeout(300);
   const L2 = (await linhas('Escalas')).find(x => x.bva === 'BVA - AEROPORTO');
-  ok(L2 && L2.situacao === 'publicada' && JSON.parse(L2.fiscais)[0].nome === 'Ana Escalada Teste' && L2.atualizadoPor === 'Carla Coordenadora Teste', 'app: escala publicada pela coordenação', L2);
+  ok(L2 && L2.situacao === 'publicada' && JSON.parse(L2.fiscais)[0].nome === 'Ana Escalada Teste' && L2.atualizadoPor === 'Carla Coordenadora Teste' && L2.responsavel === id('Ana Escalada Teste'), 'app: escala publicada pela coordenação, com o responsável escolhido', L2);
   ok(/também está na BVA - JUNDIÁ/.test(await pc.textContent('#escAvisos').catch(() => '')), 'app: avisos depois de publicar');
 
   console.log('3) painel: aba Escalas (anterior/atual/próxima, hoje × turnos, fora da escala) e edição pela gerência');
